@@ -39,18 +39,22 @@ private fun followKeyboard() {
     val view = window.asDynamic().visualViewport ?: return
     fun fit() {
         if (view.scale as Double > 1.01) return // zoomed in by the user
+        val typing = window.innerHeight - (view.height as Double) > 150
+        // The Home Screen app on an iPhone can stay scrolled after the phone is turned and turned back. The page is
+        // then drawn lower than where its taps count, so put it back at the top.
+        if (!typing && window.scrollY != 0.0) window.scrollTo(0.0, 0.0)
         val style = (document.documentElement as HTMLElement).style
         style.setProperty("--view-top", "${view.offsetTop}px")
         style.setProperty("--view-height", "${view.height}px")
         val below = document.documentElement!!.clientHeight - (view.offsetTop as Double) - (view.height as Double)
         style.setProperty("--view-bottom", "${maxOf(0.0, below)}px")
-        val typing = window.innerHeight - (view.height as Double) > 150
         if (document.documentElement!!.classList.toggle("typing", typing) && document.activeElement is HTMLInputElement) {
             document.activeElement.asDynamic().scrollIntoView(js("({ block: 'nearest' })"))
         }
     }
     view.addEventListener("resize") { fit() }
     view.addEventListener("scroll") { fit() }
+    window.addEventListener("scroll", { fit() })
     fit()
 }
 

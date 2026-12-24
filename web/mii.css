@@ -17,7 +17,7 @@ button { border: 0; background: none; cursor: pointer; touch-action: manipulatio
 h1 { font-size: 22px; } h2 { font-size: 16px; }
 small, .note { color: var(--quiet); font-size: 13px; }
 #app { background: var(--page); height: 100dvh; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
-/* Only while typing: a page that is always fixed can be drawn in the wrong place on an iPhone after turning it. */
+/* While typing, the app fills only the part of the screen above the keyboard. */
 .typing #app { position: fixed; inset: var(--view-top, 0) 0 auto; height: var(--view-height, 100dvh); }
 .typing .tabs { display: none; }
 header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; }

@@ -443,3 +443,10 @@ test('a full menu with photos and long names shows every name and price', async 
     await page.screenshot({ path: `test-results/menu-${viewport.width}.png` });
   }
 });
+
+test('a page left scrolled after turning the phone goes back to the top', async ({ page }) => {
+  await menu(page);
+  // iPhones do this to a page with nothing to scroll; here the page gets something to scroll first.
+  await page.evaluate(() => { document.documentElement.style.overflow = 'auto'; document.body.style.cssText = 'height: 1200px; overflow: visible'; window.scrollTo(0, 62); });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
