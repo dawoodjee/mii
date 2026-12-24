@@ -208,6 +208,19 @@ class SyncTest {
         assertTrue(syncChanges(ready, ready) { "$it" }.isEmpty())
     }
 
+    @Test fun aPhoneIsToldWhenAnotherTookTheMoneyFirst() {
+        val (_, a, b) = phones()
+        a.shop = a.shop.copy(methods = a.shop.methods + ("air" to PayMethod("air", PayType.MOBILE, "Airtel", "Mii", "0977")))
+        val sale = Sale("s", "m", listOf(Line("COKE", "Coke", "Nos", 1500, 1)), 1, "Adam", 2, "c")
+        val mine = a.shop.copy(sales = mapOf("s" to sale))
+        val theirs = mine.copy(sales = mapOf("s" to sale.copy(methodId = "air")))
+        assertEquals("air", mine.paidDifferentlyIn(theirs).single().methodId)
+        assertEquals("Airtel", theirs.receiptLabel(theirs.sales.getValue("s")))
+        assertTrue(mine.paidDifferentlyIn(mine).isEmpty())
+        assertTrue(mine.paidDifferentlyIn(b.shop).isEmpty())
+        assertTrue(b.shop.paidDifferentlyIn(mine).isEmpty())
+    }
+
     @Test fun walkInsOnTwoPhonesDoNotMix() {
         val (_, a, b) = phones()
         a.sell("COKE", 1, WALK_IN)

@@ -70,7 +70,8 @@ const test = base.extend({
     await addItem(till, 'Coke', '15');
     await addItem(till, 'Nshima', '45.50');
     await addCash(till);
-    await join(waiter, await share(till));
+    const invite = await share(till);
+    await join(waiter, invite);
     await button(waiter, 'Sell').click();
     await expect(tile(waiter, 'Nshima')).toBeVisible();
     await button(till, 'Sell').click();
@@ -199,4 +200,40 @@ test('sales reach the shop\'s own ERPNext', async ({ phones: { till } }) => {
     await expect(till.getByRole('region', { name: 'ERPNext' })).toContainText('Up to date.', { timeout: 1500 });
   }).toPass({ timeout: 40000 });
   await till.screenshot({ path: 'test-results/erpnext.png', fullPage: true });
+});
+
+test('the code screen says when the other phone has joined', async ({ phones: { till, waiter }, browser }) => {
+  await button(till, 'More').click();
+  await button(till, 'Add a phone').click();
+  await expect(till.locator('.code')).toHaveText(/^\d{4} \d{4}$/);
+  const third = await open(browser, 'John');
+  await join(third, await till.locator('.code').textContent(), 'Kitchen');
+  await expect(till.locator('.toast')).toHaveText('Kitchen joined', { timeout: 10000 });
+  await expect(dialog(till)).toHaveCount(0);
+  await third.context().close();
+});
+
+test('when both phones take the money for one sale, it counts once and the second is told', async ({ phones: { till, waiter } }) => {
+  await tile(till, 'Coke').click();
+  await openFor(till, 'Table 5');
+  const table = (page) => page.getByRole('button', { name: /Table 5/ });
+  await expect(table(waiter)).toBeVisible({ timeout: 15000 });
+  await waiter.context().setOffline(true);
+  await table(waiter).click();
+  await button(waiter, 'Pay').click();
+  await button(waiter, 'Add payment method').click();
+  await button(waiter, 'Mobile money').click();
+  await button(waiter, 'Airtel').click();
+  await waiter.getByLabel('Phone number').fill('0977123456');
+  await button(waiter, 'Save').click();
+  await dialog(waiter).getByRole('button', { name: /^Airtel/ }).click();
+  const sent = till.waitForResponse((r) => r.url().endsWith('mii.api.sync') && r.request().postData().includes('"closedAt":1'));
+  await table(till).click();
+  await payCash(till);
+  await sent;
+  await waiter.context().setOffline(false);
+  await expect(waiter.locator('.toast')).toContainText('recorded as Cash by another phone', { timeout: 20000 });
+  await button(waiter, 'Report').click();
+  await expect(waiter.locator('main')).toContainText('K15');
+  await expect(waiter.locator('main')).not.toContainText('K30');
 });

@@ -79,7 +79,7 @@ test('stock and report follow the sales', async ({ page }) => {
   await button(page, 'Stock').click();
   await page.locator('.item', { hasText: 'Coke' }).click();
   await page.getByLabel('Quantity').fill('24');
-  await page.getByLabel('Order price').fill('9');
+  await page.getByLabel('Order price (optional)').fill('9');
   await page.getByLabel('Selling price').fill('18');
   await button(page, 'Save').click();
   await expect(page.locator('.item', { hasText: 'Coke' })).toContainText('24 left');
@@ -133,9 +133,10 @@ test('an item can be added with its opening stock', async ({ page }) => {
   await page.getByLabel('Selling price').fill('15');
   await page.getByRole('dialog').getByRole('button', { name: 'Drinks' }).click();
   await page.getByLabel('Opening stock (optional)').fill('24');
+  await page.getByLabel('Order price (optional)').fill('nine');
   await button(page, 'Save').click();
   await expect(page.getByRole('status')).toContainText('Enter the order price');
-  await page.getByLabel('Order price').fill('9');
+  await page.getByLabel('Order price (optional)').fill('9');
   await button(page, 'Save').click();
   await button(page, 'Sell').click();
   await expect(tile(page, 'Coke 500ml')).toContainText('24 left');
@@ -389,8 +390,10 @@ test('photos stay inside their tiles, upright and sideways', async ({ page }) =>
   await page.getByLabel('Item name').fill('Chicken & Chips');
   await page.getByLabel('Selling price').fill('85');
   await page.getByLabel('Category').fill('Food');
-  await page.locator('input[type=file]').setInputFiles('site/shot-sell.png');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Add photo').click()]);
+  await chooser.setFiles('site/shot-sell.png');
   await expect(page.locator('.preview')).toBeVisible();
+  await expect(button(page, 'Change photo')).toBeVisible();
   await button(page, 'Save').click();
   await button(page, 'Sell').click();
   for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
@@ -503,4 +506,36 @@ test('swiping moves between categories, and two fingers open and close one', asy
   await send('touchEnd');
   await expect(now).toHaveText('Food');
   await expect(total(page)).toHaveCount(0);
+});
+
+test('stock can be counted without an order price', async ({ page }) => {
+  await menu(page);
+  await button(page, 'Stock').click();
+  await page.getByRole('button', { name: /^Coke/ }).click();
+  await page.getByLabel('Quantity').fill('12');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('button', { name: /^Coke/ })).toContainText('12 left');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('locks after five minutes out of sight, and a new day replaces today', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-24T23:50:00') });
+  await menu(page);
+  const see = (state) => page.evaluate((s) => {
+    Object.defineProperty(document, 'visibilityState', { value: s, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  await see('hidden');
+  await page.clock.fastForward(60_000);
+  await see('visible');
+  await button(page, 'Report').click();
+  await expect(page.locator('main')).toContainText('24 December');
+  await page.clock.fastForward(12 * 60_000);
+  await expect(page.locator('main')).toContainText('25 December');
+  await see('hidden');
+  await page.clock.fastForward(6 * 60_000);
+  await see('visible');
+  await expect(button(page, '1')).toBeVisible();
+  await unlock(page);
+  await expect(button(page, 'Report')).toBeVisible();
 });

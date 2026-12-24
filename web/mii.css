@@ -97,6 +97,10 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
 .field input { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 0 12px; }
 .field input[type=file] { border: 0; background: none; padding: 8px 0; }
 .field input:disabled { background: var(--side); color: var(--quiet); }
+.photo { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; } .photo > span { flex: 0 0 100%; }
+/* Save stays in sight above the keyboard. */
+.panel > [type=submit] { position: sticky; bottom: 0; z-index: 1; } .panel input { scroll-margin-bottom: 72px; }
+.list + .link { margin-top: 8px; }
 .preview { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; }
 .dots { display: flex; gap: 14px; justify-content: center; padding: 8px; }
 .dots i { width: 14px; height: 14px; border-radius: 7px; border: 1.5px solid var(--strong); } .dots .on { background: var(--strong); }

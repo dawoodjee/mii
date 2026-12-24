@@ -66,6 +66,7 @@ private fun followKeyboard() {
 fun main() = launch(::fatal) {
     followKeyboard()
     watchFingers()
+    watchClock()
     val offline = window.navigator.asDynamic().serviceWorker
     if (offline != null) {
         offline.register("/sw.js", js("({ scope: '/pos' })"))
@@ -132,6 +133,10 @@ private suspend fun share(): Boolean {
         val (next, state) = settle(shop, sync, answer.accepted, answer.records, answer.cursor, ::newId)
         store(next, state)
         if (changedRecords(old, next).isNotEmpty()) refresh()
+        old.paidDifferentlyIn(next).firstOrNull()?.let { s ->
+            val name = next.customers[s.customerId]?.name
+            toast("The ${formatMoney(s.total)} sale to $name is recorded as ${next.methodLabel(s)} by another phone. Check it was not paid twice.", "OK")
+        }
     }
     return answer.more || (out.isNotEmpty() && waiting(shop, sync).isNotEmpty())
 }
@@ -217,6 +222,31 @@ private fun watchFingers() {
         window.setTimeout({ pressing = false; if (stale) refresh() }, 60)
     }, true)
     document.addEventListener("scroll", { scrolledAt = Date.now() }, true)
+}
+
+private const val AWAY = 5 * 60_000
+
+/** Locks after the app was out of sight for five minutes, and moves on from "Today" at midnight. */
+private fun watchClock() {
+    var hiddenAt = 0.0
+    var day = startOfToday()
+    fun check() {
+        if (startOfToday() != day) { day = startOfToday(); refresh() }
+    }
+    document.addEventListener("visibilitychange", {
+        if (document.asDynamic().visibilityState != "visible") hiddenAt = Date.now()
+        else {
+            if (user != null && hiddenAt > 0 && Date.now() - hiddenAt > AWAY) lockNow()
+            check()
+        }
+    })
+    window.setInterval({ check() }, 30_000)
+}
+
+private fun lockNow() {
+    clearToast()
+    user = null
+    if (updateReady) reload() else render()
 }
 
 private fun render() {
@@ -697,6 +727,9 @@ private fun priceText(m: Money) = formatMoney(m).removePrefix("K")
 private fun price(input: HTMLInputElement, what: String): Money =
     requireNotNull(parseMoney(input.value)) { "Enter the $what, like 25 or 25.50" }
 
+/** An order price is worth knowing, but nobody should have to look one up to count the stock. */
+private fun orderPrice(input: HTMLInputElement): Money = if (input.value.isBlank()) 0 else price(input, "order price")
+
 private fun count(text: String): Int =
     requireNotNull(text.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter the quantity as a whole number" }
 
@@ -710,24 +743,25 @@ private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { clos
     }
     val uom = field("Unit", item?.uom ?: "Nos")
     val opening = if (item == null) field("Opening stock (optional)", mode = "numeric", hint = "How many you have now") else null
-    val order = if (item == null) field("Order price (needed with opening stock)", mode = "decimal", hint = "What one costs you") else null
+    val order = if (item == null) field("Order price (optional)", mode = "decimal", hint = "What one costs you") else null
     val code = field("Item code (same as the name)", item?.code ?: "")
     code.disabled = true
     if (item == null) name.oninput = { code.value = name.value.trim() }
-    el("label", "field") {
-        el("span", text = "Image")
+    el("div", "field photo") {
+        el("span", text = "Photo")
         val preview = el("img", "preview") { hidden = image.isEmpty(); if (image.isNotEmpty()) setAttribute("src", image) }
-        val file = el("input") as HTMLInputElement
+        val file = document.createElement("input") as HTMLInputElement
         file.type = "file"
         file.accept = "image/*"
+        val choose = button(if (image.isEmpty()) "Add photo" else "Change photo") { file.click() }
         file.onchange = {
-            file.files?.get(0)?.let { f -> act { image = thumbnail(f); preview.setAttribute("src", image); preview.hidden = false } }
+            file.files?.get(0)?.let { f -> act { image = thumbnail(f); preview.setAttribute("src", image); preview.hidden = false; choose.textContent = "Change photo" } }
         }
     }
     suspend fun store(hide: Boolean = false) {
         val next = shop.saveItem(Item(item?.code ?: "", name.value, category.value, uom.value, price(price, "selling price"), image, hide))
         val qty = opening?.value?.trim().orEmpty()
-        save(if (qty.isEmpty()) next else next.setOpening(name.value.trim(), count(qty), price(order!!, "order price"), price(price, "selling price"), stamp()))
+        save(if (qty.isEmpty()) next else next.setOpening(name.value.trim(), count(qty), orderPrice(order!!), price(price, "selling price"), stamp()))
         lastCategory = category.value.trim()
     }
     submit("Save") { store(); close(); render() }
@@ -748,10 +782,10 @@ private fun stock() {
                 val last = shop.lastOpening(item.code)
                 el("p", "note", "Count what you have now. Selling starts from this number.")
                 val qty = field("Quantity (${item.uom})", mode = "numeric")
-                val order = field("Order price", last?.let { priceText(it.orderPrice) } ?: "", "decimal")
+                val order = field("Order price (optional)", last?.takeIf { it.orderPrice > 0 }?.let { priceText(it.orderPrice) } ?: "", "decimal")
                 val selling = field("Selling price", priceText(item.price), "decimal")
                 submit("Save") {
-                    save(shop.setOpening(item.code, count(qty.value), price(order, "order price"), price(selling, "selling price"), stamp()))
+                    save(shop.setOpening(item.code, count(qty.value), orderPrice(order), price(selling, "selling price"), stamp()))
                     close()
                     render()
                 }
@@ -760,6 +794,8 @@ private fun stock() {
         }
     }
 }
+
+private fun items(n: Int) = if (n == 1) "1 item" else "$n items"
 
 private fun sales(n: Int) = if (n == 1) "1 sale" else "$n sales"
 
@@ -865,7 +901,7 @@ private fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerId
 }
 
 private fun more() {
-    header("More") { button("Lock", "pill") { document.querySelector(".toast")?.remove(); user = null; if (updateReady) reload() else render() } }
+    header("More") { button("Lock", "pill") { lockNow() } }
     page("more") {
         if (updateReady) el("div", "row remind") {
             el("span", text = "A new version is ready.")
@@ -873,7 +909,8 @@ private fun more() {
         }
         el("h2", text = "Payment methods")
         el("div", "list") {
-            for (m in shop.methods.values.sortedWith(compareBy({ it.disabled }, { it.type }, { it.label }))) methodRow(m) { editMethod(m) {} }.apply {
+            // Two phones that each had Cash before they shared keep both, because old sales point to them. One is enough to see.
+            for (m in shop.methods.values.sortedWith(compareBy({ it.disabled }, { it.type }, { it.label }, { it.id })).distinctBy { it.label }) methodRow(m) { editMethod(m) {} }.apply {
                 if (m.disabled) el("span", "note", "Not in use")
             }
         }
@@ -1033,16 +1070,26 @@ private fun joinSharing() = sheet("Join a shop") { close ->
     val code = field("Code", mode = "numeric", hint = "8 digits")
     val phone = field("Name of this phone", hint = "Waiter")
     if (shop.items.isNotEmpty() || shop.sales.isNotEmpty())
-        el("p", "note", "This phone's ${shop.items.size} items and ${shop.sales.size} sales are added to the shop.")
+        el("p", "note", "This phone's ${items(shop.items.size)} and ${sales(shop.sales.size)} are added to the shop. Where both have the same item, the last count and price are kept, so count those again after joining.")
     submit("Join") { enterTeam(joinTeam(code.value, phone.value)); close(); render(); toast("Joined ${team!!.shop}") }
     code.focus()
 }
 
-private fun invite() = sheet("Add a phone") { _ ->
+private fun invite() = sheet("Add a phone") { close ->
     val code = el("p", "code", "…")
     el("p", "note", "On the other phone, open Mii POS, tap More, then Join with a code. The code works once, for 10 minutes. Users and PINs are not shared, so add yourself there first.")
     launch({ code.textContent = ""; toast(it.message ?: "That did not work") }) {
         code.textContent = inviteCode(team ?: return@launch).chunked(4).joinToString(" ")
+        val before = teamPhones(team ?: return@launch).map { it.id }.toSet()
+        while (code.isConnected) {
+            Promise<Unit> { done, _ -> window.setTimeout({ done(Unit) }, 3000) }.await()
+            if (!code.isConnected) break
+            // Losing the connection for a moment is no reason to stop looking.
+            val new = try { teamPhones(team ?: break).firstOrNull { it.id !in before } } catch (e: Refused) { null } ?: continue
+            close()
+            render()
+            toast("${new.name} joined")
+        }
     }
 }
 
@@ -1120,7 +1167,7 @@ private suspend fun restore(text: String) {
         throw IllegalArgumentException("That file is not a Mii POS backup")
     }
     sheet("Replace everything?") { close ->
-        el("p", text = "This phone's ${shop.items.size} items and ${shop.sales.size} sales will be replaced by ${next.items.size} items and ${next.sales.size} sales from the backup.")
+        el("p", text = "This phone's ${items(shop.items.size)} and ${sales(shop.sales.size)} will be replaced by ${items(next.items.size)} and ${sales(next.sales.size)} from the backup.")
         submit("Replace") { save(next); customerId = WALK_IN; close(); render(); toast("Backup restored") }
     }
 }

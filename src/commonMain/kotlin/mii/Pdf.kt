@@ -127,7 +127,7 @@ fun receipt(shop: Shop, sale: Sale, dateTime: (Long) -> Pair<String, String>): B
     pdf.rule()
     pdf.gap(4)
     pdf.line("Total", formatMoney(sale.total), size = 17, bold = true)
-    pdf.line(if (sale.isUnpaid) "Not paid yet" else "Paid by ${shop.methodLabel(sale)}")
+    pdf.line(if (sale.isUnpaid) "Not paid yet" else "Paid by ${shop.receiptLabel(sale)}")
     pdf.gap(10)
     pdf.paragraph("Made with Mii POS. This is not a tax invoice.")
     return pdf.bytes()

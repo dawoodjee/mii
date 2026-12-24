@@ -165,7 +165,7 @@ data class Shop(
         else method.copy(network = method.network.trim(), title = method.title.trim(), number = method.number.trim())
         if (clean.type != PayType.CASH) {
             require(clean.network.isNotEmpty()) { if (clean.type == PayType.MOBILE) "Enter the network" else "Enter the bank" }
-            require(clean.number.isNotEmpty()) { "Enter the account number" }
+            require(clean.number.isNotEmpty()) { if (clean.type == PayType.MOBILE) "Enter the phone number" else "Enter the account number" }
         }
         require(methods.values.none { it.id != clean.id && it.label.equals(clean.label, ignoreCase = true) }) {
             "${clean.label} is already set up"
@@ -205,6 +205,18 @@ data class Shop(
     val unpaidSales: List<Sale> get() = sales.values.filter { it.isUnpaid }.sortedBy { it.closedAt }
 
     fun methodLabel(sale: Sale): String = if (sale.isUnpaid) "Unpaid" else methods[sale.methodId]?.label ?: "Method not recorded"
+
+    /** Without the shop's own number, which a customer could take for theirs. */
+    fun receiptLabel(sale: Sale): String = methods[sale.methodId]?.let { if (it.type == PayType.CASH) it.label else it.network } ?: methodLabel(sale)
+
+    /**
+     * Sales that were paid in this shop with one method, and in [next] with another: two phones took money for the same
+     * sale, or one of them corrected it.
+     */
+    fun paidDifferentlyIn(next: Shop): List<Sale> = next.sales.values.filter { now ->
+        val before = sales[now.id]
+        before?.closedAt != null && now.closedAt != null && methodLabel(before) != next.methodLabel(now)
+    }
 
     /** What came in through each method, largest first. */
     fun paidByMethod(paid: List<Sale>): List<Pair<String, Money>> =
