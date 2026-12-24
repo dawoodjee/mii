@@ -99,7 +99,7 @@ private fun render() {
         Tab.More -> more()
     }
     root.el("nav", "tabs") {
-        for (t in Tab.entries) button(t.label, if (t == tab) "on" else "") { tab = t; render() }.also {
+        for (t in Tab.entries) button(t.label, if (t == tab) "on" else "") { tab = t; reportDay = null; render() }.also {
             if (t == tab) it.setAttribute("aria-current", "page")
         }
     }
@@ -135,7 +135,7 @@ private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit)
 private fun Element.submit(text: String, action: suspend () -> Unit) =
     el("button", "pill strong wide", text) { setAttribute("type", "submit"); onclick = { act(action) } }
 
-private fun pinField(e: Element) = e.field("4-digit PIN", mode = "numeric").also { it.type = "password"; it.maxLength = 4 }
+private fun pinField(e: Element, label: String = "4-digit PIN") = e.field(label, mode = "numeric").also { it.type = "password"; it.maxLength = 4 }
 
 private suspend fun addUser(name: String, pin: String): User {
     val clean = name.trim()
@@ -147,6 +147,30 @@ private suspend fun addUser(name: String, pin: String): User {
     db.run(listOf(Sql("user", "INSERT INTO user VALUES (?,?,?,?)", listOf(new.id, new.name, new.salt, new.pinHash))))
     users = users + new
     return new
+}
+
+private suspend fun setPin(old: User, pin: String) {
+    require(Regex("\\d{4}").matches(pin)) { "The PIN must be 4 digits" }
+    val salt = newId()
+    val new = old.copy(salt = salt, pinHash = hashPin(pin, salt))
+    db.run(listOf(Sql("user", "UPDATE user SET salt = ?, pin_hash = ? WHERE id = ?", listOf(new.salt, new.pinHash, new.id))))
+    users = users.map { if (it.id == new.id) new else it }
+}
+
+private fun editUser(who: User): Unit = sheet(who.name) { close ->
+    val pin = pinField(this, "New 4-digit PIN")
+    submit("Save") { setPin(who, pin.value); close(); render(); toast("New PIN saved for ${who.name}") }
+    if (who.id != user?.id) button("Remove ${who.name}", "link wide") {
+        sheet("Remove ${who.name}?") { done ->
+            el("p", text = "${who.name} can no longer open the app. Their sales stay.")
+            submit("Remove") {
+                db.run(listOf(Sql("user", "DELETE FROM user WHERE id = ?", listOf(who.id))))
+                users = users - who
+                done()
+                render()
+            }
+        }
+    }
 }
 
 private fun firstUser() {
@@ -236,9 +260,9 @@ private fun sell() {
                 for (line in sale.lines) el("li") {
                     el("span", "name", line.name)
                     el("span", "step") {
-                        button("−", "", "One less ${line.name}") { tap(line.code, -1) }
+                        button("−", "", "One less ${line.name}") { tap(line.code, -1, line.rate) }
                         el("b", text = "${line.qty}")
-                        button("+", "", "One more ${line.name}") { tap(line.code, 1) }
+                        button("+", "", "One more ${line.name}") { tap(line.code, 1, line.rate) }
                     }
                     el("span", "amount", formatMoney(line.amount))
                 }
@@ -255,9 +279,9 @@ private fun sell() {
     }
 }
 
-private fun tap(code: String, delta: Int) {
+private fun tap(code: String, delta: Int, rate: Money? = null) {
     val to = customerId
-    act { save(shop.change(to, code, delta, stamp())); render() }
+    act { save(shop.change(to, code, delta, stamp(), rate)); render() }
 }
 
 private fun Element.methodRow(m: PayMethod, action: () -> Unit) = button("", "item", action = action).apply {
@@ -268,18 +292,41 @@ private fun Element.methodRow(m: PayMethod, action: () -> Unit) = button("", "it
 }
 
 /** Asks how it was paid. There is no default, so a sale is never recorded under the wrong method by accident. */
-private fun askMethod(sale: Sale, unpaid: (() -> Unit)?, then: (PayMethod) -> Unit): Unit = sheet("How was ${formatMoney(sale.total)} paid?") { close ->
+private fun askMethod(
+    sale: Sale,
+    unpaid: (() -> Unit)?,
+    title: String = "How was ${formatMoney(sale.total)} paid?",
+    then: (PayMethod, change: Money) -> Unit,
+): Unit = sheet(title) { close ->
+    val cash = shop.activeMethods.any { it.type == PayType.CASH }
+    val received = if (cash) field("Cash received (optional)", mode = "decimal", hint = "To work out the change") else null
+    if (received != null) {
+        val change = el("p", "change") { setAttribute("role", "status"); hidden = true }
+        received.oninput = {
+            val back = parseMoney(received.value)?.minus(sale.total)
+            change.hidden = back == null
+            if (back != null) change.textContent = if (back < 0) "${formatMoney(-back)} short" else "Change ${formatMoney(back)}"
+            null
+        }
+    }
+    /** The change to give back, or null when the cash is not enough. */
+    fun changeFor(m: PayMethod): Money? {
+        if (m.type != PayType.CASH || received == null || received.value.isBlank()) return 0
+        val given = parseMoney(received.value)
+        if (given == null) toast("Enter the cash received") else if (given < sale.total) toast("${formatMoney(sale.total - given)} short")
+        return given?.minus(sale.total)?.takeIf { it >= 0 }
+    }
     el("div", "list") {
-        for (m in shop.activeMethods) methodRow(m) { close(); then(m) }
+        for (m in shop.activeMethods) methodRow(m) { changeFor(m)?.let { close(); then(m, it) } }
         if (unpaid != null) button("", "item") { close(); unpaid() }.el("span", "name") {
             el("b", text = "Unpaid")
             el("small", text = "Close the sale. The money is still owed.")
         }
     }
-    button("Add payment method", "link wide") { editMethod(null) { askMethod(sale, unpaid, then) } }
+    button("Add payment method", "link wide") { editMethod(null) { askMethod(sale, unpaid, title, then) } }
 }
 
-private fun pay(sale: Sale) = askMethod(sale, { closeUnpaid(sale) }) { finish(sale.customerId, it.id) }
+private fun pay(sale: Sale) = askMethod(sale, { closeUnpaid(sale) }) { m, change -> finish(sale.customerId, m.id, change) }
 
 /** Someone has to owe it, so a walk-in needs a name first. */
 private fun closeUnpaid(sale: Sale) {
@@ -287,11 +334,13 @@ private fun closeUnpaid(sale: Sale) {
     pickName("Who owes this?") { id -> act { save(shop.assign(sale.id, id)); finish(id, UNPAID) } }
 }
 
-private fun settle(sale: Sale) = askMethod(sale, null) { m ->
+private fun changeText(change: Money) = if (change > 0) ". Change ${formatMoney(change)}" else ""
+
+private fun settle(sale: Sale) = askMethod(sale, null) { m, change ->
     act {
         save(shop.settle(sale.id, m.id, Date.now().toLong()))
         render()
-        toast("Paid ${formatMoney(sale.total)}, ${m.label}", "Undo") { act { save(shop.unsettle(sale.id)); render() } }
+        toast("Paid ${formatMoney(sale.total)}, ${m.label}" + changeText(change), "Undo") { act { save(shop.unsettle(sale.id)); render() } }
     }
 }
 
@@ -325,13 +374,13 @@ private fun editMethod(method: PayMethod?, then: () -> Unit): Unit = sheet(if (m
     if (method != null) button(if (method.disabled) "Use again" else "Stop using", "link wide") { act { store(!method.disabled) } }
 }
 
-private fun finish(from: String, methodId: String) = act {
+private fun finish(from: String, methodId: String, change: Money = 0) = act {
     val current = shop.openSale(from) ?: return@act
     save(shop.pay(current.id, methodId, Date.now().toLong()))
     customerId = WALK_IN
     render()
     val what = if (methodId == UNPAID) "Unpaid: ${formatMoney(current.total)}, ${shop.customers.getValue(from).name}"
-    else "Paid ${formatMoney(current.total)}, ${shop.methods.getValue(methodId).label}"
+    else "Paid ${formatMoney(current.total)}, ${shop.methods.getValue(methodId).label}" + changeText(change)
     toast(what, "Undo") {
         act { save(shop.reopen(current.id)); customerId = current.customerId; tab = Tab.Sell; render() }
     }
@@ -462,17 +511,36 @@ private fun stock() {
 
 private fun sales(n: Int) = if (n == 1) "1 sale" else "$n sales"
 
+/** The day the report shows, as its first moment. Null is today, also after midnight passes. */
+private var reportDay: Long? = null
+
+private fun dayName(at: Long) = Date(at.toDouble()).toLocaleDateString("en-GB", dateLocaleOptions { weekday = "short"; day = "numeric"; month = "long"; year = "numeric" })
+
 private fun report() {
+    val today = startOfToday()
+    val day = reportDay ?: today
+    val isToday = day == today
     header("Report") {
         button("PDF", "pill", "PDF sales report") { pdfReport() }
     }
     page("report") {
-        el("p", "note", Date().toLocaleDateString("en-GB", dateLocaleOptions { day = "numeric"; month = "long"; year = "numeric" }))
-        val paid = shop.paidSince(startOfToday())
+        el("div", "row days") {
+            button("‹", "pill", "Day before") { reportDay = startOfDay(day, -1); render() }
+            el("span", text = if (isToday) "Today, ${dayName(day)}" else dayName(day))
+            button("›", "pill", "Day after") { reportDay = startOfDay(day, 1).takeIf { it < today }; render() }.apply {
+                if (isToday) setAttribute("disabled", "")
+            }
+        }
+        if (isToday && shop.needsBackup(lastBackup, today)) el("div", "row remind") {
+            el("span", text = "Earlier sales are not in a backup yet.")
+            button("Save backup", "pill") { act { backup() } }
+        }
+        val paid = shop.paidSince(day, startOfDay(day, 1))
         val open = shop.openSales
         val unpaid = shop.unpaidSales
         el("div", "cards") {
-            el("div") { el("small", text = "Paid today"); el("strong", text = formatMoney(paid.sumOf { it.total })); el("small", text = sales(paid.size)) }
+            el("div") { el("small", text = if (isToday) "Paid today" else "Paid"); el("strong", text = formatMoney(paid.sumOf { it.total })); el("small", text = sales(paid.size)) }
+            if (!isToday) return@el
             el("div") { el("small", text = "Unpaid"); el("strong", text = formatMoney(unpaid.sumOf { it.total })); el("small", text = sales(unpaid.size)) }
             el("div") { el("small", text = "Still open"); el("strong", text = formatMoney(open.sumOf { it.total })); el("small", text = sales(open.size)) }
         }
@@ -485,40 +553,62 @@ private fun report() {
                 }
             }
         }
-        if (unpaid.isNotEmpty()) {
+        if (isToday && unpaid.isNotEmpty()) {
             el("h2", text = "Unpaid")
             el("div", "list") {
-                for (s in unpaid) button("", "item") { settle(s) }.apply {
-                    el("span", "name") {
-                        el("b", text = shop.customers[s.customerId]?.name ?: "")
-                        el("small", text = localDateTime(s.closedAt!!).first + " · " + s.lines.joinToString { "${it.qty} ${it.name}" })
-                    }
-                    el("span", "amount", formatMoney(s.total))
-                }
+                for (s in unpaid) saleRow(s, localDateTime(s.closedAt!!).first) { settle(s) }
             }
             el("p", "note", "Tap a sale when the money comes in.")
         }
-        el("h2", text = "Stock")
-        el("table") {
-            el("tr") { for (h in listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
-            for (line in shop.stock()) el("tr") {
-                el("td", text = line.item.name)
-                el("td", text = "${line.opening}")
-                el("td", text = "${line.sold}")
-                el("td", text = "${line.balance}")
-            }
-        }
-        el("p", "note", "Sold counts from the last opening stock and includes open sales. Items you have not counted start at 0.")
-        if (paid.isNotEmpty()) el("h2", text = "Sales today")
-        el("div", "list") {
-            for (s in paid) el("div", "item") {
-                el("span", "name") {
-                    el("b", text = shop.customers[s.customerId]?.name ?: "")
-                    el("small", text = localDateTime(s.paidAt!!).second.take(5) + " · " + shop.methodLabel(s) + " · " + s.lines.joinToString { "${it.qty} ${it.name}" })
+        if (isToday) {
+            el("h2", text = "Stock")
+            el("table") {
+                el("tr") { for (h in listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
+                for (line in shop.stock()) el("tr") {
+                    el("td", text = line.item.name)
+                    el("td", text = "${line.opening}")
+                    el("td", text = "${line.sold}")
+                    el("td", text = "${line.balance}")
                 }
-                el("span", "amount", formatMoney(s.total))
             }
+            el("p", "note", "Sold counts from the last opening stock and includes open sales. Items you have not counted start at 0.")
         }
+        if (paid.isNotEmpty()) {
+            el("h2", text = if (isToday) "Sales today" else "Sales")
+            el("div", "list") {
+                for (s in paid) saleRow(s, localDateTime(s.paidAt!!).second.take(5) + " · " + shop.methodLabel(s)) { saleDetails(s) }
+            }
+            el("p", "note", "Tap a sale to correct it or send a receipt.")
+        }
+    }
+}
+
+private fun Element.saleRow(s: Sale, note: String, action: () -> Unit) = button("", "item", action = action).apply {
+    el("span", "name") {
+        el("b", text = shop.customers[s.customerId]?.name ?: "")
+        el("small", text = note + " · " + s.lines.joinToString { "${it.qty} ${it.name}" })
+    }
+    el("span", "amount", formatMoney(s.total))
+}
+
+private fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerId]?.name ?: "Sale") { close ->
+    val (date, time) = localDateTime(sale.paidAt!!)
+    el("p", "note", listOf("$date ${time.take(5)}", shop.methodLabel(sale), sale.owner).filter { it.isNotEmpty() }.joinToString(" · "))
+    el("div", "list") {
+        for (l in sale.lines) el("div", "item") {
+            el("span", "name", "${l.qty} × ${l.name}")
+            el("span", "amount", formatMoney(l.amount))
+        }
+    }
+    el("div", "row total") { el("span", text = "Total"); el("strong", text = formatMoney(sale.total)) }
+    button("Send receipt", "pill strong wide") {
+        act { saveFile("receipt-$date-${time.take(5).replace(":", "")}.pdf", "application/pdf", receipt(shop, sale, ::localDateTime)) }
+    }
+    button("Change payment method", "pill wide") {
+        askMethod(sale, null, "What should it be?") { m, _ -> act { save(shop.changeMethod(sale.id, m.id)); render(); toast("Changed to ${m.label}") } }
+    }
+    button("Open the sale again", "link wide") {
+        act { save(shop.reopen(sale.id)); close(); customerId = sale.customerId; tab = Tab.Sell; render() }
     }
 }
 
@@ -533,7 +623,8 @@ private fun more() {
         }
         button("Add payment method") { editMethod(null) {} }
         el("h2", text = "Users")
-        el("div", "list") { for (u in users) el("div", "item") { el("b", text = u.name) } }
+        el("div", "list") { for (u in users) button("", "item") { editUser(u) }.apply { el("b", text = u.name) } }
+        el("p", "note", "Forgot a PIN? Another user can set a new one here, so add a second user.")
         button("Add user") {
             sheet("New user") { close ->
                 val name = field("Name")
@@ -543,6 +634,7 @@ private fun more() {
         }
         el("h2", text = "Backup")
         el("p", "note", "Everything is kept on this phone only. Save a backup at the end of each day.")
+        el("p", "note", if (lastBackup == 0L) "No backup saved yet." else localDateTime(lastBackup).let { (date, time) -> "Last backup: $date ${time.take(5)}" })
         el("div", "pills wrap") {
             button("Save backup") { act { backup() } }
             val file = document.createElement("input") as HTMLInputElement
@@ -551,6 +643,7 @@ private fun more() {
             file.onchange = { file.files?.get(0)?.let { f -> act { restore((f.asDynamic().text() as Promise<String>).await()) } } }
             button("Restore backup") { file.click() }
         }
+        el("p", "note version", "Mii POS $APP_VERSION")
     }
 }
 
@@ -558,26 +651,39 @@ private fun more() {
 private fun pdfReport() = sheet("Sales report") { close ->
     el("p", "note", "Makes a PDF you can keep or send on WhatsApp.")
     val today = startOfToday()
-    val week = Date().let { Date(it.getFullYear(), it.getMonth(), it.getDate() - 6).getTime().toLong() }
-    for ((label, from) in listOf("Today" to today, "Last 7 days" to week, "All sales" to 0L)) button(label, "pill wide") {
+    val shown = reportDay
+    val choices = listOf("Today" to today, "Last 7 days" to startOfDay(today, -6), "All sales" to 0L)
+    for ((label, from) in if (shown == null) choices else listOf(dayName(shown) to shown) + choices) button(label, "pill wide") {
         act {
             val now = stamp()
             val date = localDateTime(now.at).first
             val period = when (from) {
                 today -> date
+                shown -> localDateTime(from).first
                 0L -> "All sales up to $date"
                 else -> "${localDateTime(from).first} to $date"
             }
             close()
-            saveFile("sales-$date-${label.lowercase().replace(' ', '-')}.pdf", "application/pdf", salesReport(shop, period, from, now, ::localDateTime))
+            val name = if (from == shown) "sales-$period.pdf" else "sales-$date-${label.lowercase().replace(' ', '-')}.pdf"
+            val until = if (from == shown) startOfDay(from, 1) else Long.MAX_VALUE
+            saveFile(name, "application/pdf", salesReport(shop, period, from, now, until, ::localDateTime))
         }
     }
 }
 
+/** When a backup was last saved from this phone, or 0. */
+private var lastBackup: Long
+    get() = window.localStorage.getItem("mii-last-backup")?.toLongOrNull() ?: 0
+    set(at) = window.localStorage.setItem("mii-last-backup", "$at")
+
 private suspend fun backup() {
+    val at = Date.now().toLong()
     val rows = db.run(SHOP_TABLES.map { Sql(it, "SELECT * FROM $it") })
     val text = toJson(mapOf("app" to "Mii POS", "version" to 1, "erpnext" to erpnextDocs(shop, ::localDateTime), "tables" to SHOP_TABLES.zip(rows).toMap()))
-    saveFile("mii-pos-${localDateTime(Date.now().toLong()).first}.json", "application/json", text)
+    if (saveFile("mii-pos-${localDateTime(at).first}.json", "application/json", text)) {
+        lastBackup = at
+        render()
+    }
 }
 
 /** Reads the file fully before asking, so a bad file can never replace good data. */

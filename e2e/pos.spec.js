@@ -216,3 +216,108 @@ test('a backup restores on another phone', async ({ page, browser }) => {
   await expect(total(other)).toHaveText('K15');
   await other.context().close();
 });
+
+async function sellCoke(page, received) {
+  await button(page, 'Sell').click();
+  await button(page, 'Drinks').click();
+  await tile(page, 'Coke').click();
+  await button(page, 'Pay').click();
+  if (received) await page.getByLabel('Cash received').fill(received);
+  await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
+}
+
+async function addMethods(page) {
+  await button(page, 'More').click();
+  await button(page, 'Add payment method').click();
+  await button(page, 'Save').click();
+  await button(page, 'Add payment method').click();
+  await button(page, 'Mobile money').click();
+  await button(page, 'MTN').click();
+  await page.getByLabel('Phone number').fill('0966000111');
+  await button(page, 'Save').click();
+}
+
+test('works out the change, and refuses too little cash', async ({ page }) => {
+  await menu(page);
+  await addMethods(page);
+  await sellCoke(page, '10');
+  await expect(page.getByRole('dialog')).toContainText('K5 short');
+  await page.getByLabel('Cash received').fill('50');
+  await expect(page.getByRole('dialog')).toContainText('Change K35');
+  await page.screenshot({ path: 'test-results/pay.png' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
+  await expect(page.locator('.toast')).toContainText('Paid K15, Cash. Change K35');
+});
+
+test('a paid sale can be corrected, sent as a receipt and opened again', async ({ page }) => {
+  await menu(page);
+  await addMethods(page);
+  await sellCoke(page);
+  await button(page, 'Report').click();
+  const row = page.getByRole('button', { name: /^Walk-in/ });
+  await row.click();
+  await page.screenshot({ path: 'test-results/sale.png' });
+  await page.evaluate(() => { navigator.canShare = undefined; });
+  const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Send receipt').click()]);
+  expect(download.suggestedFilename()).toMatch(/^receipt-.*\.pdf$/);
+  expect(await readFile(await download.path(), 'latin1')).toContain('(Paid by Cash)');
+  await button(page, 'Change payment method').click();
+  await page.getByRole('dialog').getByRole('button', { name: /MTN/ }).click();
+  await expect(row).toContainText('MTN 0966000111');
+  await row.click();
+  await button(page, 'Open the sale again').click();
+  await expect(total(page)).toHaveText('K15');
+});
+
+test('the report goes back a day, and asks for a backup of it', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-25T20:00:00'));
+  await menu(page);
+  await addMethods(page);
+  await sellCoke(page);
+  await button(page, 'Report').click();
+  await expect(button(page, 'Day after')).toBeDisabled();
+  await expect(button(page, 'Save backup')).toHaveCount(0);
+  await page.clock.setFixedTime(new Date('2026-12-26T00:30:00'));
+  await button(page, 'Report').click();
+  await expect(page.locator('.cards')).toContainText('Paid todayK0');
+  await page.screenshot({ path: 'test-results/remind.png' });
+  await button(page, 'Day before').click();
+  await expect(page.locator('.days')).toContainText('25 December');
+  await expect(page.locator('.cards')).toContainText('PaidK151 sale');
+  await page.screenshot({ path: 'test-results/day.png' });
+  await page.evaluate(() => { navigator.canShare = undefined; });
+  await button(page, 'PDF sales report').click();
+  const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog').getByRole('button', { name: /25 December/ }).click()]);
+  expect(pdf.suggestedFilename()).toBe('sales-2026-12-25.pdf');
+  expect(await readFile(await pdf.path(), 'latin1')).toContain('(Paid \\(1\\))');
+  await button(page, 'Day after').click();
+  await Promise.all([page.waitForEvent('download'), button(page, 'Save backup').click()]);
+  await expect(button(page, 'Save backup')).toHaveCount(0);
+});
+
+test('a forgotten PIN is replaced by another user, who can also be removed', async ({ page }) => {
+  await start(page);
+  await button(page, 'More').click();
+  await button(page, 'Add user').click();
+  await page.getByLabel('Name').fill('Mary');
+  await page.getByLabel('4-digit PIN').fill('1111');
+  await button(page, 'Save').click();
+  await button(page, 'Mary').click();
+  await page.getByLabel('New 4-digit PIN').fill('2222');
+  await button(page, 'Save').click();
+  await expect(page.locator('.toast')).toContainText('New PIN saved for Mary');
+  await button(page, 'Lock').click();
+  await button(page, 'Mary').click();
+  await unlock(page, '1111');
+  await expect(page.locator('.toast')).toContainText('Wrong PIN');
+  await unlock(page, '2222');
+  await button(page, 'More').click();
+  await button(page, 'Mary').click();
+  await expect(button(page, 'Remove Mary')).toHaveCount(0); // nobody can remove themselves, so one user always remains
+  await button(page, 'Close').click();
+  await button(page, 'Adam').click();
+  await button(page, 'Remove Adam').click();
+  await button(page, 'Remove').click();
+  await expect(button(page, 'Adam')).toHaveCount(0);
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.2.0');
+});

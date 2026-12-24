@@ -46,6 +46,7 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .tile.on { background: var(--on); }
 .tile img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; margin-bottom: 4px; }
 .tile b { font-weight: 600; font-size: 15px; line-height: 1.2; }
+.tile.on b { padding-right: 22px; }
 .tile em { position: absolute; top: 6px; right: 6px; min-width: 24px; height: 24px; border-radius: 12px; background: var(--strong); color: #fff; font: 600 13px/24px inherit; font-style: normal; font-size: 13px; line-height: 24px; text-align: center; padding: 0 6px; }
 .empty { grid-column: 1/-1; text-align: center; color: var(--quiet); padding: 40px 0; }
 .empty p { margin-bottom: 16px; }
@@ -63,6 +64,10 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .list .item { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; text-align: left; border-bottom: 1px solid var(--line); padding: 8px 0; }
 .list img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
 .list small { display: block; } .list b { font-weight: 600; }
+.days { padding: 4px 0 12px; } .days span { text-align: center; font-weight: 600; } .days .pill { font-size: 22px; } .days :disabled { opacity: .35; cursor: default; }
+.remind { background: var(--on); border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; } .remind .pill { flex: none; }
+.change { font-size: 20px; font-weight: 600; }
+.version { padding-top: 24px; text-align: center; }
 .cards { display: flex; gap: 10px; } .cards div { flex: 1; background: var(--side); border-radius: 14px; padding: 12px 10px; }
 .cards strong { display: block; font-size: 18px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

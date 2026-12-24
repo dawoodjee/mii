@@ -1,5 +1,5 @@
-// Serves dist/ at http://localhost:4173 the way the Frappe server does: site/opener.html is the page at
-// /pos, and .html addresses do not work.
+// Serves dist/ at http://localhost:4173 the way the Frappe server does: site/index.html is the page at
+// the top, site/opener.html is the page at /pos, and .html addresses do not work.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -7,10 +7,11 @@ import { extname, join, normalize } from 'node:path';
 const types = { '.js': 'application/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png' };
 createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
-  const file = path === '/pos' ? 'site/opener.html' : path.endsWith('.html') ? '' : join('dist', path);
+  const file = path === '/' ? 'site/index.html' : path === '/pos' ? 'site/opener.html' : path.endsWith('.html') ? '' : join('dist', path);
   try {
-    const body = await readFile(file);
-    res.writeHead(200, { 'content-type': file === 'site/opener.html' ? 'text/html; charset=utf-8' : types[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff' });
+    let body = await readFile(file);
+    if (path === '/') body = '<!doctype html><meta name="viewport" content="width=device-width">' + body;
+    res.writeHead(200, { 'content-type': file.startsWith('site/') ? 'text/html; charset=utf-8' : types[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff' });
     res.end(body);
   } catch {
     res.writeHead(404).end();

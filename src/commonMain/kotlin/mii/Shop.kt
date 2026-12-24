@@ -3,6 +3,8 @@ package mii
 /** Money is whole ngwee (1/100 kwacha), so totals never pick up rounding errors. */
 typealias Money = Long
 
+const val APP_VERSION = "0.2.0"
+
 const val WALK_IN = "walk-in"
 
 /** Stands in for a payment method on a sale that was closed while the money is still owed. */
@@ -117,19 +119,22 @@ data class Shop(
     fun findCustomer(name: String): Customer? =
         customers.values.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
 
-    /** Adds [delta] of an item to the customer's open sale, opening one if needed. */
-    fun change(customerId: String, code: String, delta: Int, stamp: Stamp): Shop {
+    /**
+     * Adds [delta] of an item to the customer's open sale, opening one if needed. A sale can hold an item
+     * at two prices after two sales are joined; [rate] says which of the two to change.
+     */
+    fun change(customerId: String, code: String, delta: Int, stamp: Stamp, rate: Money? = null): Shop {
         val item = items.getValue(code)
         val customer = customers.getValue(customerId)
         val sale = openSale(customerId) ?: Sale("S-" + stamp.id, customerId, emptyList(), stamp.at, stamp.user)
-        val line = sale.lines.firstOrNull { it.code == code }
+        val line = sale.lines.firstOrNull { it.code == code && (rate == null || it.rate == rate) }
         val before = line?.qty ?: 0
         val after = maxOf(0, before + delta)
         if (after == before) return this
         val lines = when {
             line == null -> sale.lines + Line(code, item.name, item.uom, item.price, after)
             after == 0 -> sale.lines - line
-            else -> sale.lines.map { if (it.code == code) it.copy(qty = after) else it }
+            else -> sale.lines.map { if (it === line) it.copy(qty = after) else it }
         }
         return copy(
             sales = if (lines.isEmpty()) sales - sale.id else sales + (sale.id to sale.copy(lines = lines)),
@@ -172,6 +177,14 @@ data class Shop(
     /** Undoes [settle]. */
     fun unsettle(saleId: String): Shop =
         copy(sales = sales + (saleId to sales.getValue(saleId).copy(methodId = UNPAID, settledAt = null)))
+
+    /** Corrects how a paid sale was paid. The time it was paid stays the same. */
+    fun changeMethod(saleId: String, methodId: String): Shop {
+        val sale = sales.getValue(saleId)
+        require(!sale.isOpen && !sale.isUnpaid) { "This sale is not paid yet" }
+        require(methods[methodId]?.disabled == false) { "Choose how it was paid" }
+        return copy(sales = sales + (saleId to sale.copy(methodId = methodId)))
+    }
 
     /** Every sale still owed, oldest first. */
     val unpaidSales: List<Sale> get() = sales.values.filter { it.isUnpaid }.sortedBy { it.closedAt }
@@ -256,12 +269,16 @@ data class Shop(
             .map { StockLine(it, latest[it.code]?.qty ?: 0, sold[it.code] ?: 0) }
     }
 
-    /** Sales whose money came in since [dayStart]. */
-    fun paidSince(dayStart: Long): List<Sale> =
-        sales.values.filter { (it.paidAt ?: -1) >= dayStart }.sortedByDescending { it.paidAt }
+    /** Sales whose money came in since [from] and before [until]. */
+    fun paidSince(from: Long, until: Long = Long.MAX_VALUE): List<Sale> =
+        sales.values.filter { (it.paidAt ?: -1) in from..<until }.sortedByDescending { it.paidAt }
 
-    /** Sales closed since [dayStart], paid or not. */
-    fun closedSince(dayStart: Long): List<Sale> = sales.values.filter { (it.closedAt ?: -1) >= dayStart }
+    /** Sales closed since [from] and before [until], paid or not. */
+    fun closedSince(from: Long, until: Long = Long.MAX_VALUE): List<Sale> = sales.values.filter { (it.closedAt ?: -1) in from..<until }
+
+    /** True when a sale from before [today] was closed or settled after the last backup. */
+    fun needsBackup(lastBackup: Long, today: Long): Boolean =
+        sales.values.any { sale -> listOfNotNull(sale.closedAt, sale.settledAt).any { it in lastBackup..<today } }
 }
 
 fun formatMoney(m: Money): String {

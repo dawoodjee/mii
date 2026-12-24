@@ -108,11 +108,36 @@ class Pdf {
     }
 }
 
-/** Every sale paid since [from], for keeping or sending. [dateTime] gives a time as "2026-12-25" and "10:00:00". */
-fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, dateTime: (Long) -> Pair<String, String>): ByteArray {
+/** What one customer bought, to send to them. */
+fun receipt(shop: Shop, sale: Sale, dateTime: (Long) -> Pair<String, String>): ByteArray {
+    val pdf = Pdf()
+    val (date, time) = dateTime(sale.paidAt ?: sale.closedAt ?: sale.openedAt)
+    pdf.line("Receipt", size = 22, bold = true)
+    pdf.line("$date ${time.take(5)}", size = 13, quiet = true)
+    if (sale.customerId != WALK_IN) pdf.line(shop.customers[sale.customerId]?.name ?: "Customer")
+    pdf.gap(10)
+    pdf.rule()
+    pdf.gap(4)
+    for (l in sale.lines) {
+        pdf.keep(40)
+        pdf.line(l.name, formatMoney(l.amount))
+        pdf.line("${l.qty} x ${formatMoney(l.rate)}", size = 11, quiet = true)
+    }
+    pdf.gap(8)
+    pdf.rule()
+    pdf.gap(4)
+    pdf.line("Total", formatMoney(sale.total), size = 17, bold = true)
+    pdf.line(if (sale.isUnpaid) "Not paid yet" else "Paid by ${shop.methodLabel(sale)}")
+    pdf.gap(10)
+    pdf.paragraph("Made with Mii POS. This is not a tax invoice.")
+    return pdf.bytes()
+}
+
+/** Every sale paid since [from] and before [until], for keeping or sending. [dateTime] gives a time as "2026-12-25" and "10:00:00". */
+fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, until: Long = Long.MAX_VALUE, dateTime: (Long) -> Pair<String, String>): ByteArray {
     fun moment(at: Long) = dateTime(at).let { (date, time) -> "$date ${time.take(5)}" }
     fun name(sale: Sale) = shop.customers[sale.customerId]?.name ?: "Customer"
-    val paid = shop.paidSince(from)
+    val paid = shop.paidSince(from, until)
     val unpaid = shop.unpaidSales
     val open = shop.openSales.sortedBy { it.openedAt }
     val pdf = Pdf()
@@ -143,6 +168,7 @@ fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, dateTime: (L
     pdf.line("Made ${moment(now.at)}" + if (now.user.isEmpty()) "" else " by ${now.user}", size = 11, quiet = true)
     pdf.gap(10)
     pdf.line("Paid (${paid.size})", formatMoney(paid.sumOf { it.total }), size = 17, bold = true)
+    if (until != Long.MAX_VALUE) pdf.line("Owed and open now", size = 11, quiet = true)
     pdf.line("Unpaid (${unpaid.size})", formatMoney(unpaid.sumOf { it.total }))
     pdf.line("Still open (${open.size})", formatMoney(open.sumOf { it.total }))
 
@@ -150,7 +176,7 @@ fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, dateTime: (L
         heading("Paid by")
         for ((label, sum) in shop.paidByMethod(paid)) pdf.line(label, formatMoney(sum))
     }
-    val closed = shop.closedSince(from)
+    val closed = shop.closedSince(from, until)
     if (closed.isNotEmpty()) {
         heading("Items sold")
         closed.flatMap { it.lines }.groupBy { it.code }.values

@@ -29,7 +29,11 @@ fun localDateTime(at: Long): Pair<String, String> = Date(at.toDouble()).let {
         "${two(it.getHours())}:${two(it.getMinutes())}:${two(it.getSeconds())}"
 }
 
-fun startOfToday(): Long = Date().let { Date(it.getFullYear(), it.getMonth(), it.getDate()).getTime().toLong() }
+/** Midnight at the start of the day [days] after the day of [at], in the phone's time zone. */
+fun startOfDay(at: Long, days: Int = 0): Long =
+    Date(at.toDouble()).let { Date(it.getFullYear(), it.getMonth(), it.getDate() + days).getTime().toLong() }
+
+fun startOfToday(): Long = startOfDay(Date.now().toLong())
 
 /** Shrinks a photo to a small square so the database stays light. */
 suspend fun thumbnail(file: File): String {
@@ -58,8 +62,8 @@ private fun plain(value: Any?): dynamic = when (value) {
 
 fun toJson(value: Any?): String = JSON.stringify(plain(value))
 
-/** Opens the share sheet where there is one (phones), otherwise downloads the file. */
-suspend fun saveFile(name: String, type: String, content: Any) {
+/** Opens the share sheet where there is one (phones), otherwise downloads the file. False if the person closed the share sheet. */
+suspend fun saveFile(name: String, type: String, content: Any): Boolean {
     val file: dynamic = js("new File([content], name, { type: type })")
     val share: dynamic = js("({ files: [file] })")
     val nav = window.navigator.asDynamic()
@@ -67,9 +71,10 @@ suspend fun saveFile(name: String, type: String, content: Any) {
         try {
             (nav.share(share) as Promise<dynamic>).await()
         } catch (e: Throwable) {
-            if (e.asDynamic().name != "AbortError") throw e // AbortError: the person closed the share sheet
+            if (e.asDynamic().name != "AbortError") throw e
+            return false
         }
-        return
+        return true
     }
     val url = js("URL.createObjectURL(file)") as String
     val a = document.createElement("a") as HTMLAnchorElement
@@ -77,4 +82,5 @@ suspend fun saveFile(name: String, type: String, content: Any) {
     a.download = name
     a.click()
     window.setTimeout({ js("URL.revokeObjectURL(url)") }, 10_000)
+    return true
 }

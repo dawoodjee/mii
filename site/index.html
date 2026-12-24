@@ -1,0 +1,88 @@
+<!-- The landing page: the content of the page at the top of mii.bantoo.app. -->
+<style>
+  body { margin: 0; background: #fafbf6; }
+  .mii { --ink: #2b2d26; --quiet: #6b6e62; --line: #e3e5dc; --strong: #56603c; --side: #f1f2ed;
+    color: var(--ink); background: #fafbf6; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+  .mii * { box-sizing: border-box; margin: 0; }
+  .mii .in { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  .mii h1 { font-size: clamp(36px, 7vw, 60px); line-height: 1.05; letter-spacing: -.025em; text-wrap: balance; }
+  .mii h2 { font-size: clamp(24px, 4vw, 32px); line-height: 1.2; letter-spacing: -.015em; }
+  .mii h3 { font-size: 18px; }
+  .mii p { color: var(--quiet); text-wrap: pretty; }
+  .mii a.go { display: inline-block; background: var(--strong); color: #fff; font-weight: 600; text-decoration: none; border-radius: 28px; padding: 15px 30px; }
+  .mii a.go:hover { background: #454d30; }
+  .mii a.go:focus-visible { outline: 2px solid var(--strong); outline-offset: 3px; }
+  .mii .hero { display: grid; justify-items: center; text-align: center; gap: 20px; padding-top: 28px; padding-bottom: 48px; }
+  .mii .logo { width: min(330px, 74vw); height: auto; aspect-ratio: 512 / 340; object-fit: cover; mix-blend-mode: multiply; }
+  .mii .hero p { max-width: 34em; font-size: 19px; }
+  .mii .hero small { color: var(--quiet); font-size: 14px; }
+  .mii .screens { background: var(--side); border-block: 1px solid var(--line); padding: 56px 0; }
+  .mii .screens .in { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+  .mii figure { display: grid; gap: 18px; align-content: start; justify-items: center; text-align: center; }
+  .mii figure img { width: 100%; max-width: 270px; height: auto; border-radius: 28px; border: 6px solid var(--ink); display: block; }
+  .mii figcaption { max-width: 270px; }
+  .mii .more { padding-top: 64px; padding-bottom: 64px; display: grid; gap: 28px; }
+  .mii .list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 48px; }
+  .mii .list div { border-top: 1px solid var(--line); padding: 18px 0; }
+  .mii .start { background: #d9deca; border-radius: 24px; padding: 36px; display: grid; gap: 24px; }
+  .mii .start p { color: #4b4f3f; }
+  .mii .phones { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; }
+  .mii footer { border-top: 1px solid var(--line); padding: 24px 0 40px; font-size: 14px; }
+  @media (max-width: 760px) {
+    .mii .screens .in { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 20px; scrollbar-width: none; }
+    .mii figure { flex: 0 0 min(270px, 74vw); scroll-snap-align: center; }
+    .mii .list, .mii .phones { grid-template-columns: 1fr; }
+    .mii .start { padding: 28px 24px; }
+  }
+</style>
+<div class="mii">
+  <main>
+    <section class="in hero">
+      <img class="logo" src="/pos/mii-grass-512.png" alt="mii" width="512" height="512">
+      <h1>The simple till for your restaurant</h1>
+      <p>Tap what they ordered, choose how they paid, and the sale is done. It all runs on your phone, even with no internet.</p>
+      <a class="go" href="/pos">Open Mii POS</a>
+      <small>Nothing to buy and no account to make.</small>
+    </section>
+
+    <section class="screens" aria-label="Screens">
+      <div class="in">
+        <figure>
+          <img src="/pos/shot-sell.png" alt="The Sell screen with Mary's order of two chicken and chips and two Cokes" width="780" height="1560">
+          <figcaption><h3>Sell</h3><p>Keep a sale open for each table or customer until they are ready to pay.</p></figcaption>
+        </figure>
+        <figure>
+          <img src="/pos/shot-pay.png" alt="The payment screen, with cash received and the change to give back" width="780" height="1560" loading="lazy">
+          <figcaption><h3>Get paid</h3><p>Cash with the change worked out, mobile money, bank, or unpaid for now.</p></figcaption>
+        </figure>
+        <figure>
+          <img src="/pos/shot-report.png" alt="The Report screen with today's sales, by payment method" width="780" height="1560" loading="lazy">
+          <figcaption><h3>See the day</h3><p>What came in, how it was paid, who still owes you and what is left in stock.</p></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="in more">
+      <h2>What it does for you</h2>
+      <div class="list">
+        <div><h3>Works offline</h3><p>After the first visit it opens and sells with no connection.</p></div>
+        <div><h3>Reports for WhatsApp</h3><p>Send a PDF of a day, a week or all your sales, laid out for a phone screen.</p></div>
+        <div><h3>Receipts</h3><p>Tap a paid sale to send the customer a receipt.</p></div>
+        <div><h3>Stock that counts itself</h3><p>Enter your opening stock once. Every sale takes from it.</p></div>
+        <div><h3>A PIN for each person</h3><p>Everyone who sells signs in with their own four digits.</p></div>
+        <div><h3>Ready for ERPNext</h3><p>Backups hold your sales as ERPNext documents.</p></div>
+      </div>
+
+      <div class="start">
+        <h2>Put it on your phone</h2>
+        <div class="phones">
+          <div><h3>iPhone</h3><p>Open Mii POS in Safari, tap Share, then Add to Home Screen.</p></div>
+          <div><h3>Android</h3><p>Open Mii POS in Chrome, tap the menu, then Add to Home screen.</p></div>
+        </div>
+        <p>Do this before you add your menu, and always open it from the new icon. Your sales are kept on that one phone only, so save a backup every day from More.</p>
+        <div><a class="go" href="/pos">Open Mii POS</a></div>
+      </div>
+    </section>
+  </main>
+  <footer><div class="in"><p>Mii POS is new and still being improved. It does not make tax invoices.</p></div></footer>
+</div>

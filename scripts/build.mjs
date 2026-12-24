@@ -29,4 +29,6 @@ hash.update(readFileSync('dist/sw.js'));
 const names = files.map((f) => '/' + relative('dist', f).replaceAll('\\', '/'));
 writeFileSync('dist/sw.js', readFileSync('dist/sw.js', 'utf8')
   .replace('__VERSION__', hash.digest('hex').slice(0, 12)).replace('__FILES__', JSON.stringify(names)));
+// The landing page's pictures. They are not in FILES, because the app does not need them offline.
+for (const f of readdirSync('site').filter((f) => f.endsWith('.png'))) cpSync(join('site', f), join('dist/pos', f));
 console.log(names.length + ' files in dist/');

@@ -171,4 +171,35 @@ class ShopTest {
         assertFailsWith<IllegalArgumentException> { s.settle(id, "c", 101) }
         assertEquals(id, s.unsettle(id).unpaidSales.single().id)
     }
+
+    @Test fun aJoinedSaleKeepsTwoPricesApart() {
+        var s = shop.change("m", "COKE", 1, at(1)).change(WALK_IN, "COKE", 2, at(2))
+        s = s.pay(s.openSale("m")!!.id, "c", 3)
+        s = s.saveItem(s.items.getValue("COKE").copy(price = 2000)).change("m", "COKE", 3, at(4))
+        s = s.assign(s.openSale(WALK_IN)!!.id, "m").change("m", "COKE", 1, at(5), rate = 1500)
+        assertEquals(listOf(2000L to 3, 1500L to 3), s.openSale("m")!!.lines.map { it.rate to it.qty })
+        s = s.change("m", "COKE", -3, at(6), rate = 1500)
+        assertEquals(listOf(2000L to 3), s.openSale("m")!!.lines.map { it.rate to it.qty })
+    }
+
+    @Test fun aWrongPaymentMethodCanBeCorrected() {
+        var s = shop.saveMethod(PayMethod("a", PayType.MOBILE, "Airtel", "", "0977")).change("m", "COKE", 1, at(1))
+        val id = s.openSale("m")!!.id
+        assertFailsWith<IllegalArgumentException> { s.changeMethod(id, "a") }
+        s = s.pay(id, "c", 5).changeMethod(id, "a")
+        assertEquals("Airtel 0977" to 5L, s.sales.getValue(id).let { s.methodLabel(it) to it.paidAt })
+        assertFailsWith<IllegalArgumentException> { s.changeMethod(id, UNPAID) }
+    }
+
+    @Test fun reportsOneDayAndAsksForABackupOfEarlierDays() {
+        var s = shop.change("m", "COKE", 1, at(1))
+        s = s.pay(s.openSale("m")!!.id, "c", 100).change("m", "NSH", 1, at(150))
+        s = s.pay(s.openSale("m")!!.id, "c", 200)
+        assertEquals(listOf(100L), s.paidSince(100, 200).map { it.paidAt }, "a day ends where the next begins")
+        assertEquals(listOf(true, true, false, false), listOf(s.needsBackup(0, 200), s.needsBackup(100, 200), s.needsBackup(101, 200), s.needsBackup(0, 100)))
+        val text = salesReport(s, "Day", 100, at(300), 200) { "2026-12-25" to "10:00:00" }.decodeToString()
+        assertContains(text, "(1 x Coke)")
+        assertFalse("(1 x Nshima)" in text)
+        assertContains(receipt(s, s.paidSince(200).single()) { "2026-12-25" to "10:00:00" }.decodeToString(), "(Paid by Cash)")
+    }
 }
