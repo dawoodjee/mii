@@ -6,7 +6,7 @@ const B = (n) => p.getByRole('button', { name: n, exact: true });
 const D = () => p.getByRole('dialog');
 await p.clock.install({ time: new Date('2026-12-24T11:05:00') });
 await p.goto('/pos');
-await p.getByLabel('Name').fill('Adam'); await p.getByLabel('4-digit PIN').fill('1234'); await B('Start').click();
+await p.getByLabel('Name').fill('Adam'); for (const d of '1234') await B(d).click(); await B('Start').click();
 await B('Items').click();
 for (const [n, price, g, q] of [['Coke 500ml', 15, 'Drinks', 48], ['Fanta 500ml', 15, 'Drinks', 48], ['Mosi', 25, 'Drinks', 60], ['Water 750ml', 8, 'Drinks', 72], ['Chicken & Chips', 85, 'Food', 40], ['T-bone', 120, 'Food', 25], ['Nshima & Bream', 95, 'Food', 30], ['Village chicken', 110, 'Food', 20], ['Beef burger', 75, 'Food', 30], ['Side salad', 30, 'Food', 40]]) {
   await B('Add item').click();

@@ -21,6 +21,19 @@ private var customerId = WALK_IN
 private var group: String? = null
 private var toastTimer = 0
 
+private var updateReady = false
+
+/** Opens a new version at once on the PIN screen, where nothing is in progress. Otherwise it waits for a tap or for Lock. */
+private fun newVersion() {
+    updateReady = true
+    if (user == null && users.isNotEmpty()) return reload()
+    if (tab == Tab.More && document.querySelector(".sheet") == null) render()
+    toast("New version ready", "Open it") { reload() }
+}
+
+/** Waits for anything still being saved. */
+private fun reload() = act { window.location.reload() }
+
 /** Keeps the app and its panels in the part of the screen that the keyboard leaves free. iPhones do not do this themselves. */
 private fun followKeyboard() {
     val view = window.asDynamic().visualViewport ?: return
@@ -29,6 +42,8 @@ private fun followKeyboard() {
         val style = (document.documentElement as HTMLElement).style
         style.setProperty("--view-top", "${view.offsetTop}px")
         style.setProperty("--view-height", "${view.height}px")
+        val below = document.documentElement!!.clientHeight - (view.offsetTop as Double) - (view.height as Double)
+        style.setProperty("--view-bottom", "${maxOf(0.0, below)}px")
         (document.documentElement as HTMLElement).classList.toggle("typing", window.innerHeight - (view.height as Double) > 150)
     }
     view.addEventListener("resize") { fit() }
@@ -41,13 +56,14 @@ fun main() = launch(::fatal) {
     val offline = window.navigator.asDynamic().serviceWorker
     if (offline != null) {
         offline.register("/sw.js", js("({ scope: '/pos' })"))
-        if (offline.controller != null) offline.oncontrollerchange = { toast("New version ready", "Open it") { window.location.reload() } }
+        if (offline.controller != null) offline.oncontrollerchange = { newVersion() }
     }
     val version = db.run(listOf(Sql("schema", "PRAGMA user_version")))[0][0][0] as Int
     migrate(version).let { if (it.isNotEmpty()) db.run(it) }
     load()
     if (WALK_IN !in shop.customers) save(shop.copy(customers = mapOf(WALK_IN to Customer(WALK_IN, "Walk-in"))))
     window.navigator.asDynamic().storage?.persist?.call(window.navigator.asDynamic().storage)
+    if (updateReady && users.isNotEmpty()) return@launch window.location.reload() // it arrived while opening
     render()
 }
 
@@ -153,12 +169,6 @@ private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit)
 private fun Element.submit(text: String, action: suspend () -> Unit) =
     el("button", "pill strong wide", text) { setAttribute("type", "submit"); onclick = { act(action) } }
 
-private fun pinField(e: Element, label: String = "4-digit PIN") = e.field(label, mode = "numeric").also {
-    // Hidden by its style and not a password field, so that phones do not offer to save it: a till is shared.
-    it.classList.add("pin")
-    it.maxLength = 4
-}
-
 private suspend fun addUser(name: String, pin: String): User {
     val clean = name.trim()
     require(clean.isNotEmpty()) { "Enter a name" }
@@ -180,7 +190,7 @@ private suspend fun setPin(old: User, pin: String) {
 }
 
 private fun editUser(who: User): Unit = sheet(who.name) { close ->
-    val pin = pinField(this, "New 4-digit PIN")
+    val pin = newPin("New 4-digit PIN")
     submit("Save") { setPin(who, pin.value); close(); render(); toast("New PIN saved for ${who.name}") }
     if (who.id != user?.id) button("Remove ${who.name}", "link wide") {
         sheet("Remove ${who.name}?") { done ->
@@ -202,7 +212,7 @@ private fun firstUser() {
         el("form", "stack") {
             onsubmit = { it.preventDefault() }
             val name = field("Name")
-            val pin = pinField(this)
+            val pin = newPin("4-digit PIN")
             submit("Start") { user = addUser(name.value, pin.value); render() }
         }
     }
@@ -219,21 +229,57 @@ private fun lock() {
             for (u in users) button(u.name, if (u == who) "pill on" else "pill") { lockName = u.id; render() }
         }
         if (who == null) return@el
-        val dots = el("div", "dots") { setAttribute("aria-label", "PIN"); repeat(4) { el("i") } }
+        keypad("PIN") { entered, pad ->
+            if (entered.length == 4) act {
+                if (hashPin(entered, who.salt) == who.pinHash) user = who else { toast("Wrong PIN"); pad.clear() }
+                render()
+            }
+        }
+    }
+}
+
+/** What has been typed on a [keypad]. */
+private class Pad(private val dots: HTMLElement) {
+    var value = ""
+        set(new) {
+            field = new
+            for (i in 0 until 4) (dots.children.item(i) as HTMLElement).className = if (i < new.length) "on" else ""
+        }
+
+    fun clear() { value = "" }
+}
+
+/** Round keys for a PIN. An input field would make phones offer to save the PIN as a password, and a till is shared. */
+private fun Element.keypad(label: String, changed: (String, Pad) -> Unit = { _, _ -> }): Pad {
+    lateinit var pad: Pad
+    el("div", "pad") {
+        setAttribute("role", "group")
+        setAttribute("aria-label", label)
+        pad = Pad(el("div", "dots") { repeat(4) { el("i") } })
         el("div", "keys") {
             for (key in listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫")) {
                 if (key.isEmpty()) el("span") else button(key, "key", if (key == "⌫") "Delete" else null) {
-                    if (key == "⌫") pin = pin.dropLast(1) else if (pin.length < 4) pin += key
-                    for (i in 0 until 4) (dots.children.item(i) as HTMLElement).className = if (i < pin.length) "on" else ""
-                    if (pin.length == 4) act {
-                        val entered = pin
-                        if (hashPin(entered, who.salt) == who.pinHash) user = who else toast("Wrong PIN")
-                        render()
-                    }
+                    if (key == "⌫") pad.value = pad.value.dropLast(1) else if (pad.value.length < 4) pad.value += key else return@button
+                    changed(pad.value, pad)
                 }
             }
         }
     }
+    return pad
+}
+
+/** The keypad on a form, with its label. Read the PIN from the result. It needs the room that the phone's keyboard takes. */
+private fun Element.newPin(label: String): Pad {
+    fun closeKeyboard() = (document.activeElement as? HTMLInputElement)?.blur()
+    el("p", "note", label)
+    val pad = keypad(label) { _, _ -> closeKeyboard() }
+    (this as HTMLElement).onkeydown = {
+        if (it.key == "Enter" && it.target is HTMLInputElement && pad.value.length < 4) {
+            it.preventDefault()
+            closeKeyboard()
+        }
+    }
+    return pad
 }
 
 private fun sell() {
@@ -637,8 +683,12 @@ private fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerId
 }
 
 private fun more() {
-    header("More") { button("Lock", "pill") { document.querySelector(".toast")?.remove(); user = null; render() } }
+    header("More") { button("Lock", "pill") { document.querySelector(".toast")?.remove(); user = null; if (updateReady) reload() else render() } }
     page("more") {
+        if (updateReady) el("div", "row remind") {
+            el("span", text = "A new version is ready.")
+            button("Open it", "pill") { reload() }
+        }
         el("h2", text = "Payment methods")
         el("div", "list") {
             for (m in shop.methods.values.sortedWith(compareBy({ it.disabled }, { it.type }, { it.label }))) methodRow(m) { editMethod(m) {} }.apply {
@@ -652,8 +702,9 @@ private fun more() {
         button("Add user") {
             sheet("New user") { close ->
                 val name = field("Name")
-                val pin = pinField(this)
+                val pin = newPin("4-digit PIN")
                 submit("Save") { addUser(name.value, pin.value); close(); render() }
+                name.focus()
             }
         }
         el("h2", text = "Backup")

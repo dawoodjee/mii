@@ -6,7 +6,7 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 async function start(page) {
   await page.goto('/pos');
   await page.getByLabel('Name').fill('Adam');
-  await page.getByLabel('4-digit PIN').fill('1234');
+  await unlock(page, '1234');
   await button(page, 'Start').click();
   await expect(button(page, 'Walk-in')).toBeVisible();
 }
@@ -300,10 +300,10 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'More').click();
   await button(page, 'Add user').click();
   await page.getByLabel('Name').fill('Mary');
-  await page.getByLabel('4-digit PIN').fill('1111');
+  await unlock(page, '1111');
   await button(page, 'Save').click();
   await button(page, 'Mary').click();
-  await page.getByLabel('New 4-digit PIN').fill('2222');
+  await unlock(page, '2222');
   await button(page, 'Save').click();
   await expect(page.locator('.toast')).toContainText('New PIN saved for Mary');
   await button(page, 'Lock').click();
@@ -319,7 +319,7 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);
-  await expect(page.locator('.version')).toHaveText('Mii POS 0.2.1');
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.2.2');
 });
 
 test('the last sale\'s Undo is gone once the next sale starts', async ({ page }) => {
@@ -337,7 +337,12 @@ test('the last sale\'s Undo is gone once the next sale starts', async ({ page })
 test('nothing hides behind a phone keyboard', async ({ page }) => {
   await page.goto('/pos');
   await page.getByLabel('Name').fill('Adam');
-  await expect(page.getByLabel('4-digit PIN')).not.toHaveAttribute('type', 'password'); // or the phone offers to save it
+  await expect(page.locator('input')).toHaveCount(1); // an input for the PIN makes phones offer to save it
+  await page.getByLabel('Name').press('Enter'); // closes the keyboard to make room for the PIN
+  await expect(page.getByLabel('Name')).not.toBeFocused();
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await unlock(page, '1234');
+  await button(page, 'Start').click();
   await page.evaluate(() => {
     Object.defineProperty(visualViewport, 'height', { value: 420 });
     Object.defineProperty(visualViewport, 'offsetTop', { value: 60 });
@@ -348,10 +353,30 @@ test('nothing hides behind a phone keyboard', async ({ page }) => {
     expect(box.y).toBeGreaterThanOrEqual(60);
     expect(box.y + box.height).toBeLessThanOrEqual(480);
   };
-  await visible(button(page, 'Start'));
-  await page.getByLabel('4-digit PIN').fill('1234');
-  await button(page, 'Start').click();
   await button(page, 'New customer').click();
   await visible(page.getByLabel('Name'));
   await visible(button(page, 'Continue'));
+});
+
+test('a new version opens by itself on the PIN screen, and waits while someone is selling', async ({ page }) => {
+  await menu(page);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  const newVersion = () => page.evaluate(() => { window.old = true; navigator.serviceWorker.dispatchEvent(new Event('controllerchange')); });
+  const isOld = () => page.evaluate(() => !!window.old);
+  await page.reload();
+  await newVersion();
+  await expect.poll(isOld).toBe(false);
+  await unlock(page);
+  await expect(button(page, 'Sell')).toBeVisible();
+  await newVersion();
+  await expect(page.locator('.toast')).toContainText('New version ready');
+  await tile(page, 'Nshima').or(tile(page, 'Coke')).first().click();
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await button(page, 'More').click();
+  await expect(page.locator('.remind')).toContainText('A new version is ready');
+  expect(await isOld()).toBe(true);
+  await button(page, 'Lock').click();
+  await expect.poll(isOld).toBe(false);
+  await unlock(page);
+  await expect(total(page)).toHaveText('K15');
 });
