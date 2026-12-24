@@ -1,0 +1,106 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-25 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "team",
+  "kind",
+  "record_id",
+  "rev",
+  "status",
+  "document",
+  "error",
+  "tries",
+  "next_try"
+ ],
+ "fields": [
+  {
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "label": "Shop",
+   "options": "Mii Team",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Data",
+   "label": "Kind",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "record_id",
+   "fieldtype": "Data",
+   "label": "Record",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "rev",
+   "fieldtype": "Int",
+   "label": "Revision",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Waiting\nSent\nFailed",
+   "default": "Waiting",
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "document",
+   "fieldtype": "Data",
+   "label": "ERPNext document",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Problem",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tries",
+   "fieldtype": "Int",
+   "label": "Tries",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "next_try",
+   "fieldtype": "Datetime",
+   "label": "Next try",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-25 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Mii POS",
+ "name": "Mii Posting",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "delete": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "record_id"
+}

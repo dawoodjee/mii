@@ -8,10 +8,13 @@ import hashlib
 import json
 import secrets
 from functools import wraps
+from zoneinfo import available_timezones
 
 import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, now_datetime
+
+from mii import erpnext
 
 KINDS = {"customer", "item", "sale", "opening", "move", "method"}
 MAX_CHANGES = 200
@@ -171,6 +174,7 @@ def sync(cursor=0, changes=None, **_):
 		raise Refused("full", "The shop's storage is full")
 	if seq != start_seq:
 		frappe.db.sql("update `tabMii Team` set seq = %s, size = %s where name = %s", (seq, size, me.team))
+		erpnext.soon(me.team)
 
 	page = _records("team = %(team)s and rev > %(cursor)s order by rev limit %(limit)s", team=me.team, cursor=cursor, limit=PAGE)
 	more = len(page) == PAGE
@@ -186,6 +190,77 @@ def sync(cursor=0, changes=None, **_):
 		"cursor": max(r.rev for r in page.values()) if more else seq,
 		"more": more,
 	}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def erpnext_status(**_):
+	"""How the shop's ERPNext is doing, and what it refused."""
+	return _erpnext_status(_me().team)
+
+
+def _erpnext_status(team):
+	link = frappe.db.get_value("Mii ERPNext", team, ["url", "company", "problem", "last_sent", "seen"], as_dict=True)
+	if not link:
+		return {"connected": False}
+	seq = frappe.db.get_value("Mii Team", team, "seq")
+	postings = {"team": team, "status": ("!=", "Sent")}
+	failed = frappe.get_all("Mii Posting", postings | {"status": "Failed"}, ["kind", "record_id", "error"], order_by="rev", limit=20)
+	return {
+		"connected": True, "url": link.url, "company": link.company, "problem": link.problem,
+		"sent": _seconds_ago(link.last_sent), "waiting": frappe.db.count("Mii Posting", postings) or int(seq > link.seen),
+		"failed": [{"kind": f.kind, "id": f.record_id, "error": f.error} for f in failed],
+	}  # fmt: skip
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=20, seconds=3600)
+@answers
+def connect_erpnext(url=None, key=None, secret=None, company=None, zone=None, **_):
+	"""Connects the shop to its own ERPNext. With several companies there and none named, answers with their names."""
+	me = _me()
+	key, secret = (v.strip() if isinstance(v, str) else "" for v in (key, secret))
+	if not key or not secret:
+		raise Refused("erpnext", "Enter the API key and the API secret")
+	if zone not in available_timezones():
+		raise Refused("erpnext", "This phone's time zone is not known")
+	try:
+		url, companies = erpnext.check(url, key, secret)
+	except (erpnext.Unreachable, erpnext.Rejected) as e:
+		raise Refused("erpnext", str(e)) from None
+	if company not in companies:
+		if len(companies) > 1:
+			return {"companies": companies}
+		company = companies[0]
+	_forget_erpnext(me.team)
+	link = {"doctype": "Mii ERPNext", "team": me.team, "url": url, "api_key": key, "api_secret": secret, "company": company, "time_zone": zone}
+	frappe.get_doc(link).insert(ignore_permissions=True)
+	erpnext.soon(me.team)
+	return _erpnext_status(me.team)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def retry_erpnext(**_):
+	"""Tries everything that failed again now."""
+	team = _me().team
+	frappe.db.set_value("Mii Posting", {"team": team, "status": "Failed"}, {"next_try": None})
+	erpnext.soon(team)
+	return _erpnext_status(team)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def disconnect_erpnext(**_):
+	"""Forgets the key. What ERPNext already has stays there."""
+	_forget_erpnext(_me().team)
+	return {"connected": False}
+
+
+def _forget_erpnext(team):
+	frappe.db.delete("Mii Posting", {"team": team})
+	if frappe.db.exists("Mii ERPNext", team):
+		frappe.delete_doc("Mii ERPNext", team, ignore_permissions=True, force=True)
 
 
 def _begin():

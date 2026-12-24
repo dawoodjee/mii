@@ -941,6 +941,75 @@ private fun Element.sharing() {
         button("Add a phone") { invite() }
         button("Stop sharing") { stopSharing() }
     }
+    el("h2", text = "ERPNext")
+    val place = el("section", "erp") { setAttribute("aria-label", "ERPNext"); el("p", "note", "Connecting.") }
+    fun show(erp: ErpNext) { place.textContent = ""; place.erpNext(team, erp, ::show) }
+    launch({ e -> place.textContent = ""; place.el("p", "note", e.message ?: "That did not work") }) { show(erpStatus(team)) }
+}
+
+private fun Element.erpNext(team: Team, erp: ErpNext, show: (ErpNext) -> Unit) {
+    if (!erp.connected) {
+        el("p", "note", "Send your items, customers and paid sales to your own ERPNext as Sales Invoices.")
+        button("Connect ERPNext") { connectErpNext(team, show) }
+        return
+    }
+    el("p") { el("b", text = erp.company) }
+    el("p", "note", erp.url.substringAfter("//"))
+    val sending = erp.waiting - erp.failed.size
+    el("p", "note", when {
+        erp.problem != null -> "${erp.problem} It tries again by itself."
+        sending > 0 -> "Sending. $sending waiting."
+        erp.failed.isNotEmpty() -> "ERPNext refused ${erp.failed.size}. Fix the cause there, then try again."
+        else -> "Up to date."
+    }).setAttribute("role", "status")
+    if (erp.failed.isNotEmpty()) el("div", "list") {
+        for ((error, records) in erp.failed.groupBy { it.error }) el("div", "item") {
+            el("span", "name") {
+                el("b", text = records.joinToString(", ") { recordName(it) })
+                el("small", text = error)
+            }
+        }
+    }
+    el("div", "pills wrap") {
+        button(if (erp.failed.isNotEmpty() || erp.problem != null) "Try again" else "Check now") {
+            act { erpRetry(team).let(show) }
+            window.setTimeout({ if (isConnected) launch({}) { show(erpStatus(team)) } }, 4000)
+        }
+        button("Disconnect") {
+            sheet("Disconnect ERPNext?") { close ->
+                el("p", text = "New sales are no longer sent. What ERPNext already has stays there.")
+                submit("Disconnect") { show(erpDisconnect(team)); close() }
+            }
+        }
+    }
+}
+
+private fun recordName(r: ErpRefusal): String = when (r.kind) {
+    "item" -> shop.items[r.id]?.name
+    "customer" -> shop.customers[r.id]?.name
+    "method" -> shop.methods[r.id]?.label
+    else -> shop.sales[r.id]?.let { s -> "Sale of ${formatMoney(s.total)} to ${shop.customers[s.customerId]?.name}" }
+} ?: "A ${r.kind}"
+
+private fun connectErpNext(team: Team, show: (ErpNext) -> Unit) = sheet("Connect ERPNext") { close ->
+    el("p", "note", "In ERPNext, open your user, then Settings, API Access and Generate Keys. The user needs to be allowed to make items, customers, invoices and payments.")
+    val url = field("ERPNext address", mode = "url", hint = "https://shop.example.com")
+    val key = field("API key")
+    val secret = field("API secret")
+    val choice = el("div", "pills wrap")
+    var company: String? = null
+    submit("Connect") {
+        val erp = erpConnect(team, url.value, key.value, secret.value, company)
+        if (erp.companies.isEmpty()) { close(); show(erp); toast("Connected to ${erp.company}"); return@submit }
+        choice.textContent = ""
+        choice.el("p", "note", "Which company is this shop?")
+        val pills = mutableListOf<HTMLElement>()
+        for (c in erp.companies) pills += choice.button(c) {
+            company = c
+            pills.forEach { it.classList.toggle("on", it.textContent == c) }
+        }
+    }
+    url.focus()
 }
 
 private fun seenText(seconds: Int?) = when {

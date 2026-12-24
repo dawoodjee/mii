@@ -42,6 +42,34 @@ suspend fun removePhone(team: Team, id: String) { ask("remove_phone", team.token
 suspend fun teamPhones(team: Team): List<TeamPhone> =
     (ask("phones", team.token).phones as Array<dynamic>).map { TeamPhone(it.id as String, it.name as String, it.me as Boolean, it.seen as Int?) }
 
+class ErpRefusal(val kind: String, val id: String, val error: String)
+
+/** The shop's own ERPNext, as the server sees it. [companies] is only filled when the person has to choose one. */
+class ErpNext(
+    val connected: Boolean, val url: String, val company: String, val problem: String?,
+    val sent: Int?, val waiting: Int, val failed: List<ErpRefusal>, val companies: List<String>,
+)
+
+private suspend fun erpnext(team: Team, method: String, body: Map<String, Any?> = emptyMap()): ErpNext {
+    val a = ask(method, team.token, body)
+    return ErpNext(
+        a.connected == true, (a.url ?: "") as String, (a.company ?: "") as String, a.problem as String?, a.sent as Int?, (a.waiting ?: 0) as Int,
+        ((a.failed ?: emptyArray<dynamic>()) as Array<dynamic>).map { ErpRefusal(it.kind as String, it.id as String, it.error as String) },
+        ((a.companies ?: emptyArray<String>()) as Array<String>).toList(),
+    )
+}
+
+suspend fun erpStatus(team: Team) = erpnext(team, "erpnext_status")
+
+suspend fun erpConnect(team: Team, url: String, key: String, secret: String, company: String?): ErpNext = erpnext(
+    team, "connect_erpnext",
+    mapOf("url" to url, "key" to key, "secret" to secret, "company" to company, "zone" to js("Intl.DateTimeFormat().resolvedOptions().timeZone")),
+)
+
+suspend fun erpRetry(team: Team) = erpnext(team, "retry_erpnext")
+
+suspend fun erpDisconnect(team: Team) = erpnext(team, "disconnect_erpnext")
+
 class Answer(val accepted: Map<Key, String>, val records: List<Remote>, val cursor: String, val more: Boolean)
 
 suspend fun exchange(team: Team, cursor: String, out: List<Outgoing>): Answer {

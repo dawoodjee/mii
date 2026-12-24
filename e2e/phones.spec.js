@@ -179,3 +179,24 @@ test('a wrong code is refused, and stopping and joining again doubles nothing', 
     await expect(page.locator('main')).not.toContainText('K91');
   }
 });
+
+test('sales reach the shop\'s own ERPNext', async ({ phones: { till } }) => {
+  base.skip(!process.env.ERP_KEY, 'needs ERP_KEY and ERP_SECRET of a user of the test ERPNext');
+  await tile(till, 'Coke').click();
+  await payCash(till);
+  await button(till, 'More').click();
+  await button(till, 'Connect ERPNext').click();
+  await till.getByLabel('ERPNext address').fill('http://shop.example.com');
+  await till.getByLabel('API key').fill(process.env.ERP_KEY);
+  await till.getByLabel('API secret').fill(process.env.ERP_SECRET);
+  await button(till, 'Connect').click();
+  await expect(till.locator('.toast')).toContainText('Enter the address of your ERPNext');
+  await till.getByLabel('ERPNext address').fill('http://127.0.0.1:8000');
+  await button(till, 'Connect').click();
+  await expect(till.locator('.toast')).toContainText('Connected to');
+  await expect(async () => {
+    await button(till, 'Check now').click();
+    await expect(till.getByRole('region', { name: 'ERPNext' })).toContainText('Up to date.', { timeout: 1500 });
+  }).toPass({ timeout: 40000 });
+  await till.screenshot({ path: 'test-results/erpnext.png', fullPage: true });
+});
