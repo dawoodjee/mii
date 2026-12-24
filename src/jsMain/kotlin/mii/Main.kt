@@ -399,11 +399,9 @@ private fun price(input: HTMLInputElement, what: String): Money =
 private fun count(text: String): Int =
     requireNotNull(text.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter the quantity as a whole number" }
 
-private fun newItemIsFood() = group.equals("Food", ignoreCase = true)
-
 private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { close ->
     var image = item?.image ?: ""
-    val name = field("Item name", item?.name ?: "", hint = if (newItemIsFood()) "Chicken & Chips" else "Coke 500ml")
+    val name = field("Item name", item?.name ?: "", hint = "Coke 500ml, Chicken & Chips")
     val price = field("Selling price", item?.let { priceText(it.price) } ?: "", "decimal")
     val category = field("Category", item?.group ?: group ?: "", hint = "Drinks, Food")
     el("div", "pills wrap") {
@@ -411,7 +409,7 @@ private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { clos
     }
     val uom = field("Unit", item?.uom ?: "Nos")
     val opening = if (item == null) field("Opening stock (optional)", mode = "numeric", hint = "How many you have now") else null
-    val order = if (item == null) field("Order price", mode = "decimal", hint = "What one costs you") else null
+    val order = if (item == null) field("Order price (needed with opening stock)", mode = "decimal", hint = "What one costs you") else null
     val code = field("Item code (same as the name)", item?.code ?: "")
     code.disabled = true
     if (item == null) name.oninput = { code.value = name.value.trim() }
