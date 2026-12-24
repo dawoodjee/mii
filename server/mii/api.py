@@ -32,10 +32,11 @@ def answers(method):
 	"""Turns Refused into an answer that the app can show, and leaves nothing half done."""
 
 	def run(**kwargs):
+		frappe.db.savepoint("mii_request")
 		try:
 			return method(**kwargs)
 		except Refused as refused:
-			frappe.db.rollback()
+			frappe.db.rollback(save_point="mii_request")
 			return {"error": refused.reason, "message": str(refused)}
 
 	run.__name__ = method.__name__
@@ -146,6 +147,9 @@ def sync(cursor=0, changes=None, **_):
 
 	# Holding the team's row makes the phones take turns, so revisions become visible in the order they were given.
 	# A phone that has read up to a revision can then never miss an earlier one.
+	# The transaction has to begin with the lock: it reads the data as it was at its first ordinary read, and a read
+	# from before the lock would not see what the phone ahead in the queue has just written.
+	_begin()
 	seq, size = frappe.db.sql("select seq, size from `tabMii Team` where name = %s for update", me.team)[0]
 	accepted, refused, start_seq = {}, [], seq
 	have = _records("name in %(names)s", names=[c["name"] for c in changes]) if changes else {}
@@ -183,6 +187,12 @@ def sync(cursor=0, changes=None, **_):
 	}
 
 
+def _begin():
+	if not frappe.in_test:
+		frappe.db.commit()
+	frappe.db.savepoint("mii_request")
+
+
 def _list(changes):
 	changes = json.loads(changes) if isinstance(changes, str) else changes or []
 	if not isinstance(changes, list) or len(changes) > MAX_CHANGES:
@@ -191,6 +201,8 @@ def _list(changes):
 
 
 def _checked(team, c):
+	if not isinstance(c, dict):
+		raise Refused("record", "The server does not understand this version of the app")
 	kind, id, doc, change = c.get("kind"), c.get("id"), c.get("doc"), c.get("change")
 	data = json.dumps(doc, separators=(",", ":"), ensure_ascii=False)
 	if kind not in KINDS or not isinstance(doc, dict) or not isinstance(change, str) or len(change) > 60:
