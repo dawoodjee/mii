@@ -10,11 +10,57 @@ data class Key(val kind: String, val id: String)
 /** A record as plain values, ready for JSON. */
 typealias Doc = Map<String, Any?>
 
-/** A record that this phone changed. [base] is how it was before, or null when it is new. */
-data class Pending(val key: Key, val base: Doc?)
+/**
+ * A record that this phone changed. [base] is how it was before, or null when it is new. [sent] is what went out under
+ * the id [change] and has not been answered yet. The answer can get lost, so the same thing is sent until there is one.
+ */
+data class Pending(val key: Key, val base: Doc?, val sent: Doc? = null, val change: String? = null)
 
-/** A record as the server has it. */
-data class Remote(val key: Key, val rev: String, val doc: Doc)
+/** A record as the server has it. [yours] is the last change from this phone that is part of it. */
+data class Remote(val key: Key, val rev: String, val doc: Doc, val yours: String? = null)
+
+/** One change on its way to the server, which refuses it unless [rev] is still the latest revision of the record. */
+data class Outgoing(val key: Key, val rev: String?, val change: String, val doc: Doc)
+
+/** Where this phone is with the server: what it still has to send, the revisions it has, and up to where it has read. */
+data class SyncState(val pending: Map<Key, Pending> = emptyMap(), val revs: Map<Key, String> = emptyMap(), val cursor: String = "0") {
+    /** Notes what an action on this phone changed. */
+    fun noting(old: Shop, new: Shop): SyncState {
+        val news = changedRecords(old, new).filter { it.key !in pending }
+        return if (news.isEmpty()) this else copy(pending = pending + news.associateBy { it.key })
+    }
+}
+
+/** An open walk-in sale stays on its phone until it is paid or gets a name: two phones serve two different walk-ins. */
+private fun Shop.isHeld(key: Key) = key.kind == "sale" && sales[key.id]?.let { it.isOpen && it.customerId == WALK_IN } == true
+
+/** The changes that can go to the server now. */
+fun waiting(shop: Shop, state: SyncState): List<Pending> =
+    state.pending.values.filter { it.sent != null || (!shop.isHeld(it.key) && outgoing(shop, it) != null) }
+
+/** Picks up to [limit] changes to send. Save the new state before sending, or a lost answer could count a change twice. */
+fun prepare(shop: Shop, state: SyncState, limit: Int, newId: () -> String): Pair<SyncState, List<Outgoing>> {
+    val pending = state.pending.toMutableMap()
+    for ((key, p) in state.pending) if (p.base == null && p.sent == null && outgoing(shop, p) == null) pending.remove(key)
+    val out = waiting(shop, state).take(limit).map { p ->
+        val ready = if (p.sent != null) p else p.copy(sent = outgoing(shop, p), change = newId()).also { pending[p.key] = it }
+        Outgoing(p.key, state.revs[p.key], ready.change!!, ready.sent!!)
+    }
+    return state.copy(pending = pending) to out
+}
+
+/** Takes in the server's answer: the revisions of the changes it [accepted], and the records that are new to this phone. */
+fun settle(shop: Shop, state: SyncState, accepted: Map<Key, String>, incoming: List<Remote>, cursor: String, newId: () -> String): Pair<Shop, SyncState> {
+    val pending = state.pending.toMutableMap()
+    for (key in accepted.keys) pending[key]?.let { p ->
+        val now = outgoing(shop, p)
+        if (p.sent == null || now == null || same(key, now, p.sent)) pending.remove(key) else pending[key] = Pending(key, p.sent)
+    }
+    val revs = state.revs + accepted
+    val news = incoming.filter { revs[it.key] != it.rev }
+    val received = receive(shop, pending, news, newId)
+    return received.shop to SyncState(received.pending, revs + news.associate { it.key to it.rev }, cursor)
+}
 
 private fun Any?.text() = this as? String ?: ""
 private fun Any?.long() = (this as Number).toLong()
@@ -96,27 +142,29 @@ fun changedRecords(old: Shop, new: Shop): List<Pending> = buildList {
 
 /** What to send for a pending record. Null when there is nothing to tell: it was made and removed before it was ever sent. */
 fun outgoing(shop: Shop, pending: Pending): Doc? =
-    shop.doc(pending.key) ?: pending.base?.let { if (pending.key.kind == "sale") it + ("lines" to emptyList<Doc>()) else it }
+    shop.doc(pending.key) ?: (pending.sent ?: pending.base)?.let { if (pending.key.kind == "sale") it + ("lines" to emptyList<Doc>()) else it }
 
 /** The shop after taking in what the server has, and what this phone still has to send. */
-data class Received(val shop: Shop, val pending: Map<Key, Pending>)
+private data class Received(val shop: Shop, val pending: Map<Key, Pending>)
 
 /**
  * Takes in records from the server. A record that this phone also changed is joined with the server's version, and stays
  * pending unless the result is what the server already has. [newId] names the records a join may have to add.
  */
-fun receive(shop: Shop, pending: Map<Key, Pending>, incoming: List<Remote>, newId: () -> String): Received {
+private fun receive(shop: Shop, pending: Map<Key, Pending>, incoming: List<Remote>, newId: () -> String): Received {
     val puts = mutableListOf<Pair<Key, Doc>>()
     val left = pending.toMutableMap()
     for (remote in incoming) {
         val mine = pending[remote.key]
         val local = mine?.let { outgoing(shop, it) }
+        // What this phone sent is already part of the server's version, so only what came after it still has to be added.
+        val base = if (mine?.change != null && mine.change == remote.yours) mine.sent else mine?.base
         if (mine == null || local == null) {
             puts += remote.key to remote.doc
             left.remove(remote.key)
             continue
         }
-        val (doc, extra) = join(remote.key, mine.base, local, remote.doc, newId)
+        val (doc, extra) = join(remote.key, base, local, remote.doc, newId)
         puts += remote.key to doc
         if (same(remote.key, doc, remote.doc)) left.remove(remote.key) else left[remote.key] = Pending(remote.key, remote.doc)
         for ((key, added) in extra) {

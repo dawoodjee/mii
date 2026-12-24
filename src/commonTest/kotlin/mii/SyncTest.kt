@@ -6,46 +6,48 @@ import kotlin.test.*
 class SyncTest {
     /** Stands in for the server: keeps the latest version of each record, and refuses one that started from an older version. */
     private class Server {
-        val log = mutableListOf<Remote>()
         val latest = mutableMapOf<Key, Remote>()
-        fun push(key: Key, from: String?, doc: Doc): Remote? {
-            if (latest[key]?.rev != from) return null
-            return Remote(key, "${log.size + 1}", doc).also { log += it; latest[key] = it }
+        val yours = mutableMapOf<Pair<String, Key>, String>()
+        var seq = 0
+
+        fun sync(phone: String, cursor: String, out: List<Outgoing>): Triple<Map<Key, String>, List<Remote>, String> {
+            val accepted = mutableMapOf<Key, String>()
+            for (o in out) if (latest[o.key]?.rev == o.rev) {
+                latest[o.key] = Remote(o.key, "${++seq}", o.doc)
+                yours[phone to o.key] = o.change
+                accepted[o.key] = "$seq"
+            }
+            val news = latest.values.filter { it.rev.toInt() > cursor.toInt() && it.key !in accepted }.sortedBy { it.rev.toInt() }
+            return Triple(accepted, news.map { it.copy(yours = yours[phone to it.key]) }, "$seq")
         }
     }
 
     private class Phone(val name: String, val server: Server, var shop: Shop) {
-        var pending = mapOf<Key, Pending>()
-        val revs = mutableMapOf<Key, String>()
-        var cursor = 0
+        var state = SyncState().noting(Shop(), shop)
+        var late: List<Outgoing>? = null
         var n = 0
         val stamp get() = Stamp("$name${++n}", clock++, name)
 
         fun act(action: (Shop) -> Shop) {
             val next = action(shop)
-            for (p in changedRecords(shop, next)) if (p.key !in pending) pending = pending + (p.key to p)
+            state = state.noting(shop, next)
             shop = next
         }
 
-        fun joinTeam() { pending = changedRecords(Shop(), shop).associateBy { it.key } }
-
-        fun pull() {
-            val news = server.log.drop(cursor).associateBy { it.key }.values.filter { revs[it.key] != it.rev }
-            cursor = server.log.size
-            receive(shop, pending, news) { "$name-x${++n}" }.let { shop = it.shop; pending = it.pending }
-            for (r in news) revs[r.key] = r.rev
+        /** [lost]: the server got it, but the phone never hears back. [during]: someone taps while the answer is on its way. */
+        fun sync(limit: Int = 200, lost: Boolean = false, during: () -> Unit = {}) {
+            val (ready, out) = prepare(shop, state, limit) { "$name-c${++n}" }
+            state = ready
+            val (accepted, news, cursor) = server.sync(name, state.cursor, out)
+            during()
+            if (lost) { late = out; return }
+            val (s, st) = settle(shop, state, accepted, news, cursor) { "$name-x${++n}" }
+            shop = s
+            state = st
         }
 
-        /** Sends a few records, so that the other phone can come in between. */
-        fun push(count: Int = Int.MAX_VALUE) {
-            for (p in pending.values.take(count)) {
-                val doc = outgoing(shop, p)
-                if (doc != null) revs[p.key] = (server.push(p.key, revs[p.key], doc) ?: continue).rev
-                pending = pending - p.key
-            }
-        }
-
-        fun sync() { while (true) { pull(); push(); if (pending.isEmpty() && cursor == server.log.size) return } }
+        /** The network delivers an old request a second time. */
+        fun repeatLate() { late?.let { server.sync(name, state.cursor, it) } }
     }
 
     companion object { var clock = 1L }
@@ -58,18 +60,23 @@ class SyncTest {
 
     private fun phones(): Triple<Server, Phone, Phone> {
         val server = Server()
-        val a = Phone("a", server, menu).also { it.joinTeam() }
-        val b = Phone("b", server, Shop(customers = mapOf(WALK_IN to Customer(WALK_IN, "Walk-in")))).also { it.joinTeam() }
+        val a = Phone("a", server, menu)
+        val b = Phone("b", server, Shop(customers = mapOf(WALK_IN to Customer(WALK_IN, "Walk-in"))))
         both(a, b)
         assertEquals(menu.items, b.shop.items)
         return Triple(server, a, b)
     }
 
-    private fun both(a: Phone, b: Phone) { repeat(3) { a.sync(); b.sync() } }
+    private fun both(a: Phone, b: Phone) {
+        repeat(8) { a.sync(); b.sync() }
+        assertEquals(0, waiting(a.shop, a.state).size + waiting(b.shop, b.state).size, "everything is sent")
+    }
 
     /** Everything that left the kitchen is on exactly one sale, and both phones agree. */
     private fun check(a: Phone, b: Phone) {
         fun Shop.shared() = copy(customers = customers.mapValues { it.value.copy(lastUsed = 0) })
+        // Records are compared one by one, so that a failure names the record and not two whole shops.
+        for (id in a.shop.sales.keys + b.shop.sales.keys) assertEquals(a.shop.sales[id], b.shop.sales[id])
         assertEquals(a.shop.shared(), b.shop.shared())
         for (code in listOf("COKE", "NSH")) {
             val onSales = a.shop.sales.values.flatMap { it.lines }.filter { it.code == code }.sumOf { it.qty }
@@ -138,7 +145,8 @@ class SyncTest {
         val (server, a, _) = phones()
         a.sell("COKE", 1); a.sell("COKE", -1)
         a.sync()
-        assertTrue(server.log.none { it.key.kind == "sale" })
+        assertTrue(server.latest.keys.none { it.kind == "sale" })
+        assertTrue(a.state.pending.keys.none { it.kind == "sale" })
     }
 
     @Test fun theSameMethodFromTwoPhonesShowsOnce() {
@@ -146,6 +154,43 @@ class SyncTest {
         b.act { it.copy(methods = it.methods + ("other" to PayMethod("other", PayType.CASH))) }
         both(a, b)
         assertEquals(listOf("Cash", "Airtel 0977"), a.shop.activeMethods.map { it.label })
+    }
+
+    @Test fun aLostAnswerDoesNotCountASaleTwice() {
+        val (_, a, b) = phones()
+        a.sell("COKE", 1)
+        both(a, b)
+        a.sell("COKE", 2)
+        a.sync(lost = true)
+        a.sell("COKE", 1)
+        b.sync()
+        b.sell("COKE", 1)
+        b.sync()
+        both(a, b)
+        check(a, b)
+        assertEquals(5, a.shop.openSale("m")!!.lines.single().qty)
+    }
+
+    @Test fun aSaleRemovedWhileItsAnswerIsOnTheWayIsRemovedEverywhere() {
+        val (_, a, b) = phones()
+        a.sell("COKE", 1)
+        a.sync(lost = true)
+        a.sell("COKE", -1)
+        both(a, b)
+        check(a, b)
+        assertTrue(b.shop.sales.isEmpty())
+    }
+
+    @Test fun walkInsOnTwoPhonesDoNotMix() {
+        val (_, a, b) = phones()
+        a.sell("COKE", 1, WALK_IN)
+        b.sell("NSH", 1, WALK_IN)
+        both(a, b)
+        assertEquals("COKE" to "NSH", a.shop.openSales.single().lines.single().code to b.shop.openSales.single().lines.single().code)
+        a.act { it.pay(it.openSale(WALK_IN)!!.id, "c", clock++) }
+        both(a, b)
+        assertEquals(1500L, b.shop.paidSince(0).single().total)
+        assertEquals("NSH", b.shop.openSale(WALK_IN)!!.lines.single().code)
     }
 
     /** Hundreds of random days with two phones that lose and regain their connection at any moment. */
@@ -159,18 +204,24 @@ class SyncTest {
                 val who = if (random.nextInt(3) == 0) WALK_IN else "m"
                 val open = phone.shop.openSale(who)
                 val closed = phone.shop.sales.values.filter { !it.isOpen }.randomOrNull(random)
-                when (random.nextInt(12)) {
+                val tap = { if (random.nextBoolean()) phone.sell(code, if (random.nextBoolean()) 1 else -1, who) }
+                when (random.nextInt(13)) {
                     0, 1, 2 -> phone.sell(code, 1 + random.nextInt(2), who)
                     3, 4 -> phone.sell(code, -1, who)
                     5 -> if (open != null) phone.act { it.pay(open.id, if (random.nextBoolean()) "c" else "a", clock++) }
                     6 -> if (open != null && who == "m") phone.act { it.pay(open.id, UNPAID, clock++) }
                     7 -> if (closed != null) phone.act { if (closed.isUnpaid) it.settle(closed.id, "c", clock++) else it.reopen(closed.id) }
-                    8 -> if (open != null) phone.act { it.assign(open.id, if (who == "m") WALK_IN else "m") }
-                    9 -> phone.pull()
-                    10 -> phone.push(1 + random.nextInt(3))
-                    11 -> phone.sync()
+                    8 -> if (open != null && who == WALK_IN) phone.act { it.assign(open.id, "m") }
+                    9 -> phone.sync(during = tap)
+                    10 -> phone.sync(limit = 1 + random.nextInt(3), during = tap)
+                    11 -> phone.sync(limit = 1 + random.nextInt(3), lost = true, during = tap)
+                    12 -> phone.repeatLate()
                 }
             }
+            // An open walk-in sale lives on one phone, so close those before comparing.
+            for (phone in listOf(a, b)) while (true) { val s = phone.shop.openSale(WALK_IN) ?: break; phone.act { it.pay(s.id, "c", clock++) } }
+            both(a, b)
+            for (phone in listOf(a, b)) while (true) { val s = phone.shop.openSale(WALK_IN) ?: break; phone.act { it.pay(s.id, "c", clock++) } }
             both(a, b)
             try { check(a, b) } catch (e: AssertionError) { throw AssertionError("seed $seed: ${e.message}", e) }
         }

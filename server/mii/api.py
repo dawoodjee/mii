@@ -1,0 +1,224 @@
+"""What a phone running Mii POS can ask the server.
+
+Phones are not Frappe users. Each one gets its own token when it starts or joins a team, and sends it with every
+request. Only a hash of the token is kept here.
+"""
+
+import hashlib
+import json
+import secrets
+
+import frappe
+from frappe.rate_limiter import rate_limit
+from frappe.utils import cint, now_datetime
+
+KINDS = {"customer", "item", "sale", "opening", "move", "method"}
+MAX_CHANGES = 200
+PAGE = 500
+MAX_RECORD = 300_000  # characters; an item's photo is about 30,000
+MAX_TEAM = 200_000_000
+CODE_SECONDS = 600
+
+
+class Refused(Exception):
+	"""A request that cannot be done, with words for the person holding the phone."""
+
+	def __init__(self, reason, message):
+		super().__init__(message)
+		self.reason = reason
+
+
+def answers(method):
+	"""Turns Refused into an answer that the app can show, and leaves nothing half done."""
+
+	def run(**kwargs):
+		try:
+			return method(**kwargs)
+		except Refused as refused:
+			frappe.db.rollback()
+			return {"error": refused.reason, "message": str(refused)}
+
+	run.__name__ = method.__name__
+	run.__doc__ = method.__doc__
+	return run
+
+
+def _hash(token):
+	return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _name(value, what):
+	value = value.strip() if isinstance(value, str) else ""
+	if not value or len(value) > 100:
+		raise Refused("name", f"Enter {what}")
+	return value
+
+
+def _add_phone(team, phone):
+	token = secrets.token_urlsafe(32)
+	doc = frappe.get_doc({"doctype": "Mii Phone", "team": team, "phone_name": phone, "token_hash": _hash(token)})
+	doc.insert(ignore_permissions=True)
+	return doc.name, token
+
+
+def _me():
+	"""The phone that is asking."""
+	token = frappe.get_request_header("X-Mii-Phone") or ""
+	phone = token and frappe.db.get_value(
+		"Mii Phone", {"token_hash": _hash(token), "removed": 0}, ["name", "team", "phone_name"], as_dict=True
+	)
+	if not phone:
+		raise Refused("removed", "This phone is no longer part of the shop")
+	return phone
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=10, seconds=3600)
+@answers
+def start(shop=None, phone=None, **_):
+	"""Makes a new team, with this phone as its first."""
+	team = frappe.get_doc({"doctype": "Mii Team", "team_name": _name(shop, "the shop's name")})
+	team.insert(ignore_permissions=True)
+	me, token = _add_phone(team.name, _name(phone, "a name for this phone"))
+	return {"token": token, "phone": me, "shop": team.team_name}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def invite(**_):
+	"""A code that lets one more phone in. It works once, for ten minutes."""
+	me = _me()
+	code = f"{secrets.randbelow(10**8):08d}"
+	frappe.cache.set_value(f"mii-invite:{code}", me.team, expires_in_sec=CODE_SECONDS)
+	return {"code": code, "seconds": CODE_SECONDS}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=20, seconds=3600)
+@answers
+def join(code=None, phone=None, **_):
+	phone = _name(phone, "a name for this phone")
+	key = "mii-invite:" + "".join(c for c in str(code or "") if c.isdigit())
+	team = frappe.cache.get_value(key, expires=True)
+	if not team:
+		raise Refused("code", "That code is wrong or too old. Ask for a new one.")
+	frappe.cache.delete_value(key)
+	me, token = _add_phone(team, phone)
+	return {"token": token, "phone": me, "shop": frappe.db.get_value("Mii Team", team, "team_name")}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def phones(**_):
+	me = _me()
+	rows = frappe.get_all(
+		"Mii Phone", {"team": me.team, "removed": 0}, ["name", "phone_name", "last_seen"], order_by="creation"
+	)
+	return {"phones": [{"id": r.name, "name": r.phone_name, "me": r.name == me.name, "seen": _seconds_ago(r.last_seen)} for r in rows]}
+
+
+def _seconds_ago(at):
+	return None if at is None else max(0, int((now_datetime() - at).total_seconds()))
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def remove_phone(phone=None, **_):
+	"""Cuts off a phone of the same team, or this one."""
+	me = _me()
+	if not frappe.db.exists("Mii Phone", {"name": str(phone or ""), "team": me.team}):
+		raise Refused("phone", "That phone is not part of the shop")
+	frappe.db.set_value("Mii Phone", phone, "removed", 1)
+	return {"removed": phone}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def sync(cursor=0, changes=None, **_):
+	"""Takes in a phone's changes, and answers with what is new to it.
+
+	A change is accepted only if it started from the latest revision. Otherwise the answer has the latest version, and
+	the phone joins the two and sends the result.
+	"""
+	me = _me()
+	changes = [_checked(me.team, c) for c in _list(changes)]
+	cursor = cint(cursor)
+
+	# Holding the team's row makes the phones take turns, so revisions become visible in the order they were given.
+	# A phone that has read up to a revision can then never miss an earlier one.
+	seq, size = frappe.db.sql("select seq, size from `tabMii Team` where name = %s for update", me.team)[0]
+	accepted, refused, start_seq = {}, [], seq
+	have = _records("name in %(names)s", names=[c["name"] for c in changes]) if changes else {}
+	for c in changes:
+		old = have.get(c["name"])
+		if (old.rev if old else 0) != c["rev"]:
+			refused.append(c["name"])
+			continue
+		seq += 1
+		size += len(c["data"]) - (len(old.data) if old else 0)
+		applied = json.loads(old.applied) if old else {}
+		applied[me.name] = c["change"]
+		row = frappe._dict(c, rev=seq, applied=json.dumps(applied))
+		_save(me.team, row, new=not old)
+		have[c["name"]] = row
+		accepted[c["name"]] = row
+	if size > MAX_TEAM:
+		raise Refused("full", "The shop's storage is full")
+	if seq != start_seq:
+		frappe.db.sql("update `tabMii Team` set seq = %s, size = %s where name = %s", (seq, size, me.team))
+
+	page = _records("team = %(team)s and rev > %(cursor)s order by rev limit %(limit)s", team=me.team, cursor=cursor, limit=PAGE)
+	more = len(page) == PAGE
+	news = {name: have[name] for name in refused if name in have} | page
+	frappe.db.sql("update `tabMii Phone` set last_seen = %s where name = %s", (now_datetime(), me.name))
+	return {
+		"accepted": [{"kind": r.kind, "id": r.record_id, "rev": r.rev} for r in accepted.values()],
+		"records": [
+			{"kind": r.kind, "id": r.record_id, "rev": r.rev, "doc": json.loads(r.data), "yours": json.loads(r.applied).get(me.name)}
+			for r in news.values()
+			if r.name not in accepted
+		],
+		"cursor": max(r.rev for r in page.values()) if more else seq,
+		"more": more,
+	}
+
+
+def _list(changes):
+	changes = json.loads(changes) if isinstance(changes, str) else changes or []
+	if not isinstance(changes, list) or len(changes) > MAX_CHANGES:
+		raise Refused("changes", "Too many changes at once")
+	return changes
+
+
+def _checked(team, c):
+	kind, id, doc, change = c.get("kind"), c.get("id"), c.get("doc"), c.get("change")
+	data = json.dumps(doc, separators=(",", ":"), ensure_ascii=False)
+	if kind not in KINDS or not isinstance(doc, dict) or not isinstance(change, str) or len(change) > 60:
+		raise Refused("record", "The server does not understand this version of the app")
+	if not isinstance(id, str) or not 0 < len(id) <= 140 or len(data) > MAX_RECORD:
+		raise Refused("record", f"This {kind} is too large to share")
+	return {"kind": kind, "record_id": id, "rev": cint(c.get("rev")), "change": change, "data": data, "name": _record_name(team, kind, id)}
+
+
+def _record_name(team, kind, id):
+	return hashlib.sha256(json.dumps([team, kind, id]).encode()).hexdigest()[:40]
+
+
+def _records(where, **values):
+	rows = frappe.db.sql(f"select name, kind, record_id, rev, data, applied from `tabMii Record` where {where}", values, as_dict=True)
+	return {r.name: r for r in rows}
+
+
+def _save(team, r, new):
+	at = now_datetime()
+	if new:
+		frappe.db.sql(
+			"""insert into `tabMii Record` (name, creation, modified, owner, modified_by, team, kind, record_id, rev, data, applied)
+			values (%s, %s, %s, 'Guest', 'Guest', %s, %s, %s, %s, %s, %s)""",
+			(r.name, at, at, team, r.kind, r.record_id, r.rev, r.data, r.applied),
+		)
+	else:
+		frappe.db.sql(
+			"update `tabMii Record` set modified = %s, rev = %s, data = %s, applied = %s where name = %s",
+			(at, r.rev, r.data, r.applied, r.name),
+		)

@@ -92,7 +92,9 @@ data class Shop(
 ) {
     val openSales: List<Sale> get() = sales.values.filter { it.isOpen }
 
-    fun openSale(customerId: String): Sale? = sales.values.firstOrNull { it.isOpen && it.customerId == customerId }
+    /** The customer's oldest open sale. There can be a second one when two phones served the same customer at once. */
+    fun openSale(customerId: String): Sale? =
+        sales.values.filter { it.isOpen && it.customerId == customerId }.minWithOrNull(compareBy({ it.openedAt }, { it.id }))
 
     /** Walk-in first, then customers with an open sale, then the most recently served. */
     fun customerPills(): List<Customer> {
