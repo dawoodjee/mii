@@ -123,10 +123,12 @@ test('an item can be added with its opening stock', async ({ page }) => {
   await button(page, 'Add item').click();
   await expect(page.getByLabel('Item name')).toHaveAttribute('placeholder', 'Coke 500ml');
   await expect(page.getByLabel('Item code')).toBeDisabled();
+  const choices = await page.getByRole('dialog').locator('.pills').boundingBox();
+  expect(choices.height).toBeGreaterThanOrEqual(44); // a long form must not squash the category buttons
   await page.getByLabel('Item name').fill('Coke 500ml');
   await expect(page.getByLabel('Item code')).toHaveValue('Coke 500ml');
   await page.getByLabel('Selling price').fill('15');
-  await page.getByLabel('Category').fill('Drinks');
+  await page.getByRole('dialog').getByRole('button', { name: 'Drinks' }).click();
   await page.getByLabel('Opening stock').fill('24');
   await button(page, 'Save').click();
   await expect(page.getByRole('status')).toContainText('Enter the order price');
