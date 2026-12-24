@@ -319,5 +319,39 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);
-  await expect(page.locator('.version')).toHaveText('Mii POS 0.2.0');
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.2.1');
+});
+
+test('the last sale\'s Undo is gone once the next sale starts', async ({ page }) => {
+  await menu(page);
+  await addMethods(page);
+  await sellCoke(page);
+  await expect(button(page, 'Undo')).toBeVisible();
+  await tile(page, 'Coke').click();
+  await expect(button(page, 'Pay')).toBeVisible();
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await button(page, 'Later').click();
+  await expect(page.getByLabel('Name')).toBeFocused();
+});
+
+test('nothing hides behind a phone keyboard', async ({ page }) => {
+  await page.goto('/pos');
+  await page.getByLabel('Name').fill('Adam');
+  await expect(page.getByLabel('4-digit PIN')).not.toHaveAttribute('type', 'password'); // or the phone offers to save it
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { value: 420 });
+    Object.defineProperty(visualViewport, 'offsetTop', { value: 60 });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  const visible = async (locator) => {
+    const box = await locator.boundingBox();
+    expect(box.y).toBeGreaterThanOrEqual(60);
+    expect(box.y + box.height).toBeLessThanOrEqual(480);
+  };
+  await visible(button(page, 'Start'));
+  await page.getByLabel('4-digit PIN').fill('1234');
+  await button(page, 'Start').click();
+  await button(page, 'New customer').click();
+  await visible(page.getByLabel('Name'));
+  await visible(button(page, 'Continue'));
 });

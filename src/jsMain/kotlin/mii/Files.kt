@@ -70,11 +70,11 @@ suspend fun saveFile(name: String, type: String, content: Any): Boolean {
     if (nav.canShare != undefined && nav.canShare(share) as Boolean) {
         try {
             (nav.share(share) as Promise<dynamic>).await()
+            return true
         } catch (e: Throwable) {
-            if (e.asDynamic().name != "AbortError") throw e
-            return false
+            if (e.asDynamic().name == "AbortError") return false
+            // The phone refused to open the share sheet, so download the file instead.
         }
-        return true
     }
     val url = js("URL.createObjectURL(file)") as String
     val a = document.createElement("a") as HTMLAnchorElement

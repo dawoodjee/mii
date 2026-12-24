@@ -8,8 +8,8 @@ fun Element.el(tag: String, cls: String = "", text: String? = null, build: HTMLE
     val e = document.createElement(tag) as HTMLElement
     if (cls.isNotEmpty()) e.className = cls
     if (text != null) e.textContent = text
+    appendChild(e) // before build, because only a field that is on the page can take the focus
     e.build()
-    appendChild(e)
     return e
 }
 

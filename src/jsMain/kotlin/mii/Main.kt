@@ -21,7 +21,23 @@ private var customerId = WALK_IN
 private var group: String? = null
 private var toastTimer = 0
 
+/** Keeps the app and its panels in the part of the screen that the keyboard leaves free. iPhones do not do this themselves. */
+private fun followKeyboard() {
+    val view = window.asDynamic().visualViewport ?: return
+    fun fit() {
+        if (view.scale as Double > 1.01) return // zoomed in by the user
+        val style = (document.documentElement as HTMLElement).style
+        style.setProperty("--view-top", "${view.offsetTop}px")
+        style.setProperty("--view-height", "${view.height}px")
+        (document.documentElement as HTMLElement).classList.toggle("typing", window.innerHeight - (view.height as Double) > 150)
+    }
+    view.addEventListener("resize") { fit() }
+    view.addEventListener("scroll") { fit() }
+    fit()
+}
+
 fun main() = launch(::fatal) {
+    followKeyboard()
     val offline = window.navigator.asDynamic().serviceWorker
     if (offline != null) {
         offline.register("/sw.js", js("({ scope: '/pos' })"))
@@ -72,6 +88,8 @@ private fun fatal(e: Throwable) {
         button("Try again", "pill strong") { window.location.reload() }
     }
 }
+
+private fun clearToast() = document.querySelector(".toast")?.remove()
 
 private fun toast(text: String, action: String? = null, run: () -> Unit = {}) {
     document.querySelector(".toast")?.remove()
@@ -135,7 +153,11 @@ private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit)
 private fun Element.submit(text: String, action: suspend () -> Unit) =
     el("button", "pill strong wide", text) { setAttribute("type", "submit"); onclick = { act(action) } }
 
-private fun pinField(e: Element, label: String = "4-digit PIN") = e.field(label, mode = "numeric").also { it.type = "password"; it.maxLength = 4 }
+private fun pinField(e: Element, label: String = "4-digit PIN") = e.field(label, mode = "numeric").also {
+    // Hidden by its style and not a password field, so that phones do not offer to save it: a till is shared.
+    it.classList.add("pin")
+    it.maxLength = 4
+}
 
 private suspend fun addUser(name: String, pin: String): User {
     val clean = name.trim()
@@ -223,6 +245,7 @@ private fun sell() {
             button("+", "pill", "New customer") { pickName("New customer") { customerId = it; render() } }
             for (c in shop.customerPills()) button(c.name, if (c.id == customerId) "pill on" else "pill") {
                 customerId = c.id
+                clearToast()
                 render()
             }.also { b ->
                 b.setAttribute("aria-pressed", "${c.id == customerId}")
@@ -281,6 +304,7 @@ private fun sell() {
 
 private fun tap(code: String, delta: Int, rate: Money? = null) {
     val to = customerId
+    clearToast() // the last sale's Undo must not lie over this sale's buttons
     act { save(shop.change(to, code, delta, stamp(), rate)); render() }
 }
 
