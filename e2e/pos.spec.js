@@ -319,7 +319,7 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);
-  await expect(page.locator('.version')).toHaveText('Mii POS 0.2.3');
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.2.4');
 });
 
 test('the last sale\'s Undo is gone once the next sale starts', async ({ page }) => {
@@ -424,4 +424,22 @@ test('an iPhone is told to add the icon first, and a backup restores before anyo
   await button(phone, 'Food').click();
   await expect(tile(phone, 'Nshima')).toBeVisible();
   await phone.context().close();
+});
+
+test('a full menu with photos and long names shows every name and price', async ({ page }) => {
+  await start(page);
+  const photo = 'data:image/png;base64,' + (await readFile('web/mii-round-192.png')).toString('base64');
+  const item = Array.from({ length: 30 }, (_, i) => [`I${i}`, i % 3 ? `Village chicken and chips ${i}` : `Coke ${i}`, 'Food', 'Nos', 8500, i % 2 ? photo : '', 0]);
+  const tables = { customer: [['walk-in', 'Walk-in', 0]], item, sale: [], sale_item: [], stock_opening: [], stock_move: [], pay_method: [] };
+  await button(page, 'More').click();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Restore backup').click()]);
+  await chooser.setFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ tables })) });
+  await button(page, 'Replace').click();
+  await button(page, 'Sell').click();
+  await expect(page.locator('.tile')).toHaveCount(30);
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 820, height: 1180 }]) {
+    await page.setViewportSize(viewport);
+    expect(await page.locator('.tile').evaluateAll((tiles) => tiles.filter((t) => t.scrollHeight > t.clientHeight + 1).length)).toBe(0);
+    await page.screenshot({ path: `test-results/menu-${viewport.width}.png` });
+  }
 });
