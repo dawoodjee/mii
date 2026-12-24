@@ -3,23 +3,35 @@ package mii
 /** One SQL statement with its values. [table] is only for reading and testing. */
 data class Sql(val table: String, val text: String, val args: List<Any?> = emptyList())
 
-val SCHEMA = listOf(
-    "CREATE TABLE IF NOT EXISTS user (id TEXT PRIMARY KEY, name TEXT NOT NULL, salt TEXT NOT NULL, pin_hash TEXT NOT NULL)",
-    "CREATE TABLE IF NOT EXISTS customer (id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, last_used INTEGER NOT NULL)",
-    "CREATE TABLE IF NOT EXISTS item (item_code TEXT PRIMARY KEY, item_name TEXT NOT NULL, item_group TEXT NOT NULL, " +
-        "stock_uom TEXT NOT NULL, standard_rate INTEGER NOT NULL, image TEXT NOT NULL, disabled INTEGER NOT NULL)",
-    "CREATE TABLE IF NOT EXISTS sale (id TEXT PRIMARY KEY, customer TEXT NOT NULL, opened_at INTEGER NOT NULL, " +
-        "closed_at INTEGER, owner TEXT NOT NULL)",
-    "CREATE TABLE IF NOT EXISTS sale_item (sale TEXT NOT NULL, idx INTEGER NOT NULL, item_code TEXT NOT NULL, " +
-        "item_name TEXT NOT NULL, uom TEXT NOT NULL, rate INTEGER NOT NULL, qty INTEGER NOT NULL, PRIMARY KEY (sale, idx))",
-    "CREATE TABLE IF NOT EXISTS stock_opening (id TEXT PRIMARY KEY, item_code TEXT NOT NULL, qty INTEGER NOT NULL, " +
-        "valuation_rate INTEGER NOT NULL, selling_rate INTEGER NOT NULL, at INTEGER NOT NULL, owner TEXT NOT NULL)",
-    "CREATE TABLE IF NOT EXISTS stock_move (id TEXT PRIMARY KEY, item_code TEXT NOT NULL, qty INTEGER NOT NULL, at INTEGER NOT NULL)",
-    "PRAGMA user_version = 1",
-).map { Sql("schema", it) }
+/** What to run to bring storage up to each version. Never edit an entry that has been released: phones hold that version. */
+val MIGRATIONS = listOf(
+    listOf(
+        "CREATE TABLE IF NOT EXISTS user (id TEXT PRIMARY KEY, name TEXT NOT NULL, salt TEXT NOT NULL, pin_hash TEXT NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS customer (id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, last_used INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS item (item_code TEXT PRIMARY KEY, item_name TEXT NOT NULL, item_group TEXT NOT NULL, " +
+            "stock_uom TEXT NOT NULL, standard_rate INTEGER NOT NULL, image TEXT NOT NULL, disabled INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS sale (id TEXT PRIMARY KEY, customer TEXT NOT NULL, opened_at INTEGER NOT NULL, " +
+            "closed_at INTEGER, owner TEXT NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS sale_item (sale TEXT NOT NULL, idx INTEGER NOT NULL, item_code TEXT NOT NULL, " +
+            "item_name TEXT NOT NULL, uom TEXT NOT NULL, rate INTEGER NOT NULL, qty INTEGER NOT NULL, PRIMARY KEY (sale, idx))",
+        "CREATE TABLE IF NOT EXISTS stock_opening (id TEXT PRIMARY KEY, item_code TEXT NOT NULL, qty INTEGER NOT NULL, " +
+            "valuation_rate INTEGER NOT NULL, selling_rate INTEGER NOT NULL, at INTEGER NOT NULL, owner TEXT NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS stock_move (id TEXT PRIMARY KEY, item_code TEXT NOT NULL, qty INTEGER NOT NULL, at INTEGER NOT NULL)",
+    ),
+    listOf(
+        "ALTER TABLE sale ADD COLUMN method TEXT",
+        "CREATE TABLE pay_method (id TEXT PRIMARY KEY, type TEXT NOT NULL, network TEXT NOT NULL, title TEXT NOT NULL, " +
+            "number TEXT NOT NULL, disabled INTEGER NOT NULL)",
+    ),
+)
+
+/** The statements that bring storage from [version] (0 for a new phone) to the latest. */
+fun migrate(version: Int): List<Sql> =
+    if (version >= MIGRATIONS.size) emptyList()
+    else (MIGRATIONS.drop(version).flatten() + "PRAGMA user_version = ${MIGRATIONS.size}").map { Sql("schema", it) }
 
 /** The tables that hold the shop, in the order [shopFrom] expects them. */
-val SHOP_TABLES = listOf("customer", "item", "sale", "sale_item", "stock_opening", "stock_move")
+val SHOP_TABLES = listOf("customer", "item", "sale", "sale_item", "stock_opening", "stock_move", "pay_method")
 
 private fun insert(table: String, vararg args: Any?) =
     Sql(table, "INSERT OR REPLACE INTO $table VALUES (${args.joinToString(",") { "?" }})", args.toList())
@@ -39,16 +51,19 @@ fun changes(old: Shop, new: Shop): List<Sql> = buildList {
     }
     val dropLines = drop("sale_item", "sale")
     diff(old.sales, new.sales, { drop("sale")(it) + dropLines(it) }) { sale ->
-        listOf(insert("sale", sale.id, sale.customerId, sale.openedAt, sale.closedAt, sale.owner)) + dropLines(sale.id) +
+        listOf(insert("sale", sale.id, sale.customerId, sale.openedAt, sale.closedAt, sale.owner, sale.methodId)) + dropLines(sale.id) +
             sale.lines.mapIndexed { i, l -> insert("sale_item", sale.id, i, l.code, l.name, l.uom, l.rate, l.qty) }
     }
     diff(old.openings, new.openings, drop("stock_opening")) {
         listOf(insert("stock_opening", it.id, it.code, it.qty, it.orderPrice, it.sellingPrice, it.at, it.owner))
     }
+    diff(old.methods, new.methods, drop("pay_method")) {
+        listOf(insert("pay_method", it.id, it.type.name, it.network, it.title, it.number, if (it.disabled) 1 else 0))
+    }
     diff(old.moves, new.moves, drop("stock_move")) { listOf(insert("stock_move", it.id, it.code, it.qty, it.at)) }
 }
 
-/** Rebuilds the shop from the rows of [SHOP_TABLES]. Values arrive as String, Number or null. */
+/** Rebuilds the shop from the rows of [SHOP_TABLES], also from a backup made before a table or column existed. */
 fun shopFrom(tables: List<List<List<Any?>>>): Shop {
     fun Any?.s() = this as String
     fun Any?.l() = (this as Number).toLong()
@@ -60,9 +75,12 @@ fun shopFrom(tables: List<List<List<Any?>>>): Shop {
     return Shop(
         customers.map { Customer(it[0].s(), it[1].s(), it[2].l()) }.associateBy { it.id },
         items.map { Item(it[0].s(), it[1].s(), it[2].s(), it[3].s(), it[4].l(), it[5].s(), it[6].i() == 1) }.associateBy { it.code },
-        sales.map { Sale(it[0].s(), it[1].s(), linesBySale[it[0].s()].orEmpty(), it[2].l(), it[4].s(), it[3]?.l()) }.associateBy { it.id },
+        sales.map { Sale(it[0].s(), it[1].s(), linesBySale[it[0].s()].orEmpty(), it[2].l(), it[4].s(), it[3]?.l(), it.getOrNull(5) as String?) }.associateBy { it.id },
         openings.map { Opening(it[0].s(), it[1].s(), it[2].i(), it[3].l(), it[4].l(), it[5].l(), it[6].s()) }.associateBy { it.id },
         tables[5].map { Move(it[0].s(), it[1].s(), it[2].i(), it[3].l()) }.associateBy { it.id },
+        tables.getOrElse(6) { emptyList() }.map {
+            PayMethod(it[0].s(), PayType.valueOf(it[1].s()), it[2].s(), it[3].s(), it[4].s(), it[5].i() == 1)
+        }.associateBy { it.id },
     )
 }
 
@@ -76,6 +94,12 @@ fun erpnextDocs(shop: Shop, dateTime: (Long) -> Pair<String, String>): Map<Strin
             mapOf(
                 "item_code" to it.code, "item_name" to it.name, "item_group" to it.group, "stock_uom" to it.uom,
                 "standard_rate" to rate(it.price), "disabled" to if (it.disabled) 1 else 0,
+            )
+        },
+        "Mode of Payment" to shop.methods.values.map {
+            mapOf(
+                "mode_of_payment" to it.label, "type" to it.type.erpnext, "enabled" to if (it.disabled) 0 else 1,
+                "mii_account_title" to it.title, "mii_account_id" to it.number,
             )
         },
         "Stock Reconciliation" to shop.openings.values.sortedBy { it.at }.map {
@@ -95,7 +119,7 @@ fun erpnextDocs(shop: Shop, dateTime: (Long) -> Pair<String, String>): Map<Strin
                     mapOf("item_code" to it.code, "item_name" to it.name, "uom" to it.uom, "qty" to it.qty, "rate" to rate(it.rate))
                 },
                 "payments" to if (sale.isOpen) emptyList<Any>()
-                else listOf(mapOf("mode_of_payment" to "Cash", "amount" to rate(sale.total))),
+                else listOf(mapOf("mode_of_payment" to shop.methodLabel(sale), "amount" to rate(sale.total))),
                 "grand_total" to rate(sale.total),
             )
         },

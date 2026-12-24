@@ -21,6 +21,22 @@ data class Line(val code: String, val name: String, val uom: String, val rate: M
     val amount: Money get() = rate * qty
 }
 
+enum class PayType(val label: String, val erpnext: String) {
+    CASH("Cash", "Cash"), MOBILE("Mobile money", "Phone"), BANK("Bank or card", "Bank")
+}
+
+/** A way to be paid. Mobile money has one entry per network and number, so each can be added up on its own. */
+data class PayMethod(
+    val id: String,
+    val type: PayType,
+    val network: String = "",
+    val title: String = "",
+    val number: String = "",
+    val disabled: Boolean = false,
+) {
+    val label: String get() = if (type == PayType.CASH) type.label else listOf(network, number).filter { it.isNotEmpty() }.joinToString(" ")
+}
+
 data class Sale(
     val id: String,
     val customerId: String,
@@ -28,6 +44,7 @@ data class Sale(
     val openedAt: Long,
     val owner: String,
     val closedAt: Long? = null,
+    val methodId: String? = null,
 ) {
     val isOpen: Boolean get() = closedAt == null
     val total: Money get() = lines.sumOf { it.amount }
@@ -61,6 +78,7 @@ data class Shop(
     val sales: Map<String, Sale> = emptyMap(),
     val openings: Map<String, Opening> = emptyMap(),
     val moves: Map<String, Move> = emptyMap(),
+    val methods: Map<String, PayMethod> = emptyMap(),
 ) {
     val openSales: List<Sale> get() = sales.values.filter { it.isOpen }
 
@@ -112,18 +130,40 @@ data class Shop(
         )
     }
 
-    fun pay(saleId: String, at: Long): Shop {
+    val activeMethods: List<PayMethod> get() = methods.values.filter { !it.disabled }.sortedWith(compareBy({ it.type }, { it.label.lowercase() }))
+
+    fun saveMethod(method: PayMethod): Shop {
+        val clean = if (method.type == PayType.CASH) method.copy(network = "", title = "", number = "")
+        else method.copy(network = method.network.trim(), title = method.title.trim(), number = method.number.trim())
+        if (clean.type != PayType.CASH) {
+            require(clean.network.isNotEmpty()) { if (clean.type == PayType.MOBILE) "Enter the network" else "Enter the bank" }
+            require(clean.number.isNotEmpty()) { "Enter the account number" }
+        }
+        require(methods.values.none { it.id != clean.id && it.label.equals(clean.label, ignoreCase = true) }) {
+            "${clean.label} is already set up"
+        }
+        return copy(methods = methods + (clean.id to clean))
+    }
+
+    fun pay(saleId: String, methodId: String, at: Long): Shop {
         val sale = sales.getValue(saleId)
         require(sale.isOpen) { "This sale is already paid" }
-        return copy(sales = sales + (saleId to sale.copy(closedAt = at)))
+        require(methods[methodId]?.disabled == false) { "Choose how it was paid" }
+        return copy(sales = sales + (saleId to sale.copy(closedAt = at, methodId = methodId)))
     }
+
+    fun methodLabel(sale: Sale): String = methods[sale.methodId]?.label ?: "Method not recorded"
+
+    /** What came in through each method, largest first. */
+    fun paidByMethod(paid: List<Sale>): List<Pair<String, Money>> =
+        paid.groupBy { methodLabel(it) }.map { (label, list) -> label to list.sumOf { it.total } }.sortedByDescending { it.second }
 
     /** Undoes [pay]. If the customer has started another sale since, the two are joined. */
     fun reopen(saleId: String): Shop {
         val sale = sales.getValue(saleId)
         val newer = openSale(sale.customerId)
-        if (newer == null || newer.id == saleId) return copy(sales = sales + (saleId to sale.copy(closedAt = null)))
-        return copy(sales = sales - newer.id + (saleId to sale.copy(closedAt = null, lines = join(sale.lines, newer.lines))))
+        if (newer == null || newer.id == saleId) return copy(sales = sales + (saleId to sale.copy(closedAt = null, methodId = null)))
+        return copy(sales = sales - newer.id + (saleId to sale.copy(closedAt = null, methodId = null, lines = join(sale.lines, newer.lines))))
     }
 
     /** Puts an open sale under another customer, joining that customer's open sale if there is one. */

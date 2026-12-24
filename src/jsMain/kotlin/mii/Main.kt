@@ -22,8 +22,13 @@ private var group: String? = null
 private var toastTimer = 0
 
 fun main() = launch(::fatal) {
-    (window.navigator.asDynamic().serviceWorker)?.register("sw.js")
-    db.run(SCHEMA)
+    val offline = window.navigator.asDynamic().serviceWorker
+    if (offline != null) {
+        offline.register("sw.js")
+        if (offline.controller != null) offline.oncontrollerchange = { toast("New version ready", "Open it") { window.location.reload() } }
+    }
+    val version = db.run(listOf(Sql("schema", "PRAGMA user_version")))[0][0][0] as Int
+    migrate(version).let { if (it.isNotEmpty()) db.run(it) }
     load()
     if (WALK_IN !in shop.customers) save(shop.copy(customers = mapOf(WALK_IN to Customer(WALK_IN, "Walk-in"))))
     window.navigator.asDynamic().storage?.persist?.call(window.navigator.asDynamic().storage)
@@ -255,12 +260,60 @@ private fun tap(code: String, delta: Int) {
     act { save(shop.change(to, code, delta, stamp())); render() }
 }
 
-private fun pay(sale: Sale) = act {
+private fun Element.methodRow(m: PayMethod, action: () -> Unit) = button("", "item", action = action).apply {
+    el("span", "name") {
+        el("b", text = if (m.type == PayType.CASH) m.type.label else m.network)
+        if (m.type != PayType.CASH) el("small", text = listOf(m.title, m.number).filter { it.isNotEmpty() }.joinToString(" · "))
+    }
+}
+
+/** Asks how it was paid. There is no default, so a sale is never recorded under the wrong method by accident. */
+private fun pay(sale: Sale) {
+    if (shop.activeMethods.isEmpty()) return editMethod(null) { pay(sale) }
+    sheet("How was ${formatMoney(sale.total)} paid?") { close ->
+        el("div", "list") {
+            for (m in shop.activeMethods) methodRow(m) { close(); finish(sale, m) }
+        }
+        button("Add payment method", "link wide") { editMethod(null) { pay(sale) } }
+    }
+}
+
+private fun editMethod(method: PayMethod?, then: () -> Unit): Unit = sheet(if (method == null) "New payment method" else "Payment method") { close ->
+    var type = method?.type ?: PayType.CASH
+    val types = el("div", "pills wrap")
+    val details = el("div", "stack")
+    val network = details.field("Network", method?.network ?: "")
+    val networks = details.el("div", "pills wrap") {
+        for (n in listOf("Airtel", "MTN", "Zamtel")) button(n) { network.value = n }
+    }
+    val title = details.field("Account title", method?.title ?: "")
+    val number = details.field("Account ID", method?.number ?: "", "tel")
+    fun show() {
+        types.textContent = ""
+        for (t in PayType.entries) types.button(t.label, if (t == type) "pill on" else "pill") { type = t; show() }
+            .setAttribute("aria-pressed", "${t == type}")
+        details.hidden = type == PayType.CASH
+        networks.hidden = type != PayType.MOBILE
+        network.parentElement!!.firstElementChild!!.textContent = if (type == PayType.MOBILE) "Network" else "Bank"
+        number.parentElement!!.firstElementChild!!.textContent = if (type == PayType.MOBILE) "Phone number" else "Account number"
+    }
+    show()
+    suspend fun store(hide: Boolean) {
+        save(shop.saveMethod(PayMethod(method?.id ?: newId(), type, network.value, title.value, number.value, hide)))
+        close()
+        render()
+        then()
+    }
+    submit("Save") { store(method?.disabled ?: false) }
+    if (method != null) button(if (method.disabled) "Use again" else "Stop using", "link wide") { act { store(!method.disabled) } }
+}
+
+private fun finish(sale: Sale, method: PayMethod) = act {
     val current = shop.openSale(sale.customerId) ?: return@act
-    save(shop.pay(current.id, Date.now().toLong()))
+    save(shop.pay(current.id, method.id, Date.now().toLong()))
     customerId = WALK_IN
     render()
-    toast("Paid ${formatMoney(current.total)}", "Undo") {
+    toast("Paid ${formatMoney(current.total)}, ${method.label}", "Undo") {
         act { save(shop.reopen(current.id)); customerId = current.customerId; tab = Tab.Sell; render() }
     }
 }
@@ -391,6 +444,15 @@ private fun report() {
             el("div") { el("small", text = "Paid today"); el("strong", text = formatMoney(paid.sumOf { it.total })); el("small", text = sales(paid.size)) }
             el("div") { el("small", text = "Still open"); el("strong", text = formatMoney(open.sumOf { it.total })); el("small", text = sales(open.size)) }
         }
+        if (paid.isNotEmpty()) {
+            el("h2", text = "Paid by")
+            el("div", "list") {
+                for ((label, sum) in shop.paidByMethod(paid)) el("div", "item") {
+                    el("span", "name", label)
+                    el("span", "amount", formatMoney(sum))
+                }
+            }
+        }
         el("h2", text = "Stock")
         el("table") {
             el("tr") { for (h in listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
@@ -407,7 +469,7 @@ private fun report() {
             for (s in paid) el("div", "item") {
                 el("span", "name") {
                     el("b", text = shop.customers[s.customerId]?.name ?: "")
-                    el("small", text = localDateTime(s.closedAt!!).second.take(5) + " · " + s.lines.joinToString { "${it.qty} ${it.name}" })
+                    el("small", text = localDateTime(s.closedAt!!).second.take(5) + " · " + shop.methodLabel(s) + " · " + s.lines.joinToString { "${it.qty} ${it.name}" })
                 }
                 el("span", "amount", formatMoney(s.total))
             }
@@ -418,6 +480,13 @@ private fun report() {
 private fun more() {
     header("More") { button("Lock", "pill") { document.querySelector(".toast")?.remove(); user = null; render() } }
     page("more") {
+        el("h2", text = "Payment methods")
+        el("div", "list") {
+            for (m in shop.methods.values.sortedWith(compareBy({ it.disabled }, { it.type }, { it.label }))) methodRow(m) { editMethod(m) {} }.apply {
+                if (m.disabled) el("span", "note", "Not in use")
+            }
+        }
+        button("Add payment method") { editMethod(null) {} }
         el("h2", text = "Users")
         el("div", "list") { for (u in users) el("div", "item") { el("b", text = u.name) } }
         button("Add user") {
@@ -450,7 +519,7 @@ private suspend fun backup() {
 private suspend fun restore(text: String) {
     val next = try {
         val data = JSON.parse<dynamic>(text)
-        shopFrom(SHOP_TABLES.map { t -> data.tables[t].unsafeCast<Array<Array<Any?>>>().map { it.toList() } })
+        shopFrom(SHOP_TABLES.map { t -> (data.tables[t] ?: arrayOf<Any>()).unsafeCast<Array<Array<Any?>>>().map { it.toList() } })
     } catch (e: Throwable) {
         throw IllegalArgumentException("That file is not a Mii POS backup")
     }

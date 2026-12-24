@@ -44,8 +44,15 @@ test('sells to a walk-in, and a payment can be undone', async ({ page }) => {
   await button(page, 'Food').click();
   await tile(page, 'Nshima').click();
   await expect(total(page)).toHaveText('K75.50');
+  // Nothing is set up yet, so Pay asks for a payment method first and never assumes one.
   await button(page, 'Pay').click();
-  await expect(page.getByRole('status')).toContainText('Paid K75.50');
+  await button(page, 'Mobile money').click();
+  await button(page, 'Airtel').click();
+  await page.getByLabel('Account title').fill('Mii Restaurant');
+  await page.getByLabel('Phone number').fill('0977123456');
+  await button(page, 'Save').click();
+  await page.getByRole('dialog').getByRole('button', { name: /Airtel.*Mii Restaurant · 0977123456/ }).click();
+  await expect(page.getByRole('status')).toContainText('Paid K75.50, Airtel 0977123456');
   await expect(total(page)).toHaveCount(0);
   await button(page, 'Undo').click();
   await expect(total(page)).toHaveText('K75.50');
@@ -80,9 +87,14 @@ test('stock and report follow the sales', async ({ page }) => {
   await tile(page, 'Coke').click();
   await expect(tile(page, 'Coke')).toContainText('23 left');
   await button(page, 'Pay').click();
+  await button(page, 'Cash').click();
+  await button(page, 'Save').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
+  await expect(page.getByRole('status')).toContainText('Paid K18, Cash');
   await button(page, 'Report').click();
   await expect(page.getByRole('row', { name: 'Coke' })).toHaveText('Coke24123');
   await expect(page.locator('.cards')).toContainText('Paid todayK18');
+  await expect(page.locator('.item', { hasText: 'Cash' }).first()).toContainText('K18');
 });
 
 test('fast taps are all counted', async ({ page }) => {
