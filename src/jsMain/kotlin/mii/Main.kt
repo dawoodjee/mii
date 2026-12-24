@@ -44,7 +44,10 @@ private fun followKeyboard() {
         style.setProperty("--view-height", "${view.height}px")
         val below = document.documentElement!!.clientHeight - (view.offsetTop as Double) - (view.height as Double)
         style.setProperty("--view-bottom", "${maxOf(0.0, below)}px")
-        (document.documentElement as HTMLElement).classList.toggle("typing", window.innerHeight - (view.height as Double) > 150)
+        val typing = window.innerHeight - (view.height as Double) > 150
+        if (document.documentElement!!.classList.toggle("typing", typing) && document.activeElement is HTMLInputElement) {
+            document.activeElement.asDynamic().scrollIntoView(js("({ block: 'nearest' })"))
+        }
     }
     view.addEventListener("resize") { fit() }
     view.addEventListener("scroll") { fit() }

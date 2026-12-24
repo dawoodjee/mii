@@ -319,7 +319,7 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);
-  await expect(page.locator('.version')).toHaveText('Mii POS 0.2.2');
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.2.3');
 });
 
 test('the last sale\'s Undo is gone once the next sale starts', async ({ page }) => {
@@ -362,10 +362,11 @@ test('a new version opens by itself on the PIN screen, and waits while someone i
   await menu(page);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   const newVersion = () => page.evaluate(() => { window.old = true; navigator.serviceWorker.dispatchEvent(new Event('controllerchange')); });
+  // Asking fails while the page is on its way to the new version, so the polls below ask again.
   const isOld = () => page.evaluate(() => !!window.old);
   await page.reload();
   await newVersion();
-  await expect.poll(isOld).toBe(false);
+  await expect.poll(() => isOld().catch(() => true)).toBe(false);
   await unlock(page);
   await expect(button(page, 'Sell')).toBeVisible();
   await newVersion();
@@ -376,7 +377,27 @@ test('a new version opens by itself on the PIN screen, and waits while someone i
   await expect(page.locator('.remind')).toContainText('A new version is ready');
   expect(await isOld()).toBe(true);
   await button(page, 'Lock').click();
-  await expect.poll(isOld).toBe(false);
+  await expect.poll(() => isOld().catch(() => true)).toBe(false);
   await unlock(page);
   await expect(total(page)).toHaveText('K15');
+});
+
+test('photos stay inside their tiles, upright and sideways', async ({ page }) => {
+  await start(page);
+  await button(page, 'Items').click();
+  await button(page, 'Add item').click();
+  await page.getByLabel('Item name').fill('Chicken & Chips');
+  await page.getByLabel('Selling price').fill('85');
+  await page.getByLabel('Category').fill('Food');
+  await page.locator('input[type=file]').setInputFiles('site/shot-sell.png');
+  await expect(page.locator('.preview')).toBeVisible();
+  await button(page, 'Save').click();
+  await button(page, 'Sell').click();
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    const box = await page.locator('.tile').boundingBox();
+    const last = await page.locator('.tile small').boundingBox();
+    expect(last.y + last.height).toBeLessThanOrEqual(box.y + box.height);
+    await page.screenshot({ path: `test-results/photo-${viewport.width}.png` });
+  }
 });
