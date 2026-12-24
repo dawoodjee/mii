@@ -16,9 +16,8 @@ button { border: 0; background: none; cursor: pointer; touch-action: manipulatio
 :focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
 h1 { font-size: 22px; } h2 { font-size: 16px; }
 small, .note { color: var(--quiet); font-size: 13px; }
-#app { background: var(--page); height: 100dvh; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
-/* While typing, the app fills only the part of the screen above the keyboard. */
-.typing #app { position: fixed; inset: var(--view-top, 0) 0 auto; height: var(--view-height, 100dvh); }
+/* Fixed, so that it stays above the keyboard. An iPhone also blurs the top of a page that is not fixed. */
+#app { background: var(--page); position: fixed; inset: var(--view-top, 0) 0 auto; height: var(--view-height, 100dvh); display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 .typing .tabs { display: none; }
 header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; }
 .page { flex: 1; overflow-y: auto; padding: 0 16px 24px; }
