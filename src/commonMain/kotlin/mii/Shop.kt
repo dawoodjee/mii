@@ -64,8 +64,9 @@ data class Opening(
 /** Stock leaving (negative) or coming back (positive) through a sale. */
 data class Move(val id: String, val code: String, val qty: Int, val at: Long)
 
-data class StockLine(val item: Item, val opening: Int?, val sold: Int) {
-    val balance: Int? get() = opening?.minus(sold)
+/** The balance goes below zero when more is sold than was counted. */
+data class StockLine(val item: Item, val opening: Int, val sold: Int) {
+    val balance: Int get() = opening - sold
 }
 
 /** Who did something, when, and an id for the record it creates. */
@@ -216,20 +217,20 @@ data class Shop(
     fun lastOpening(code: String): Opening? = openings.values.filter { it.code == code }.maxByOrNull { it.at }
 
     /**
-     * Opening, sold and balance per item. Sold counts from the last stock count, or from [dayStart] for an
-     * item that was never counted. Open sales count as sold: the food has already left the kitchen.
+     * Opening, sold and balance per item. Sold counts from the last stock count. An item that was
+     * never counted starts at 0. Open sales count as sold: the food has already left the kitchen.
      */
-    fun stock(dayStart: Long): List<StockLine> {
+    fun stock(): List<StockLine> {
         val latest = openings.values.groupBy { it.code }.mapValues { (_, all) -> all.maxBy { it.at } }
         val sold = mutableMapOf<String, Int>()
         for (move in moves.values) {
-            val from = latest[move.code]?.at ?: dayStart
+            val from = latest[move.code]?.at ?: 0
             if (move.at >= from) sold[move.code] = (sold[move.code] ?: 0) - move.qty
         }
         return items.values
             .filter { !it.disabled || (sold[it.code] ?: 0) != 0 }
             .sortedWith(compareBy({ it.group.lowercase() }, { it.name.lowercase() }))
-            .map { StockLine(it, latest[it.code]?.qty, sold[it.code] ?: 0) }
+            .map { StockLine(it, latest[it.code]?.qty ?: 0, sold[it.code] ?: 0) }
     }
 
     fun paidSince(dayStart: Long): List<Sale> =

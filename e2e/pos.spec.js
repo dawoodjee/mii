@@ -136,6 +136,8 @@ test('an item can be added with its opening stock', async ({ page }) => {
   await button(page, 'Save').click();
   await button(page, 'Sell').click();
   await expect(tile(page, 'Coke 500ml')).toContainText('24 left');
+  await page.evaluate(() => { for (let i = 0; i < 26; i++) document.querySelector('.tile').click(); });
+  await expect(tile(page, 'Coke 500ml')).toContainText('-2 in stock');
 });
 
 test('fast taps are all counted', async ({ page }) => {

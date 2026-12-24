@@ -23,7 +23,7 @@ class ShopTest {
     @Test fun removingTheLastItemRemovesTheSaleAndReturnsStock() {
         val s = shop.change("m", "COKE", 1, at(1)).change("m", "COKE", -1, at(2))
         assertNull(s.openSale("m"))
-        assertEquals(0, s.stock(0).first { it.item.code == "COKE" }.sold)
+        assertEquals(0, s.stock().first { it.item.code == "COKE" }.sold)
         assertSame(s, s.change("m", "COKE", -1, at(3)))
     }
 
@@ -50,7 +50,7 @@ class ShopTest {
         val moved = s.assign(s.openSale(WALK_IN)!!.id, "m")
         assertNull(moved.openSale(WALK_IN))
         assertEquals(2, moved.openSale("m")!!.lines.single().qty)
-        assertEquals(2, moved.stock(0).first { it.item.code == "COKE" }.sold)
+        assertEquals(2, moved.stock().first { it.item.code == "COKE" }.sold)
     }
 
     @Test fun priceChangeLeavesLinesAlreadySoldAlone() {
@@ -61,10 +61,17 @@ class ShopTest {
 
     @Test fun balanceCountsFromTheLatestOpening() {
         var s = shop.setOpening("COKE", 24, 900, 1500, at(10)).change("m", "COKE", 4, at(11))
-        assertEquals(StockLine(s.items["COKE"]!!, 24, 4), s.stock(0).first { it.item.code == "COKE" })
+        assertEquals(StockLine(s.items["COKE"]!!, 24, 4), s.stock().first { it.item.code == "COKE" })
         s = s.setOpening("COKE", 30, 900, 1500, at(20)).change("m", "COKE", 1, at(21))
-        assertEquals(29, s.stock(0).first { it.item.code == "COKE" }.balance)
-        assertNull(s.stock(0).first { it.item.code == "NSH" }.balance)
+        assertEquals(29, s.stock().first { it.item.code == "COKE" }.balance)
+        assertEquals(-3, s.change("m", "COKE", 32, at(22)).stock().first { it.item.code == "COKE" }.balance)
+    }
+
+    @Test fun anItemNeverCountedStartsAtZeroAndGoesNegative() {
+        assertEquals(0, shop.stock().first { it.item.code == "NSH" }.balance)
+        val s = shop.change("m", "NSH", 2, at(5))
+        assertEquals(StockLine(nshima, 0, 2), s.stock().first { it.item.code == "NSH" })
+        assertEquals(-2, s.stock().first { it.item.code == "NSH" }.balance)
     }
 
     @Test fun paidSinceLeavesOutYesterdayAndOpenSales() {

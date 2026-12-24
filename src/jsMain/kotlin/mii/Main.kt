@@ -217,14 +217,14 @@ private fun sell() {
                 el("p", text = "Add your menu to start selling.")
                 button("Add item", "pill strong") { tab = Tab.Items; render(); editItem(null) }
             }
-            val balances = shop.stock(startOfToday()).associate { it.item.code to it.balance }
+            val balances = shop.stock().associate { it.item.code to it.balance }
             for (item in shop.activeItems.filter { it.group == group }) {
                 val qty = sale?.lines?.filter { it.code == item.code }?.sumOf { it.qty } ?: 0
                 button("", if (qty > 0) "tile on" else "tile") { tap(item.code, 1) }.apply {
                     if (item.image.isNotEmpty()) el("img") { setAttribute("src", item.image); setAttribute("alt", "") }
                     el("b", text = item.name)
                     el("span", text = formatMoney(item.price))
-                    balances[item.code]?.let { el("small", text = "$it left") }
+                    el("small", text = left(balances.getValue(item.code)))
                     if (qty > 0) el("em", text = "$qty")
                 }
             }
@@ -418,12 +418,14 @@ private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { clos
     if (item == null) name.focus()
 }
 
+private fun left(balance: Int) = if (balance < 0) "$balance in stock" else "$balance left"
+
 private fun stock() {
     header("Opening stock")
     page("stock") {
         if (shop.activeItems.isEmpty()) el("p", "empty", "Add items first, then count them here.")
-        val lines = shop.stock(startOfToday()).associateBy { it.item.code }
-        itemRows(shop.activeItems, { lines[it.code]?.balance?.let { b -> "$b left" } ?: "Not counted" }) { item ->
+        val lines = shop.stock().associateBy { it.item.code }
+        itemRows(shop.activeItems, { left(lines.getValue(it.code).balance) }) { item ->
             sheet(item.name) { close ->
                 val last = shop.lastOpening(item.code)
                 el("p", "note", "Count what you have now. Selling starts from this number.")
@@ -467,14 +469,14 @@ private fun report() {
         el("h2", text = "Stock")
         el("table") {
             el("tr") { for (h in listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
-            for (line in shop.stock(startOfToday())) el("tr") {
+            for (line in shop.stock()) el("tr") {
                 el("td", text = line.item.name)
-                el("td", text = "${line.opening ?: "–"}")
+                el("td", text = "${line.opening}")
                 el("td", text = "${line.sold}")
-                el("td", text = "${line.balance ?: "–"}")
+                el("td", text = "${line.balance}")
             }
         }
-        el("p", "note", "Sold counts from the last opening stock, or from midnight if the item was not counted. Open sales are included.")
+        el("p", "note", "Sold counts from the last opening stock and includes open sales. Items you have not counted start at 0.")
         if (paid.isNotEmpty()) el("h2", text = "Sales today")
         el("div", "list") {
             for (s in paid) el("div", "item") {
