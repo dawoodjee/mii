@@ -59,8 +59,8 @@ private fun plain(value: Any?): dynamic = when (value) {
 fun toJson(value: Any?): String = JSON.stringify(plain(value))
 
 /** Opens the share sheet where there is one (phones), otherwise downloads the file. */
-suspend fun saveFile(name: String, text: String) {
-    val file: dynamic = js("new File([text], name, { type: 'application/json' })")
+suspend fun saveFile(name: String, type: String, content: Any) {
+    val file: dynamic = js("new File([content], name, { type: type })")
     val share: dynamic = js("({ files: [file] })")
     val nav = window.navigator.asDynamic()
     if (nav.canShare != undefined && nav.canShare(share) as Boolean) {

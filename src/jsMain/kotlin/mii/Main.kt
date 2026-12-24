@@ -24,7 +24,7 @@ private var toastTimer = 0
 fun main() = launch(::fatal) {
     val offline = window.navigator.asDynamic().serviceWorker
     if (offline != null) {
-        offline.register("sw.js")
+        offline.register("/sw.js", js("({ scope: '/pos' })"))
         if (offline.controller != null) offline.oncontrollerchange = { toast("New version ready", "Open it") { window.location.reload() } }
     }
     val version = db.run(listOf(Sql("schema", "PRAGMA user_version")))[0][0][0] as Int
@@ -436,8 +436,11 @@ private fun stock() {
 private fun sales(n: Int) = if (n == 1) "1 sale" else "$n sales"
 
 private fun report() {
-    header("Report") { el("span", "note", Date().toLocaleDateString("en-GB", dateLocaleOptions { day = "numeric"; month = "long"; year = "numeric" })) }
+    header("Report") {
+        button("PDF", "pill", "PDF sales report") { pdfReport() }
+    }
     page("report") {
+        el("p", "note", Date().toLocaleDateString("en-GB", dateLocaleOptions { day = "numeric"; month = "long"; year = "numeric" }))
         val paid = shop.paidSince(startOfToday())
         val open = shop.openSales
         el("div", "cards") {
@@ -509,10 +512,30 @@ private fun more() {
     }
 }
 
+/** Works at any time and with no internet. On a phone it opens the share sheet, where WhatsApp is one of the choices. */
+private fun pdfReport() = sheet("Sales report") { close ->
+    el("p", "note", "Makes a PDF you can keep or send on WhatsApp.")
+    val today = startOfToday()
+    val week = Date().let { Date(it.getFullYear(), it.getMonth(), it.getDate() - 6).getTime().toLong() }
+    for ((label, from) in listOf("Today" to today, "Last 7 days" to week, "All sales" to 0L)) button(label, "pill wide") {
+        act {
+            val now = stamp()
+            val date = localDateTime(now.at).first
+            val period = when (from) {
+                today -> date
+                0L -> "All sales up to $date"
+                else -> "${localDateTime(from).first} to $date"
+            }
+            close()
+            saveFile("sales-$date-${label.lowercase().replace(' ', '-')}.pdf", "application/pdf", salesReport(shop, period, from, now, ::localDateTime))
+        }
+    }
+}
+
 private suspend fun backup() {
     val rows = db.run(SHOP_TABLES.map { Sql(it, "SELECT * FROM $it") })
     val text = toJson(mapOf("app" to "Mii POS", "version" to 1, "erpnext" to erpnextDocs(shop, ::localDateTime), "tables" to SHOP_TABLES.zip(rows).toMap()))
-    saveFile("mii-pos-${localDateTime(Date.now().toLong()).first}.json", text)
+    saveFile("mii-pos-${localDateTime(Date.now().toLong()).first}.json", "application/json", text)
 }
 
 /** Reads the file fully before asking, so a bad file can never replace good data. */

@@ -6,7 +6,7 @@
   if (sessionStorage.miiTries > 3) { delete sessionStorage.miiTries; throw new Error('The app did not open. Reload this page to try again.'); }
   sessionStorage.miiTries = +(sessionStorage.miiTries || 0) + 1;
   const changed = new Promise((done) => navigator.serviceWorker.addEventListener('controllerchange', done));
-  const registration = await navigator.serviceWorker.register('/mii/sw.js');
+  const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/pos' });
   await navigator.serviceWorker.ready;
   if (!navigator.serviceWorker.controller) {
     registration.active.postMessage('claim');

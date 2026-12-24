@@ -11,7 +11,7 @@ fun launch(onError: (Throwable) -> Unit, block: suspend () -> Unit) =
 
 /** Talks to SQLite, which runs in a worker because the phone's private file storage is only open to workers. */
 class Db {
-    private val worker: dynamic = js("new Worker(new URL('db-worker.js', document.baseURI), { type: 'module' })")
+    private val worker: dynamic = js("new Worker('/pos/db-worker.js', { type: 'module' })")
     private val waiting = mutableMapOf<Int, Pair<(dynamic) -> Unit, (Throwable) -> Unit>>()
     private var next = 0
 

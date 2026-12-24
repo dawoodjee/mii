@@ -31,8 +31,8 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open('mii-' + VERSION);
     // The server cannot serve .html files here, so the page is stored as text and sent as HTML by this worker.
-    if (event.request.mode === 'navigate' && new URL(event.request.url).pathname === new URL('app', self.registration.scope).pathname) {
-      const page = await cache.match('app.txt');
+    if (event.request.mode === 'navigate' && new URL(event.request.url).pathname === '/pos') {
+      const page = await cache.match('/pos/app.txt');
       if (page) return new Response(page.body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
     }
     return (await cache.match(event.request, { ignoreSearch: true })) ?? fetch(event.request);

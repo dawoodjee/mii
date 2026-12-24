@@ -132,4 +132,16 @@ class ShopTest {
         val old = listOf(emptyList(), emptyList(), listOf(listOf("S1", "m", 1, 2, "Adam")), emptyList(), emptyList(), emptyList<List<Any?>>())
         assertEquals("Method not recorded", shopFrom(old).let { it.methodLabel(it.sales.getValue("S1")) })
     }
+
+    @Test fun pdfReportListsSalesAndHasCorrectOffsets() {
+        var s = shop.saveItem(Item("X", "Chips (large) \\ été 日", "Food", "Nos", 1000)).change("m", "X", 2, at(10))
+        s = s.pay(s.openSale("m")!!.id, "c", 11).change(WALK_IN, "COKE", 1, at(12))
+        repeat(60) { i -> s = s.change("m", "NSH", 1, at(20L + i)).let { it.pay(it.openSale("m")!!.id, "c", 20L + i) } }
+        val text = salesReport(s, "Today", 0, at(99)) { "2026-12-25" to "10:00:00" }.map { (it.toInt() and 255).toChar() }.joinToString("")
+        for (part in listOf("(Mary)", "Chips \\(large\\) \\\\ \u00e9t\u00e9 ?", "(Paid \\(61\\))", "(Still open \\(1\\))", "(K2,750)")) assertContains(text, part)
+        val xref = text.substringAfterLast("startxref\n").substringBefore("\n").toInt()
+        val offsets = text.substring(xref).lines().filter { it.endsWith(" 00000 n ") }.map { it.take(10).toInt() }
+        offsets.forEachIndexed { i, at -> assertTrue(text.startsWith("${i + 1} 0 obj", at)) }
+        assertTrue(offsets.size > 8, "long reports run over several pages")
+    }
 }

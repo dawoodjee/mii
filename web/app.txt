@@ -7,13 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mii POS">
 <title>Mii POS</title>
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="mii.css">
+<link rel="manifest" href="/pos/manifest.json">
+<link rel="icon" href="/pos/icon-192.png">
+<link rel="apple-touch-icon" href="/pos/icon-192.png">
+<link rel="stylesheet" href="/pos/mii.css">
 </head>
 <body>
 <div id="app"></div>
-<script type="module" src="kotlin/mii.js"></script>
+<script type="module" src="/pos/kotlin/mii.js"></script>
 </body>
 </html>

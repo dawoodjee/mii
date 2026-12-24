@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
 async function start(page) {
-  await page.goto('/mii/app');
+  await page.goto('/pos');
   await page.getByLabel('Name').fill('Adam');
   await page.getByLabel('4-digit PIN').fill('1234');
   await button(page, 'Start').click();
@@ -95,6 +95,26 @@ test('stock and report follow the sales', async ({ page }) => {
   await expect(page.getByRole('row', { name: 'Coke' })).toHaveText('Coke24123');
   await expect(page.locator('.cards')).toContainText('Paid todayK18');
   await expect(page.locator('.item', { hasText: 'Cash' }).first()).toContainText('K18');
+});
+
+test('makes a PDF of the sales with no internet', async ({ page, context }) => {
+  await menu(page);
+  await button(page, 'Drinks').click();
+  await tile(page, 'Coke').click();
+  await button(page, 'Pay').click();
+  await button(page, 'Save').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
+  await expect(page.getByRole('status')).toContainText('Paid K15');
+  await context.setOffline(true);
+  await button(page, 'Report').click();
+  await page.evaluate(() => { navigator.canShare = undefined; });
+  await button(page, 'PDF sales report').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Today').click()]);
+  expect(download.suggestedFilename()).toMatch(/^sales-\d{4}-\d\d-\d\d-today\.pdf$/);
+  const pdf = await readFile(await download.path(), 'latin1');
+  expect(pdf.startsWith('%PDF-1.4')).toBe(true);
+  expect(pdf).toContain('(1 x Coke)');
+  if (process.env.KEEP_PDF) await download.saveAs(process.env.KEEP_PDF);
 });
 
 test('fast taps are all counted', async ({ page }) => {
