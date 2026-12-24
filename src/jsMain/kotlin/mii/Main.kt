@@ -268,13 +268,30 @@ private fun Element.methodRow(m: PayMethod, action: () -> Unit) = button("", "it
 }
 
 /** Asks how it was paid. There is no default, so a sale is never recorded under the wrong method by accident. */
-private fun pay(sale: Sale) {
-    if (shop.activeMethods.isEmpty()) return editMethod(null) { pay(sale) }
-    sheet("How was ${formatMoney(sale.total)} paid?") { close ->
-        el("div", "list") {
-            for (m in shop.activeMethods) methodRow(m) { close(); finish(sale, m) }
+private fun askMethod(sale: Sale, unpaid: (() -> Unit)?, then: (PayMethod) -> Unit): Unit = sheet("How was ${formatMoney(sale.total)} paid?") { close ->
+    el("div", "list") {
+        for (m in shop.activeMethods) methodRow(m) { close(); then(m) }
+        if (unpaid != null) button("", "item") { close(); unpaid() }.el("span", "name") {
+            el("b", text = "Unpaid")
+            el("small", text = "Close the sale. The money is still owed.")
         }
-        button("Add payment method", "link wide") { editMethod(null) { pay(sale) } }
+    }
+    button("Add payment method", "link wide") { editMethod(null) { askMethod(sale, unpaid, then) } }
+}
+
+private fun pay(sale: Sale) = askMethod(sale, { closeUnpaid(sale) }) { finish(sale.customerId, it.id) }
+
+/** Someone has to owe it, so a walk-in needs a name first. */
+private fun closeUnpaid(sale: Sale) {
+    if (sale.customerId != WALK_IN) return finish(sale.customerId, UNPAID)
+    pickName("Who owes this?") { id -> act { save(shop.assign(sale.id, id)); finish(id, UNPAID) } }
+}
+
+private fun settle(sale: Sale) = askMethod(sale, null) { m ->
+    act {
+        save(shop.settle(sale.id, m.id, Date.now().toLong()))
+        render()
+        toast("Paid ${formatMoney(sale.total)}, ${m.label}", "Undo") { act { save(shop.unsettle(sale.id)); render() } }
     }
 }
 
@@ -308,12 +325,14 @@ private fun editMethod(method: PayMethod?, then: () -> Unit): Unit = sheet(if (m
     if (method != null) button(if (method.disabled) "Use again" else "Stop using", "link wide") { act { store(!method.disabled) } }
 }
 
-private fun finish(sale: Sale, method: PayMethod) = act {
-    val current = shop.openSale(sale.customerId) ?: return@act
-    save(shop.pay(current.id, method.id, Date.now().toLong()))
+private fun finish(from: String, methodId: String) = act {
+    val current = shop.openSale(from) ?: return@act
+    save(shop.pay(current.id, methodId, Date.now().toLong()))
     customerId = WALK_IN
     render()
-    toast("Paid ${formatMoney(current.total)}, ${method.label}", "Undo") {
+    val what = if (methodId == UNPAID) "Unpaid: ${formatMoney(current.total)}, ${shop.customers.getValue(from).name}"
+    else "Paid ${formatMoney(current.total)}, ${shop.methods.getValue(methodId).label}"
+    toast(what, "Undo") {
         act { save(shop.reopen(current.id)); customerId = current.customerId; tab = Tab.Sell; render() }
     }
 }
@@ -453,8 +472,10 @@ private fun report() {
         el("p", "note", Date().toLocaleDateString("en-GB", dateLocaleOptions { day = "numeric"; month = "long"; year = "numeric" }))
         val paid = shop.paidSince(startOfToday())
         val open = shop.openSales
+        val unpaid = shop.unpaidSales
         el("div", "cards") {
             el("div") { el("small", text = "Paid today"); el("strong", text = formatMoney(paid.sumOf { it.total })); el("small", text = sales(paid.size)) }
+            el("div") { el("small", text = "Unpaid"); el("strong", text = formatMoney(unpaid.sumOf { it.total })); el("small", text = sales(unpaid.size)) }
             el("div") { el("small", text = "Still open"); el("strong", text = formatMoney(open.sumOf { it.total })); el("small", text = sales(open.size)) }
         }
         if (paid.isNotEmpty()) {
@@ -465,6 +486,19 @@ private fun report() {
                     el("span", "amount", formatMoney(sum))
                 }
             }
+        }
+        if (unpaid.isNotEmpty()) {
+            el("h2", text = "Unpaid")
+            el("div", "list") {
+                for (s in unpaid) button("", "item") { settle(s) }.apply {
+                    el("span", "name") {
+                        el("b", text = shop.customers[s.customerId]?.name ?: "")
+                        el("small", text = localDateTime(s.closedAt!!).first + " · " + s.lines.joinToString { "${it.qty} ${it.name}" })
+                    }
+                    el("span", "amount", formatMoney(s.total))
+                }
+            }
+            el("p", "note", "Tap a sale when the money comes in.")
         }
         el("h2", text = "Stock")
         el("table") {
@@ -482,7 +516,7 @@ private fun report() {
             for (s in paid) el("div", "item") {
                 el("span", "name") {
                     el("b", text = shop.customers[s.customerId]?.name ?: "")
-                    el("small", text = localDateTime(s.closedAt!!).second.take(5) + " · " + shop.methodLabel(s) + " · " + s.lines.joinToString { "${it.qty} ${it.name}" })
+                    el("small", text = localDateTime(s.paidAt!!).second.take(5) + " · " + shop.methodLabel(s) + " · " + s.lines.joinToString { "${it.qty} ${it.name}" })
                 }
                 el("span", "amount", formatMoney(s.total))
             }

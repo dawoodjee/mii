@@ -153,4 +153,22 @@ class ShopTest {
         offsets.forEachIndexed { i, at -> assertTrue(text.startsWith("${i + 1} 0 obj", at)) }
         assertTrue(offsets.size > 8, "long reports run over several pages")
     }
+
+    @Test fun unpaidClosesTheSaleAndIsOwedUntilSettled() {
+        var s = shop.change("m", "COKE", 2, at(1)).change(WALK_IN, "NSH", 1, at(2))
+        assertFailsWith<IllegalArgumentException> { s.pay(s.openSale(WALK_IN)!!.id, UNPAID, 3) }
+        val id = s.openSale("m")!!.id
+        s = s.pay(id, UNPAID, 3)
+        assertNull(s.openSale("m"))
+        assertEquals(emptyList(), s.paidSince(0))
+        assertEquals(3000, s.unpaidSales.single().total)
+        assertEquals(2, s.stock().first { it.item.code == "COKE" }.sold)
+        val invoice = erpnextDocs(s) { "2026-12-25" to "10:00:00" }.getValue("Sales Invoice").first { it["customer"] == "Mary" }
+        assertEquals(listOf<Any?>(1, 0, emptyList<Any>()), listOf(invoice["docstatus"], invoice["is_pos"], invoice["payments"]))
+        s = s.settle(id, "c", 100)
+        assertEquals(listOf(id), s.paidSince(50).map { it.id }, "the money counts on the day it came in")
+        assertEquals(emptyList(), s.closedSince(50))
+        assertFailsWith<IllegalArgumentException> { s.settle(id, "c", 101) }
+        assertEquals(id, s.unsettle(id).unpaidSales.single().id)
+    }
 }

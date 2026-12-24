@@ -5,6 +5,9 @@ typealias Money = Long
 
 const val WALK_IN = "walk-in"
 
+/** Stands in for a payment method on a sale that was closed while the money is still owed. */
+const val UNPAID = "unpaid"
+
 data class Customer(val id: String, val name: String, val lastUsed: Long = 0)
 
 data class Item(
@@ -45,8 +48,12 @@ data class Sale(
     val owner: String,
     val closedAt: Long? = null,
     val methodId: String? = null,
+    /** Set only when the money came after the sale was closed. */
+    val settledAt: Long? = null,
 ) {
     val isOpen: Boolean get() = closedAt == null
+    val isUnpaid: Boolean get() = !isOpen && methodId == UNPAID
+    val paidAt: Long? get() = if (isUnpaid) null else settledAt ?: closedAt
     val total: Money get() = lines.sumOf { it.amount }
 }
 
@@ -148,12 +155,28 @@ data class Shop(
 
     fun pay(saleId: String, methodId: String, at: Long): Shop {
         val sale = sales.getValue(saleId)
-        require(sale.isOpen) { "This sale is already paid" }
-        require(methods[methodId]?.disabled == false) { "Choose how it was paid" }
+        require(sale.isOpen) { "This sale is already closed" }
+        if (methodId == UNPAID) require(sale.customerId != WALK_IN) { "Choose who owes this" }
+        else require(methods[methodId]?.disabled == false) { "Choose how it was paid" }
         return copy(sales = sales + (saleId to sale.copy(closedAt = at, methodId = methodId)))
     }
 
-    fun methodLabel(sale: Sale): String = methods[sale.methodId]?.label ?: "Method not recorded"
+    /** Records the money for a sale that was closed unpaid. */
+    fun settle(saleId: String, methodId: String, at: Long): Shop {
+        val sale = sales.getValue(saleId)
+        require(sale.isUnpaid) { "This sale is already paid" }
+        require(methods[methodId]?.disabled == false) { "Choose how it was paid" }
+        return copy(sales = sales + (saleId to sale.copy(methodId = methodId, settledAt = at)))
+    }
+
+    /** Undoes [settle]. */
+    fun unsettle(saleId: String): Shop =
+        copy(sales = sales + (saleId to sales.getValue(saleId).copy(methodId = UNPAID, settledAt = null)))
+
+    /** Every sale still owed, oldest first. */
+    val unpaidSales: List<Sale> get() = sales.values.filter { it.isUnpaid }.sortedBy { it.closedAt }
+
+    fun methodLabel(sale: Sale): String = if (sale.isUnpaid) "Unpaid" else methods[sale.methodId]?.label ?: "Method not recorded"
 
     /** What came in through each method, largest first. */
     fun paidByMethod(paid: List<Sale>): List<Pair<String, Money>> =
@@ -163,14 +186,14 @@ data class Shop(
     fun reopen(saleId: String): Shop {
         val sale = sales.getValue(saleId)
         val newer = openSale(sale.customerId)
-        if (newer == null || newer.id == saleId) return copy(sales = sales + (saleId to sale.copy(closedAt = null, methodId = null)))
-        return copy(sales = sales - newer.id + (saleId to sale.copy(closedAt = null, methodId = null, lines = join(sale.lines, newer.lines))))
+        if (newer == null || newer.id == saleId) return copy(sales = sales + (saleId to sale.copy(closedAt = null, methodId = null, settledAt = null)))
+        return copy(sales = sales - newer.id + (saleId to sale.copy(closedAt = null, methodId = null, settledAt = null, lines = join(sale.lines, newer.lines))))
     }
 
     /** Puts an open sale under another customer, joining that customer's open sale if there is one. */
     fun assign(saleId: String, customerId: String): Shop {
         val sale = sales.getValue(saleId)
-        require(sale.isOpen) { "This sale is already paid" }
+        require(sale.isOpen) { "This sale is already closed" }
         if (sale.customerId == customerId) return this
         val theirs = openSale(customerId)
             ?: return copy(sales = sales + (saleId to sale.copy(customerId = customerId)))
@@ -233,8 +256,12 @@ data class Shop(
             .map { StockLine(it, latest[it.code]?.qty ?: 0, sold[it.code] ?: 0) }
     }
 
+    /** Sales whose money came in since [dayStart]. */
     fun paidSince(dayStart: Long): List<Sale> =
-        sales.values.filter { (it.closedAt ?: -1) >= dayStart }.sortedByDescending { it.closedAt }
+        sales.values.filter { (it.paidAt ?: -1) >= dayStart }.sortedByDescending { it.paidAt }
+
+    /** Sales closed since [dayStart], paid or not. */
+    fun closedSince(dayStart: Long): List<Sale> = sales.values.filter { (it.closedAt ?: -1) >= dayStart }
 }
 
 fun formatMoney(m: Money): String {

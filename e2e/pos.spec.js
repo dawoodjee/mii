@@ -46,6 +46,7 @@ test('sells to a walk-in, and a payment can be undone', async ({ page }) => {
   await expect(total(page)).toHaveText('K75.50');
   // Nothing is set up yet, so Pay asks for a payment method first and never assumes one.
   await button(page, 'Pay').click();
+  await button(page, 'Add payment method').click();
   await button(page, 'Mobile money').click();
   await button(page, 'Airtel').click();
   await page.getByLabel('Account title').fill('Mii Restaurant');
@@ -87,6 +88,7 @@ test('stock and report follow the sales', async ({ page }) => {
   await tile(page, 'Coke').click();
   await expect(tile(page, 'Coke')).toContainText('23 left');
   await button(page, 'Pay').click();
+  await button(page, 'Add payment method').click();
   await button(page, 'Cash').click();
   await button(page, 'Save').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
@@ -102,6 +104,7 @@ test('makes a PDF of the sales with no internet', async ({ page, context }) => {
   await button(page, 'Drinks').click();
   await tile(page, 'Coke').click();
   await button(page, 'Pay').click();
+  await button(page, 'Add payment method').click();
   await button(page, 'Save').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
   await expect(page.getByRole('status')).toContainText('Paid K15');
@@ -138,6 +141,28 @@ test('an item can be added with its opening stock', async ({ page }) => {
   await expect(tile(page, 'Coke 500ml')).toContainText('24 left');
   await page.evaluate(() => { for (let i = 0; i < 26; i++) document.querySelector('.tile').click(); });
   await expect(tile(page, 'Coke 500ml')).toContainText('-2 in stock');
+});
+
+test('a sale can be closed unpaid, and settled later', async ({ page }) => {
+  await menu(page);
+  await button(page, 'Food').click();
+  await tile(page, 'Nshima').click();
+  await button(page, 'Pay').click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Unpaid/ }).click();
+  await page.getByLabel('Name').fill('Mary');
+  await button(page, 'Continue').click();
+  await expect(page.getByRole('status')).toContainText('Unpaid: K45.50, Mary');
+  await expect(total(page)).toHaveCount(0);
+  await button(page, 'Report').click();
+  await expect(page.locator('.cards')).toContainText('Paid todayK00 salesUnpaidK45.501 sale');
+  await page.locator('.item', { hasText: 'Mary' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: /^Unpaid/ })).toHaveCount(0);
+  await button(page, 'Add payment method').click();
+  await button(page, 'Save').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
+  await expect(page.getByRole('status')).toContainText('Paid K45.50, Cash');
+  await expect(page.locator('.cards')).toContainText('Paid todayK45.501 saleUnpaidK00 sales');
+  await page.screenshot({ path: 'test-results/report.png' });
 });
 
 test('fast taps are all counted', async ({ page }) => {

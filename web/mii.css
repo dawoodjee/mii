@@ -63,8 +63,8 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .list .item { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; text-align: left; border-bottom: 1px solid var(--line); padding: 8px 0; }
 .list img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
 .list small { display: block; } .list b { font-weight: 600; }
-.cards { display: flex; gap: 10px; } .cards div { flex: 1; background: var(--side); border-radius: 14px; padding: 12px; }
-.cards strong { display: block; font-size: 22px; }
+.cards { display: flex; gap: 10px; } .cards div { flex: 1; background: var(--side); border-radius: 14px; padding: 12px 10px; }
+.cards strong { display: block; font-size: 18px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { color: var(--quiet); font-weight: 400; font-size: 13px; }
 th, td { text-align: right; padding: 9px 0 9px 8px; border-bottom: 1px solid var(--line); }

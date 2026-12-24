@@ -23,6 +23,7 @@ val MIGRATIONS = listOf(
         "CREATE TABLE pay_method (id TEXT PRIMARY KEY, type TEXT NOT NULL, network TEXT NOT NULL, title TEXT NOT NULL, " +
             "number TEXT NOT NULL, disabled INTEGER NOT NULL)",
     ),
+    listOf("ALTER TABLE sale ADD COLUMN settled_at INTEGER"),
 )
 
 /** The statements that bring storage from [version] (0 for a new phone) to the latest. */
@@ -51,7 +52,7 @@ fun changes(old: Shop, new: Shop): List<Sql> = buildList {
     }
     val dropLines = drop("sale_item", "sale")
     diff(old.sales, new.sales, { drop("sale")(it) + dropLines(it) }) { sale ->
-        listOf(insert("sale", sale.id, sale.customerId, sale.openedAt, sale.closedAt, sale.owner, sale.methodId)) + dropLines(sale.id) +
+        listOf(insert("sale", sale.id, sale.customerId, sale.openedAt, sale.closedAt, sale.owner, sale.methodId, sale.settledAt)) + dropLines(sale.id) +
             sale.lines.mapIndexed { i, l -> insert("sale_item", sale.id, i, l.code, l.name, l.uom, l.rate, l.qty) }
     }
     diff(old.openings, new.openings, drop("stock_opening")) {
@@ -75,7 +76,7 @@ fun shopFrom(tables: List<List<List<Any?>>>): Shop {
     return Shop(
         customers.map { Customer(it[0].s(), it[1].s(), it[2].l()) }.associateBy { it.id },
         items.map { Item(it[0].s(), it[1].s(), it[2].s(), it[3].s(), it[4].l(), it[5].s(), it[6].i() == 1) }.associateBy { it.code },
-        sales.map { Sale(it[0].s(), it[1].s(), linesBySale[it[0].s()].orEmpty(), it[2].l(), it[4].s(), it[3]?.l(), it.getOrNull(5) as String?) }.associateBy { it.id },
+        sales.map { Sale(it[0].s(), it[1].s(), linesBySale[it[0].s()].orEmpty(), it[2].l(), it[4].s(), it[3]?.l(), it.getOrNull(5) as String?, it.getOrNull(6)?.l()) }.associateBy { it.id },
         openings.map { Opening(it[0].s(), it[1].s(), it[2].i(), it[3].l(), it[4].l(), it[5].l(), it[6].s()) }.associateBy { it.id },
         tables[5].map { Move(it[0].s(), it[1].s(), it[2].i(), it[3].l()) }.associateBy { it.id },
         tables.getOrElse(6) { emptyList() }.map {
@@ -114,11 +115,11 @@ fun erpnextDocs(shop: Shop, dateTime: (Long) -> Pair<String, String>): Map<Strin
             mapOf(
                 "mii_id" to sale.id, "docstatus" to if (sale.isOpen) 0 else 1, "customer" to name(sale.customerId),
                 "set_posting_time" to 1, "posting_date" to date, "posting_time" to time, "update_stock" to 1,
-                "is_pos" to if (sale.isOpen) 0 else 1,
+                "is_pos" to if (sale.isOpen || sale.isUnpaid) 0 else 1,
                 "items" to sale.lines.map {
                     mapOf("item_code" to it.code, "item_name" to it.name, "uom" to it.uom, "qty" to it.qty, "rate" to rate(it.rate))
                 },
-                "payments" to if (sale.isOpen) emptyList<Any>()
+                "payments" to if (sale.isOpen || sale.isUnpaid) emptyList<Any>()
                 else listOf(mapOf("mode_of_payment" to shop.methodLabel(sale), "amount" to rate(sale.total))),
                 "grand_total" to rate(sale.total),
             )

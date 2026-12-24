@@ -113,6 +113,7 @@ fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, dateTime: (L
     fun moment(at: Long) = dateTime(at).let { (date, time) -> "$date ${time.take(5)}" }
     fun name(sale: Sale) = shop.customers[sale.customerId]?.name ?: "Customer"
     val paid = shop.paidSince(from)
+    val unpaid = shop.unpaidSales
     val open = shop.openSales.sortedBy { it.openedAt }
     val pdf = Pdf()
 
@@ -142,18 +143,23 @@ fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, dateTime: (L
     pdf.line("Made ${moment(now.at)}" + if (now.user.isEmpty()) "" else " by ${now.user}", size = 11, quiet = true)
     pdf.gap(10)
     pdf.line("Paid (${paid.size})", formatMoney(paid.sumOf { it.total }), size = 17, bold = true)
+    pdf.line("Unpaid (${unpaid.size})", formatMoney(unpaid.sumOf { it.total }))
     pdf.line("Still open (${open.size})", formatMoney(open.sumOf { it.total }))
 
     if (paid.isNotEmpty()) {
         heading("Paid by")
         for ((label, sum) in shop.paidByMethod(paid)) pdf.line(label, formatMoney(sum))
+    }
+    val closed = shop.closedSince(from)
+    if (closed.isNotEmpty()) {
         heading("Items sold")
-        paid.flatMap { it.lines }.groupBy { it.code }.values
+        closed.flatMap { it.lines }.groupBy { it.code }.values
             .map { lines -> Triple(lines.first().name, lines.sumOf { it.qty }, lines.sumOf { it.amount }) }
             .sortedByDescending { it.third }
             .forEach { (item, qty, amount) -> pdf.line("$qty x $item", formatMoney(amount)) }
     }
-    sales("Sales", paid) { "${moment(it.closedAt!!)} · ${shop.methodLabel(it)}" }
+    sales("Paid", paid) { "${moment(it.paidAt!!)} · ${shop.methodLabel(it)}" }
+    sales("Unpaid", unpaid) { "Closed ${moment(it.closedAt!!)}" }
     sales("Still open", open) { "Since ${moment(it.openedAt)}" }
     pdf.gap(10)
     pdf.paragraph("Made with Mii POS. This is not a tax invoice.")
