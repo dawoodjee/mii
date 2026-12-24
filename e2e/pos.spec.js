@@ -1,0 +1,138 @@
+import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+
+async function start(page) {
+  await page.goto('/mii/app');
+  await page.getByLabel('Name').fill('Adam');
+  await page.getByLabel('4-digit PIN').fill('1234');
+  await button(page, 'Start').click();
+  await expect(button(page, 'Walk-in')).toBeVisible();
+}
+
+async function addItem(page, name, price, category) {
+  await button(page, 'Items').click();
+  await button(page, 'Add item').click();
+  await page.getByLabel('Name').fill(name);
+  await page.getByLabel('Price').fill(price);
+  await page.getByLabel('Category').fill(category);
+  await button(page, 'Save').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+async function unlock(page, pin = '1234') {
+  for (const digit of pin) await button(page, digit).click();
+}
+
+async function menu(page) {
+  await start(page);
+  await addItem(page, 'Coke', '15', 'Drinks');
+  await addItem(page, 'Nshima', '45.50', 'Food');
+  await button(page, 'Sell').click();
+}
+
+const tile = (page, name) => page.locator('.tile', { hasText: name });
+const total = (page) => page.locator('#total');
+
+test('sells to a walk-in, and a payment can be undone', async ({ page }) => {
+  await menu(page);
+  await button(page, 'Drinks').click();
+  await tile(page, 'Coke').click();
+  await expect(total(page)).toHaveText('K15');
+  await button(page, 'One more Coke').click();
+  await button(page, 'Food').click();
+  await tile(page, 'Nshima').click();
+  await expect(total(page)).toHaveText('K75.50');
+  await button(page, 'Pay').click();
+  await expect(page.getByRole('status')).toContainText('Paid K75.50');
+  await expect(total(page)).toHaveCount(0);
+  await button(page, 'Undo').click();
+  await expect(total(page)).toHaveText('K75.50');
+});
+
+test('Later keeps the sale under a name, and picking the name brings it back', async ({ page }) => {
+  await menu(page);
+  await button(page, 'Food').click();
+  await tile(page, 'Nshima').click();
+  await button(page, 'Later').click();
+  await page.getByLabel('Name').fill('Mary');
+  await button(page, 'Continue').click();
+  await expect(page.getByRole('status')).toContainText('Kept open for Mary');
+  await expect(total(page)).toHaveCount(0);
+  await page.getByRole('button', { name: /^Mary/ }).click();
+  await expect(total(page)).toHaveText('K45.50');
+  await tile(page, 'Nshima').click();
+  await expect(total(page)).toHaveText('K91');
+});
+
+test('stock and report follow the sales', async ({ page }) => {
+  await menu(page);
+  await button(page, 'Stock').click();
+  await page.locator('.item', { hasText: 'Coke' }).click();
+  await page.getByLabel('Quantity').fill('24');
+  await page.getByLabel('Order price').fill('9');
+  await page.getByLabel('Selling price').fill('18');
+  await button(page, 'Save').click();
+  await expect(page.locator('.item', { hasText: 'Coke' })).toContainText('24 left');
+  await button(page, 'Sell').click();
+  await button(page, 'Drinks').click();
+  await tile(page, 'Coke').click();
+  await expect(tile(page, 'Coke')).toContainText('23 left');
+  await button(page, 'Pay').click();
+  await button(page, 'Report').click();
+  await expect(page.getByRole('row', { name: 'Coke' })).toHaveText('Coke24123');
+  await expect(page.locator('.cards')).toContainText('Paid todayK18');
+});
+
+test('fast taps are all counted', async ({ page }) => {
+  await menu(page);
+  await button(page, 'Drinks').click();
+  await page.evaluate(() => { for (let i = 0; i < 20; i++) document.querySelector('.tile').click(); });
+  await expect(total(page)).toHaveText('K300');
+});
+
+test('opens and sells with no internet, and remembers after a restart', async ({ page, context }) => {
+  await menu(page);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await unlock(page, '9999');
+  await expect(page.getByRole('status')).toContainText('Wrong PIN');
+  await unlock(page);
+  await button(page, 'Drinks').click();
+  await tile(page, 'Coke').click();
+  await expect(total(page)).toHaveText('K15');
+  await page.reload();
+  await unlock(page);
+  await expect(total(page)).toHaveText('K15');
+});
+
+test('a backup restores on another phone', async ({ page, browser }) => {
+  await menu(page);
+  await button(page, 'Drinks').click();
+  await tile(page, 'Coke').click();
+  await button(page, 'More').click();
+  await page.evaluate(() => { navigator.canShare = undefined; });
+  const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Save backup').click()]);
+  const file = await download.path();
+  const saved = JSON.parse(await readFile(file, 'utf8'));
+  expect(saved.erpnext['Sales Invoice'][0].customer).toBe('Walk-in');
+  expect(JSON.stringify(saved)).not.toContain('pin');
+
+  const other = await (await browser.newContext({ baseURL: 'http://localhost:4173' })).newPage();
+  await start(other);
+  await button(other, 'More').click();
+  const choose = async (path) => {
+    const [chooser] = await Promise.all([other.waitForEvent('filechooser'), button(other, 'Restore backup').click()]);
+    await chooser.setFiles(path);
+  };
+  await choose({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await expect(other.getByRole('status')).toContainText('not a Mii POS backup');
+  await choose({ name: 'b.json', mimeType: 'application/json', buffer: await readFile(file) });
+  await button(other, 'Replace').click();
+  await button(other, 'Sell').click();
+  await expect(total(other)).toHaveText('K15');
+  await other.context().close();
+});

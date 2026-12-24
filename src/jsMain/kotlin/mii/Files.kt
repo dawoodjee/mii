@@ -1,0 +1,80 @@
+package mii
+
+import kotlinx.browser.document
+import kotlinx.browser.window
+import org.w3c.dom.*
+import org.w3c.files.File
+import kotlin.js.Date
+import kotlin.js.Promise
+
+private val crypto: dynamic get() = window.asDynamic().crypto
+
+fun newId(): String = crypto.randomUUID() as String
+
+private fun hex(buffer: dynamic): String =
+    js("Array.from(new Uint8Array(buffer), function (b) { return b.toString(16).padStart(2, '0') }).join('')") as String
+
+suspend fun hashPin(pin: String, salt: String): String {
+    val encoder = js("new TextEncoder()")
+    val key = (crypto.subtle.importKey("raw", encoder.encode(pin), "PBKDF2", false, arrayOf("deriveBits")) as Promise<dynamic>).await()
+    val how: dynamic = js("({ name: 'PBKDF2', hash: 'SHA-256', iterations: 200000 })")
+    how.salt = encoder.encode(salt)
+    return hex((crypto.subtle.deriveBits(how, key, 256) as Promise<dynamic>).await())
+}
+
+private fun two(n: Int) = n.toString().padStart(2, '0')
+
+fun localDateTime(at: Long): Pair<String, String> = Date(at.toDouble()).let {
+    "${it.getFullYear()}-${two(it.getMonth() + 1)}-${two(it.getDate())}" to
+        "${two(it.getHours())}:${two(it.getMinutes())}:${two(it.getSeconds())}"
+}
+
+fun startOfToday(): Long = Date().let { Date(it.getFullYear(), it.getMonth(), it.getDate()).getTime().toLong() }
+
+/** Shrinks a photo to a small square so the database stays light. */
+suspend fun thumbnail(file: File): String {
+    val bitmap = (window.asDynamic().createImageBitmap(file) as Promise<dynamic>).await()
+    val side = 320
+    val canvas = document.createElement("canvas") as HTMLCanvasElement
+    canvas.width = side
+    canvas.height = side
+    val crop = minOf(bitmap.width as Int, bitmap.height as Int)
+    val x = (bitmap.width as Int - crop) / 2
+    val y = (bitmap.height as Int - crop) / 2
+    canvas.getContext("2d").asDynamic().drawImage(bitmap, x, y, crop, crop, 0, 0, side, side)
+    return canvas.toDataURL("image/jpeg", 0.75)
+}
+
+private fun plain(value: Any?): dynamic = when (value) {
+    is Map<*, *> -> {
+        val o: dynamic = js("({})")
+        for ((k, v) in value) o[k as String] = plain(v)
+        o
+    }
+    is List<*> -> value.map { plain(it) }.toTypedArray()
+    is Long -> value.toDouble()
+    else -> value
+}
+
+fun toJson(value: Any?): String = JSON.stringify(plain(value))
+
+/** Opens the share sheet where there is one (phones), otherwise downloads the file. */
+suspend fun saveFile(name: String, text: String) {
+    val file: dynamic = js("new File([text], name, { type: 'application/json' })")
+    val share: dynamic = js("({ files: [file] })")
+    val nav = window.navigator.asDynamic()
+    if (nav.canShare != undefined && nav.canShare(share) as Boolean) {
+        try {
+            (nav.share(share) as Promise<dynamic>).await()
+        } catch (e: Throwable) {
+            if (e.asDynamic().name != "AbortError") throw e // AbortError: the person closed the share sheet
+        }
+        return
+    }
+    val url = js("URL.createObjectURL(file)") as String
+    val a = document.createElement("a") as HTMLAnchorElement
+    a.href = url
+    a.download = name
+    a.click()
+    window.setTimeout({ js("URL.revokeObjectURL(url)") }, 10_000)
+}

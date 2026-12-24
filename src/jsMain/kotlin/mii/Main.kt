@@ -1,0 +1,461 @@
+package mii
+
+import kotlinx.browser.document
+import kotlinx.browser.window
+import org.w3c.dom.*
+import org.w3c.files.get
+import kotlin.js.Date
+import kotlin.js.Promise
+
+data class User(val id: String, val name: String, val salt: String, val pinHash: String)
+
+enum class Tab(val label: String) { Sell("Sell"), Items("Items"), Stock("Stock"), Report("Report"), More("More") }
+
+private val db = Db()
+private val root get() = document.getElementById("app") as HTMLElement
+private var shop = Shop()
+private var users = listOf<User>()
+private var user: User? = null
+private var tab = Tab.Sell
+private var customerId = WALK_IN
+private var group: String? = null
+private var toastTimer = 0
+
+fun main() = launch(::fatal) {
+    (window.navigator.asDynamic().serviceWorker)?.register("sw.js")
+    db.run(SCHEMA)
+    load()
+    if (WALK_IN !in shop.customers) save(shop.copy(customers = mapOf(WALK_IN to Customer(WALK_IN, "Walk-in"))))
+    window.navigator.asDynamic().storage?.persist?.call(window.navigator.asDynamic().storage)
+    render()
+}
+
+private suspend fun load() {
+    val rows = db.run((SHOP_TABLES + "user").map { Sql(it, "SELECT * FROM $it") })
+    shop = shopFrom(rows)
+    users = rows.last().map { User(it[0] as String, it[1] as String, it[2] as String, it[3] as String) }
+}
+
+private fun stamp() = Stamp(newId(), Date.now().toLong(), user?.name ?: "")
+
+private suspend fun save(next: Shop) {
+    val sql = changes(shop, next)
+    if (sql.isNotEmpty()) db.run(sql)
+    shop = next
+}
+
+private var queue: Promise<Any?> = Promise.resolve(null)
+
+/** Runs actions one after another, so quick taps never overwrite each other, and shows the result only once saved. */
+private fun act(block: suspend () -> Unit) {
+    queue = queue.then {
+        Promise<Any?> { done, _ ->
+            launch({ e -> toast(e.message ?: "That did not work"); done(null) }) { block(); done(null) }
+        }
+    }.then { it }
+}
+
+private fun fatal(e: Throwable) {
+    root.textContent = ""
+    root.el("main", "center") {
+        el("h1", text = "Mii POS can't open")
+        el("p", text = if ("Access Handle" in (e.message ?: "") || "createSyncAccessHandle" in (e.message ?: "")) {
+            "It is already open in another tab or window. Close that one, then try again."
+        } else {
+            e.message ?: "Unknown problem"
+        })
+        button("Try again", "pill strong") { window.location.reload() }
+    }
+}
+
+private fun toast(text: String, action: String? = null, run: () -> Unit = {}) {
+    document.querySelector(".toast")?.remove()
+    window.clearTimeout(toastTimer)
+    val e = document.body!!.el("div", "toast") {
+        setAttribute("role", "status")
+        el("span", text = text)
+        if (action != null) button(action, "link") { document.querySelector(".toast")?.remove(); run() }
+    }
+    toastTimer = window.setTimeout({ e.remove() }, if (action != null) 8000 else 3500)
+}
+
+private fun render() {
+    val scroll = mutableMapOf<String, Pair<Double, Double>>()
+    val old = document.querySelectorAll("[data-scroll]")
+    for (i in 0 until old.length) (old.item(i) as HTMLElement).let { scroll[it.dataset["scroll"]!!] = it.scrollLeft to it.scrollTop }
+    document.querySelector(".sheet")?.remove()
+    root.textContent = ""
+    if (user == null) return if (users.isEmpty()) firstUser() else lock()
+    when (tab) {
+        Tab.Sell -> sell()
+        Tab.Items -> items()
+        Tab.Stock -> stock()
+        Tab.Report -> report()
+        Tab.More -> more()
+    }
+    root.el("nav", "tabs") {
+        for (t in Tab.entries) button(t.label, if (t == tab) "on" else "") { tab = t; render() }.also {
+            if (t == tab) it.setAttribute("aria-current", "page")
+        }
+    }
+    for ((key, at) in scroll) (document.querySelector("[data-scroll='$key']") as? HTMLElement)?.let {
+        it.scrollLeft = at.first
+        it.scrollTop = at.second
+    }
+}
+
+private fun header(title: String, build: HTMLElement.() -> Unit = {}) = root.el("header") { el("h1", text = title); build() }
+
+private fun page(name: String, build: HTMLElement.() -> Unit) = root.el("main", "page") { dataset["scroll"] = name; build() }
+
+/** A panel over the page. [build] gets a function that closes it. */
+private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit) {
+    document.querySelector(".sheet")?.remove()
+    document.body!!.el("div", "sheet") {
+        val shade = this
+        onclick = { if (it.target == shade) shade.remove() }
+        el("form", "panel") {
+            setAttribute("role", "dialog")
+            setAttribute("aria-label", title)
+            onsubmit = { it.preventDefault() }
+            el("div", "row") {
+                el("h2", text = title)
+                button("Close", "link") { shade.remove() }
+            }
+            build { shade.remove() }
+        }
+    }
+}
+
+private fun Element.submit(text: String, action: suspend () -> Unit) =
+    el("button", "pill strong wide", text) { setAttribute("type", "submit"); onclick = { act(action) } }
+
+private fun pinField(e: Element) = e.field("4-digit PIN", mode = "numeric").also { it.type = "password"; it.maxLength = 4 }
+
+private suspend fun addUser(name: String, pin: String): User {
+    val clean = name.trim()
+    require(clean.isNotEmpty()) { "Enter a name" }
+    require(users.none { it.name.equals(clean, ignoreCase = true) }) { "$clean is already a user" }
+    require(Regex("\\d{4}").matches(pin)) { "The PIN must be 4 digits" }
+    val id = newId()
+    val new = User(id, clean, id, hashPin(pin, id))
+    db.run(listOf(Sql("user", "INSERT INTO user VALUES (?,?,?,?)", listOf(new.id, new.name, new.salt, new.pinHash))))
+    users = users + new
+    return new
+}
+
+private fun firstUser() {
+    root.el("main", "center") {
+        el("h1", text = "Mii POS")
+        el("p", text = "Add yourself to start selling.")
+        el("form", "stack") {
+            onsubmit = { it.preventDefault() }
+            val name = field("Name")
+            val pin = pinField(this)
+            submit("Start") { user = addUser(name.value, pin.value); render() }
+        }
+    }
+}
+
+private var lockName: String? = null
+
+private fun lock() {
+    val who = users.firstOrNull { it.id == lockName } ?: users.singleOrNull()
+    var pin = ""
+    root.el("main", "center") {
+        el("h1", text = "Mii POS")
+        el("div", "pills wrap") {
+            for (u in users) button(u.name, if (u == who) "pill on" else "pill") { lockName = u.id; render() }
+        }
+        if (who == null) return@el
+        val dots = el("div", "dots") { setAttribute("aria-label", "PIN"); repeat(4) { el("i") } }
+        el("div", "keys") {
+            for (key in listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫")) {
+                if (key.isEmpty()) el("span") else button(key, "key", if (key == "⌫") "Delete" else null) {
+                    if (key == "⌫") pin = pin.dropLast(1) else if (pin.length < 4) pin += key
+                    for (i in 0 until 4) (dots.children.item(i) as HTMLElement).className = if (i < pin.length) "on" else ""
+                    if (pin.length == 4) act {
+                        val entered = pin
+                        if (hashPin(entered, who.salt) == who.pinHash) user = who else toast("Wrong PIN")
+                        render()
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun sell() {
+    val sale = shop.openSale(customerId)
+    root.el("div", "sell") {
+        el("div", "pills") {
+            dataset["scroll"] = "customers"
+            setAttribute("aria-label", "Customers")
+            button("+", "pill", "New customer") { pickName("New customer") { customerId = it; render() } }
+            for (c in shop.customerPills()) button(c.name, if (c.id == customerId) "pill on" else "pill") {
+                customerId = c.id
+                render()
+            }.also { b ->
+                b.setAttribute("aria-pressed", "${c.id == customerId}")
+                shop.openSale(c.id)?.let { b.el("small", text = formatMoney(it.total)) }
+            }
+        }
+        val groups = shop.groups
+        if (group !in groups) group = groups.firstOrNull()
+        el("div", "groups") {
+            dataset["scroll"] = "groups"
+            for (g in groups) button(g, if (g == group) "on" else "") { group = g; render() }
+        }
+        el("div", "grid") {
+            dataset["scroll"] = "grid-$group"
+            if (groups.isEmpty()) el("div", "empty") {
+                el("p", text = "Add your menu to start selling.")
+                button("Add item", "pill strong") { tab = Tab.Items; render(); editItem(null) }
+            }
+            val balances = shop.stock(startOfToday()).associate { it.item.code to it.balance }
+            for (item in shop.activeItems.filter { it.group == group }) {
+                val qty = sale?.lines?.filter { it.code == item.code }?.sumOf { it.qty } ?: 0
+                button("", if (qty > 0) "tile on" else "tile") { tap(item.code, 1) }.apply {
+                    if (item.image.isNotEmpty()) el("img") { setAttribute("src", item.image); setAttribute("alt", "") }
+                    el("b", text = item.name)
+                    el("span", text = formatMoney(item.price))
+                    balances[item.code]?.let { el("small", text = "$it left") }
+                    if (qty > 0) el("em", text = "$qty")
+                }
+            }
+        }
+        if (sale != null) el("section", "cart") {
+            setAttribute("aria-label", "Cart")
+            el("ul") {
+                dataset["scroll"] = "cart"
+                for (line in sale.lines) el("li") {
+                    el("span", "name", line.name)
+                    el("span", "step") {
+                        button("−", "", "One less ${line.name}") { tap(line.code, -1) }
+                        el("b", text = "${line.qty}")
+                        button("+", "", "One more ${line.name}") { tap(line.code, 1) }
+                    }
+                    el("span", "amount", formatMoney(line.amount))
+                }
+            }
+            el("div", "row total") {
+                el("span", text = "Total")
+                el("strong", text = formatMoney(sale.total)) { id = "total" }
+            }
+            el("div", "row") {
+                button("Later", "pill wide") { later(sale) }
+                button("Pay", "pill strong wide") { pay(sale) }
+            }
+        }
+    }
+}
+
+private fun tap(code: String, delta: Int) {
+    val to = customerId
+    act { save(shop.change(to, code, delta, stamp())); render() }
+}
+
+private fun pay(sale: Sale) = act {
+    val current = shop.openSale(sale.customerId) ?: return@act
+    save(shop.pay(current.id, Date.now().toLong()))
+    customerId = WALK_IN
+    render()
+    toast("Paid ${formatMoney(current.total)}", "Undo") {
+        act { save(shop.reopen(current.id)); customerId = current.customerId; tab = Tab.Sell; render() }
+    }
+}
+
+/** Leaves the sale open. A walk-in needs a name first, or nobody could find the sale again. */
+private fun later(sale: Sale) {
+    fun done(name: String) { customerId = WALK_IN; render(); toast("Kept open for $name") }
+    if (sale.customerId != WALK_IN) return done(shop.customers.getValue(sale.customerId).name)
+    pickName("Who is it for?") { id -> act { save(shop.assign(sale.id, id)); done(shop.customers.getValue(id).name) } }
+}
+
+/** Asks for a customer: type a new name, or tap a suggestion. */
+private fun pickName(title: String, then: (String) -> Unit) = sheet(title) { close ->
+    val name = field("Name")
+    val found = el("div", "pills wrap")
+    fun suggest() {
+        found.textContent = ""
+        shop.customerPills().filter { it.id != WALK_IN && it.name.contains(name.value.trim(), ignoreCase = true) }.take(8)
+            .forEach { c -> found.button(c.name) { close(); then(c.id) } }
+    }
+    name.oninput = { suggest() }
+    suggest()
+    submit("Continue") {
+        val known = shop.findCustomer(name.value)
+        val s = stamp()
+        if (known == null) save(shop.addCustomer(name.value, s))
+        close()
+        then(known?.id ?: s.id)
+    }
+    name.focus()
+}
+
+private fun Element.itemRows(rows: List<Item>, right: (Item) -> String, open: (Item) -> Unit) {
+    for ((name, list) in rows.sortedWith(compareBy({ it.group.lowercase() }, { it.name.lowercase() })).groupBy { it.group }) {
+        el("h2", text = name)
+        el("div", "list") {
+            for (item in list) button("", "item") { open(item) }.apply {
+                if (item.image.isNotEmpty()) el("img") { setAttribute("src", item.image); setAttribute("alt", "") }
+                el("span", "name") { el("b", text = item.name); el("small", text = "${item.code} · ${item.uom}") }
+                el("span", "amount", right(item))
+            }
+        }
+    }
+}
+
+private fun items() {
+    header("Items") { button("+", "pill", "Add item") { editItem(null) } }
+    page("items") {
+        if (shop.items.isEmpty()) el("p", "empty", "No items yet. Tap + to add your menu.")
+        itemRows(shop.activeItems, { formatMoney(it.price) }, ::editItem)
+        val hidden = shop.items.values.filter { it.disabled }
+        if (hidden.isNotEmpty()) {
+            el("h2", text = "Hidden")
+            el("div", "list") { for (i in hidden) button(i.name, "item") { editItem(i) } }
+        }
+    }
+}
+
+private fun priceText(m: Money) = formatMoney(m).removePrefix("K")
+
+private fun price(input: HTMLInputElement, what: String): Money =
+    requireNotNull(parseMoney(input.value)) { "Enter the $what, like 25 or 25.50" }
+
+private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { close ->
+    var image = item?.image ?: ""
+    val name = field("Name", item?.name ?: "")
+    val price = field("Price", item?.let { priceText(it.price) } ?: "", "decimal")
+    val category = field("Category", item?.group ?: group ?: "", hint = "Drinks, Food")
+    el("div", "pills wrap") {
+        for (g in (shop.groups + listOf("Drinks", "Food")).distinct()) button(g) { category.value = g }
+    }
+    val uom = field("Unit", item?.uom ?: "Nos")
+    val code = field("Item code", item?.code ?: "", hint = shop.nextCode())
+    code.disabled = item != null
+    el("label", "field") {
+        el("span", text = "Image")
+        val preview = el("img", "preview") { hidden = image.isEmpty(); if (image.isNotEmpty()) setAttribute("src", image) }
+        val file = el("input") as HTMLInputElement
+        file.type = "file"
+        file.accept = "image/*"
+        file.onchange = {
+            file.files?.get(0)?.let { f -> act { image = thumbnail(f); preview.setAttribute("src", image); preview.hidden = false } }
+        }
+    }
+    suspend fun store(hide: Boolean = false) {
+        if (item == null) require(code.value.trim() !in shop.items) { "${code.value.trim()} is already used" }
+        save(shop.saveItem(Item(code.value, name.value, category.value, uom.value, price(price, "price"), image, hide)))
+        group = category.value.trim()
+    }
+    submit("Save") { store(); close(); render() }
+    if (item == null) button("Save and add another", "pill wide") { act { store(); render(); editItem(null) } }
+    else button(if (item.disabled) "Show in menu" else "Hide from menu", "link wide") { act { store(!item.disabled); close(); render() } }
+    if (item == null) name.focus()
+}
+
+private fun stock() {
+    header("Opening stock")
+    page("stock") {
+        if (shop.activeItems.isEmpty()) el("p", "empty", "Add items first, then count them here.")
+        val lines = shop.stock(startOfToday()).associateBy { it.item.code }
+        itemRows(shop.activeItems, { lines[it.code]?.balance?.let { b -> "$b left" } ?: "Not counted" }) { item ->
+            sheet(item.name) { close ->
+                val last = shop.lastOpening(item.code)
+                el("p", "note", "Count what you have now. Selling starts from this number.")
+                val qty = field("Quantity (${item.uom})", mode = "numeric")
+                val order = field("Order price", last?.let { priceText(it.orderPrice) } ?: "", "decimal")
+                val selling = field("Selling price", priceText(item.price), "decimal")
+                submit("Save") {
+                    val count = requireNotNull(qty.value.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter a whole number" }
+                    save(shop.setOpening(item.code, count, price(order, "order price"), price(selling, "selling price"), stamp()))
+                    close()
+                    render()
+                }
+                qty.focus()
+            }
+        }
+    }
+}
+
+private fun sales(n: Int) = if (n == 1) "1 sale" else "$n sales"
+
+private fun report() {
+    header("Report") { el("span", "note", Date().toLocaleDateString("en-GB", dateLocaleOptions { day = "numeric"; month = "long"; year = "numeric" })) }
+    page("report") {
+        val paid = shop.paidSince(startOfToday())
+        val open = shop.openSales
+        el("div", "cards") {
+            el("div") { el("small", text = "Paid today"); el("strong", text = formatMoney(paid.sumOf { it.total })); el("small", text = sales(paid.size)) }
+            el("div") { el("small", text = "Still open"); el("strong", text = formatMoney(open.sumOf { it.total })); el("small", text = sales(open.size)) }
+        }
+        el("h2", text = "Stock")
+        el("table") {
+            el("tr") { for (h in listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
+            for (line in shop.stock(startOfToday())) el("tr") {
+                el("td", text = line.item.name)
+                el("td", text = "${line.opening ?: "–"}")
+                el("td", text = "${line.sold}")
+                el("td", text = "${line.balance ?: "–"}")
+            }
+        }
+        el("p", "note", "Sold counts from the last opening stock, or from midnight if the item was not counted. Open sales are included.")
+        if (paid.isNotEmpty()) el("h2", text = "Sales today")
+        el("div", "list") {
+            for (s in paid) el("div", "item") {
+                el("span", "name") {
+                    el("b", text = shop.customers[s.customerId]?.name ?: "")
+                    el("small", text = localDateTime(s.closedAt!!).second.take(5) + " · " + s.lines.joinToString { "${it.qty} ${it.name}" })
+                }
+                el("span", "amount", formatMoney(s.total))
+            }
+        }
+    }
+}
+
+private fun more() {
+    header("More") { button("Lock", "pill") { document.querySelector(".toast")?.remove(); user = null; render() } }
+    page("more") {
+        el("h2", text = "Users")
+        el("div", "list") { for (u in users) el("div", "item") { el("b", text = u.name) } }
+        button("Add user") {
+            sheet("New user") { close ->
+                val name = field("Name")
+                val pin = pinField(this)
+                submit("Save") { addUser(name.value, pin.value); close(); render() }
+            }
+        }
+        el("h2", text = "Backup")
+        el("p", "note", "Everything is kept on this phone only. Save a backup at the end of each day.")
+        el("div", "pills wrap") {
+            button("Save backup") { act { backup() } }
+            val file = document.createElement("input") as HTMLInputElement
+            file.type = "file"
+            file.accept = ".json,application/json"
+            file.onchange = { file.files?.get(0)?.let { f -> act { restore((f.asDynamic().text() as Promise<String>).await()) } } }
+            button("Restore backup") { file.click() }
+        }
+    }
+}
+
+private suspend fun backup() {
+    val rows = db.run(SHOP_TABLES.map { Sql(it, "SELECT * FROM $it") })
+    val text = toJson(mapOf("app" to "Mii POS", "version" to 1, "erpnext" to erpnextDocs(shop, ::localDateTime), "tables" to SHOP_TABLES.zip(rows).toMap()))
+    saveFile("mii-pos-${localDateTime(Date.now().toLong()).first}.json", text)
+}
+
+/** Reads the file fully before asking, so a bad file can never replace good data. */
+private suspend fun restore(text: String) {
+    val next = try {
+        val data = JSON.parse<dynamic>(text)
+        shopFrom(SHOP_TABLES.map { t -> data.tables[t].unsafeCast<Array<Array<Any?>>>().map { it.toList() } })
+    } catch (e: Throwable) {
+        throw IllegalArgumentException("That file is not a Mii POS backup")
+    }
+    sheet("Replace everything?") { close ->
+        el("p", text = "This phone's ${shop.items.size} items and ${shop.sales.size} sales will be replaced by ${next.items.size} items and ${next.sales.size} sales from the backup.")
+        submit("Replace") { save(next); customerId = WALK_IN; close(); render(); toast("Backup restored") }
+    }
+}

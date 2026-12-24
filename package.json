@@ -1,0 +1,12 @@
+{
+  "name": "mii-pos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "gradle compileProductionExecutableKotlinJs && node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "test": "gradle jvmTest && playwright test"
+  },
+  "dependencies": { "@sqlite.org/sqlite-wasm": "3.55.0-build1" },
+  "devDependencies": { "@playwright/test": "1.63.0" }
+}

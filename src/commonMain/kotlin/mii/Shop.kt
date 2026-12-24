@@ -1,0 +1,214 @@
+package mii
+
+/** Money is whole ngwee (1/100 kwacha), so totals never pick up rounding errors. */
+typealias Money = Long
+
+const val WALK_IN = "walk-in"
+
+data class Customer(val id: String, val name: String, val lastUsed: Long = 0)
+
+data class Item(
+    val code: String,
+    val name: String,
+    val group: String,
+    val uom: String,
+    val price: Money,
+    val image: String = "",
+    val disabled: Boolean = false,
+)
+
+data class Line(val code: String, val name: String, val uom: String, val rate: Money, val qty: Int) {
+    val amount: Money get() = rate * qty
+}
+
+data class Sale(
+    val id: String,
+    val customerId: String,
+    val lines: List<Line>,
+    val openedAt: Long,
+    val owner: String,
+    val closedAt: Long? = null,
+) {
+    val isOpen: Boolean get() = closedAt == null
+    val total: Money get() = lines.sumOf { it.amount }
+}
+
+/** A stock count: from [at] on, the item has [qty] on hand. */
+data class Opening(
+    val id: String,
+    val code: String,
+    val qty: Int,
+    val orderPrice: Money,
+    val sellingPrice: Money,
+    val at: Long,
+    val owner: String,
+)
+
+/** Stock leaving (negative) or coming back (positive) through a sale. */
+data class Move(val id: String, val code: String, val qty: Int, val at: Long)
+
+data class StockLine(val item: Item, val opening: Int?, val sold: Int) {
+    val balance: Int? get() = opening?.minus(sold)
+}
+
+/** Who did something, when, and an id for the record it creates. */
+data class Stamp(val id: String, val at: Long, val user: String)
+
+/** Everything the till knows. Each action returns a new Shop and leaves this one untouched. */
+data class Shop(
+    val customers: Map<String, Customer> = emptyMap(),
+    val items: Map<String, Item> = emptyMap(),
+    val sales: Map<String, Sale> = emptyMap(),
+    val openings: Map<String, Opening> = emptyMap(),
+    val moves: Map<String, Move> = emptyMap(),
+) {
+    val openSales: List<Sale> get() = sales.values.filter { it.isOpen }
+
+    fun openSale(customerId: String): Sale? = sales.values.firstOrNull { it.isOpen && it.customerId == customerId }
+
+    /** Walk-in first, then customers with an open sale, then the most recently served. */
+    fun customerPills(): List<Customer> {
+        val open = openSales.map { it.customerId }.toSet()
+        return customers.values.sortedWith(
+            compareByDescending<Customer> { it.id == WALK_IN }
+                .thenByDescending { it.id in open }
+                .thenByDescending { it.lastUsed }
+                .thenBy { it.name.lowercase() },
+        )
+    }
+
+    val activeItems: List<Item> get() = items.values.filter { !it.disabled }.sortedBy { it.name.lowercase() }
+
+    val groups: List<String> get() = activeItems.map { it.group }.distinct().sortedBy { it.lowercase() }
+
+    fun addCustomer(name: String, stamp: Stamp): Shop {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "Enter a name" }
+        require(findCustomer(clean) == null) { "$clean is already a customer" }
+        return copy(customers = customers + (stamp.id to Customer(stamp.id, clean, stamp.at)))
+    }
+
+    fun findCustomer(name: String): Customer? =
+        customers.values.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+
+    /** Adds [delta] of an item to the customer's open sale, opening one if needed. */
+    fun change(customerId: String, code: String, delta: Int, stamp: Stamp): Shop {
+        val item = items.getValue(code)
+        val customer = customers.getValue(customerId)
+        val sale = openSale(customerId) ?: Sale("S-" + stamp.id, customerId, emptyList(), stamp.at, stamp.user)
+        val line = sale.lines.firstOrNull { it.code == code }
+        val before = line?.qty ?: 0
+        val after = maxOf(0, before + delta)
+        if (after == before) return this
+        val lines = when {
+            line == null -> sale.lines + Line(code, item.name, item.uom, item.price, after)
+            after == 0 -> sale.lines - line
+            else -> sale.lines.map { if (it.code == code) it.copy(qty = after) else it }
+        }
+        return copy(
+            sales = if (lines.isEmpty()) sales - sale.id else sales + (sale.id to sale.copy(lines = lines)),
+            moves = moves + (stamp.id to Move(stamp.id, code, before - after, stamp.at)),
+            customers = customers + (customerId to customer.copy(lastUsed = stamp.at)),
+        )
+    }
+
+    fun pay(saleId: String, at: Long): Shop {
+        val sale = sales.getValue(saleId)
+        require(sale.isOpen) { "This sale is already paid" }
+        return copy(sales = sales + (saleId to sale.copy(closedAt = at)))
+    }
+
+    /** Undoes [pay]. If the customer has started another sale since, the two are joined. */
+    fun reopen(saleId: String): Shop {
+        val sale = sales.getValue(saleId)
+        val newer = openSale(sale.customerId)
+        if (newer == null || newer.id == saleId) return copy(sales = sales + (saleId to sale.copy(closedAt = null)))
+        return copy(sales = sales - newer.id + (saleId to sale.copy(closedAt = null, lines = join(sale.lines, newer.lines))))
+    }
+
+    /** Puts an open sale under another customer, joining that customer's open sale if there is one. */
+    fun assign(saleId: String, customerId: String): Shop {
+        val sale = sales.getValue(saleId)
+        require(sale.isOpen) { "This sale is already paid" }
+        if (sale.customerId == customerId) return this
+        val theirs = openSale(customerId)
+            ?: return copy(sales = sales + (saleId to sale.copy(customerId = customerId)))
+        return copy(sales = sales - saleId + (theirs.id to theirs.copy(lines = join(theirs.lines, sale.lines))))
+    }
+
+    private fun join(a: List<Line>, b: List<Line>): List<Line> {
+        val out = a.toMutableList()
+        for (line in b) {
+            val i = out.indexOfFirst { it.code == line.code && it.rate == line.rate }
+            if (i >= 0) out[i] = out[i].copy(qty = out[i].qty + line.qty) else out += line
+        }
+        return out
+    }
+
+    fun saveItem(item: Item): Shop {
+        val clean = item.copy(
+            code = item.code.trim().ifEmpty { nextCode() },
+            name = item.name.trim(),
+            group = groups.firstOrNull { it.equals(item.group.trim(), ignoreCase = true) } ?: item.group.trim(),
+            uom = item.uom.trim().ifEmpty { "Nos" },
+        )
+        require(clean.name.isNotEmpty()) { "Enter an item name" }
+        require(clean.group.isNotEmpty()) { "Enter a category" }
+        require(clean.price >= 0) { "Enter a price" }
+        return copy(items = items + (clean.code to clean))
+    }
+
+    fun nextCode(): String {
+        var n = items.size + 1
+        while ("ITEM-" + n.toString().padStart(3, '0') in items) n++
+        return "ITEM-" + n.toString().padStart(3, '0')
+    }
+
+    /** Records counted stock. The selling price becomes the item's price. */
+    fun setOpening(code: String, qty: Int, orderPrice: Money, sellingPrice: Money, stamp: Stamp): Shop {
+        require(qty >= 0) { "Enter a quantity" }
+        require(orderPrice >= 0 && sellingPrice >= 0) { "Enter a price" }
+        val item = items.getValue(code)
+        return copy(
+            items = items + (code to item.copy(price = sellingPrice)),
+            openings = openings + (stamp.id to Opening(stamp.id, code, qty, orderPrice, sellingPrice, stamp.at, stamp.user)),
+        )
+    }
+
+    fun lastOpening(code: String): Opening? = openings.values.filter { it.code == code }.maxByOrNull { it.at }
+
+    /**
+     * Opening, sold and balance per item. Sold counts from the last stock count, or from [dayStart] for an
+     * item that was never counted. Open sales count as sold: the food has already left the kitchen.
+     */
+    fun stock(dayStart: Long): List<StockLine> {
+        val latest = openings.values.groupBy { it.code }.mapValues { (_, all) -> all.maxBy { it.at } }
+        val sold = mutableMapOf<String, Int>()
+        for (move in moves.values) {
+            val from = latest[move.code]?.at ?: dayStart
+            if (move.at >= from) sold[move.code] = (sold[move.code] ?: 0) - move.qty
+        }
+        return items.values
+            .filter { !it.disabled || (sold[it.code] ?: 0) != 0 }
+            .sortedWith(compareBy({ it.group.lowercase() }, { it.name.lowercase() }))
+            .map { StockLine(it, latest[it.code]?.qty, sold[it.code] ?: 0) }
+    }
+
+    fun paidSince(dayStart: Long): List<Sale> =
+        sales.values.filter { (it.closedAt ?: -1) >= dayStart }.sortedByDescending { it.closedAt }
+}
+
+fun formatMoney(m: Money): String {
+    val abs = if (m < 0) -m else m
+    val whole = (abs / 100).toString().reversed().chunked(3).joinToString(",").reversed()
+    val cents = abs % 100
+    return (if (m < 0) "-" else "") + "K" + whole + if (cents == 0L) "" else "." + cents.toString().padStart(2, '0')
+}
+
+/** Reads "25", "25.5" or "1,250.00". Returns null for anything else. */
+fun parseMoney(text: String): Money? {
+    val clean = text.trim().removePrefix("K").replace(",", "").trim()
+    if (!Regex("""\d{1,9}(\.\d{1,2})?""").matches(clean)) return null
+    val parts = clean.split(".")
+    return parts[0].toLong() * 100 + (parts.getOrNull(1)?.padEnd(2, '0')?.toLong() ?: 0)
+}

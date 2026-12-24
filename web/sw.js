@@ -1,0 +1,40 @@
+// Keeps the whole app on the phone. VERSION and FILES are filled in by scripts/build.mjs.
+const VERSION = '__VERSION__';
+const FILES = __FILES__;
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open('mii-' + VERSION);
+    await Promise.all(FILES.map(async (file) => {
+      const response = await fetch(file, { cache: 'reload' });
+      if (!response.ok) throw new Error(file + ' ' + response.status);
+      await cache.put(file, response);
+    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) if (key.startsWith('mii-') && key !== 'mii-' + VERSION) await caches.delete(key);
+    await self.clients.claim();
+  })());
+});
+
+// A forced reload leaves the page without this worker; the opener page asks for it back.
+self.addEventListener('message', (event) => {
+  if (event.data === 'claim') event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith((async () => {
+    const cache = await caches.open('mii-' + VERSION);
+    // The server cannot serve .html files here, so the page is stored as text and sent as HTML by this worker.
+    if (event.request.mode === 'navigate' && new URL(event.request.url).pathname === new URL('app', self.registration.scope).pathname) {
+      const page = await cache.match('app.txt');
+      if (page) return new Response(page.body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    }
+    return (await cache.match(event.request, { ignoreSearch: true })) ?? fetch(event.request);
+  })());
+});
