@@ -221,6 +221,13 @@ private fun watchFingers() {
     for (end in listOf("pointerup", "pointercancel")) document.addEventListener(end, {
         window.setTimeout({ pressing = false; if (stale) refresh() }, 60)
     }, true)
+    // Listened to on the whole page, because the last finger of a gesture may leave the glass anywhere.
+    document.addEventListener("touchstart", { e ->
+        quietUntil = if (e.asDynamic().touches.length as Int > 1) Double.MAX_VALUE else if (quietUntil == Double.MAX_VALUE) 0.0 else quietUntil
+    }, true)
+    for (end in listOf("touchend", "touchcancel")) document.addEventListener(end, { e ->
+        if (quietUntil == Double.MAX_VALUE && e.asDynamic().touches.length == 0) quietUntil = Date.now() + 500
+    }, true)
     document.addEventListener("scroll", { scrolledAt = Date.now() }, true)
 }
 
@@ -460,7 +467,7 @@ private fun sell() {
         val balances = shop.stock().associate { it.item.code to it.balance }
         fun Element.tile(item: Item) {
             val qty = sale?.lines?.filter { it.code == item.code }?.sumOf { it.qty } ?: 0
-            button("", if (qty > 0) "tile on" else "tile") { tap(item.code, 1) }.apply {
+            button("", if (qty > 0) "tile on" else "tile") { if (Date.now() > quietUntil) tap(item.code, 1) }.apply {
                 if (item.image.isNotEmpty()) el("img") { setAttribute("src", item.image); setAttribute("alt", "") }
                 el("b", text = item.name)
                 el("span", text = formatMoney(item.price))
@@ -523,32 +530,40 @@ private fun groupAt(y: Double): String? {
         .run { lastOrNull { it.getBoundingClientRect().top <= y } ?: firstOrNull() }?.dataset?.get("group")
 }
 
+/** Until when a tap on an item is taken for the end of a gesture. */
+private var quietUntil = 0.0
+
 /** Swipe sideways for the next or previous category, spread two fingers to open one, pinch them to go back. */
 private fun HTMLElement.gestures(swipe: (Int) -> Unit, spread: (Double) -> Unit, pinch: () -> Unit) {
     var from: dynamic = null
     var gap = 0.0
+    var then: (() -> Unit)? = null
     fun apart(t: dynamic) = hypot((t[0].clientX - t[1].clientX) as Double, (t[0].clientY - t[1].clientY) as Double)
     on("touchstart") { e ->
         val t = e.asDynamic().touches
         from = if (t.length == 1) t[0] else null
         gap = if (t.length == 2) apart(t) else 0.0
+        then = null
     }
     on("touchmove") { e ->
         val t = e.asDynamic().touches
         if (t.length == 2 && gap > 0) {
             val ratio = apart(t) / gap
             val y = ((t[0].clientY + t[1].clientY) as Double) / 2
-            if (ratio > 1.3) { gap = 0.0; spread(y) } else if (ratio < 0.75) { gap = 0.0; pinch() }
+            if (ratio > 1.3) { gap = 0.0; then = { spread(y) } } else if (ratio < 0.75) { gap = 0.0; then = pinch }
         }
     }
+    on("touchcancel") { then = null; from = null }
     on("touchend") { e ->
+        // The page changes only once the fingers are off it. Safari would otherwise count a tap on whatever is new under them.
+        if (e.asDynamic().touches.length == 0) then?.let { then = null; return@on it() }
         val start = from ?: return@on
         from = null
         val end = e.asDynamic().changedTouches[0]
         val dx = (end.clientX - start.clientX) as Double
         val dy = (end.clientY - start.clientY) as Double
         // The very edge of an iPhone's screen belongs to Safari, which goes back a page from there.
-        if (abs(dx) > 60 && abs(dx) > 2 * abs(dy) && start.clientX as Double in 24.0..window.innerWidth - 24.0) swipe(if (dx < 0) 1 else -1)
+        if (abs(dx) > 60 && abs(dx) > 2 * abs(dy) && start.clientX as Double in 24.0..window.innerWidth - 24.0) { quietUntil = Date.now() + 300; swipe(if (dx < 0) 1 else -1) }
     }
 }
 

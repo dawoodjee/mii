@@ -320,7 +320,7 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);
-  await expect(page.locator('.version')).toHaveText('Mii POS 0.4.0');
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.4.1');
 });
 
 test('the last sale\'s Undo is gone once the next sale starts', async ({ page }) => {
@@ -504,8 +504,27 @@ test('swiping moves between categories, and two fingers open and close one', asy
   await send('touchStart', [150, food.y + 60], [200, food.y + 60]);
   await send('touchMove', [80, food.y + 60], [300, food.y + 60]);
   await send('touchEnd');
+  // Safari can report a tap on the item that is now under the fingers. It is not one.
+  await page.locator('.tile').first().dispatchEvent('click');
   await expect(now).toHaveText('Food');
+  await page.waitForTimeout(600);
   await expect(total(page)).toHaveCount(0);
+  // A tap during the gesture, before the fingers are off, does not count either.
+  await send('touchStart', [80, 300], [300, 300]);
+  await page.locator('.tile').first().dispatchEvent('click');
+  await send('touchMove', [150, 300], [230, 300]);
+  await expect(now).toHaveText('Food');
+  await send('touchEnd');
+  await expect(now).toHaveText('Popular');
+  await expect(total(page)).toHaveCount(0);
+  // One finger on the items and one on the tabs below, which leaves last: items can be tapped again afterwards.
+  await send('touchStart', [80, 300]);
+  await send('touchStart', [80, 300], [200, 820]);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: 200, y: 820, id: 1 }] });
+  await send('touchEnd');
+  await page.waitForTimeout(600);
+  await tile(page, 'Nshima').click();
+  await expect(total(page)).toHaveText('K45.50');
 });
 
 test('stock can be counted without an order price', async ({ page }) => {
