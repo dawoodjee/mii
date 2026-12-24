@@ -60,6 +60,7 @@ private fun followKeyboard() {
 
 fun main() = launch(::fatal) {
     followKeyboard()
+    watchFingers()
     val offline = window.navigator.asDynamic().serviceWorker
     if (offline != null) {
         offline.register("/sw.js", js("({ scope: '/pos' })"))
@@ -72,23 +73,91 @@ fun main() = launch(::fatal) {
     window.navigator.asDynamic().storage?.persist?.call(window.navigator.asDynamic().storage)
     if (updateReady && users.isNotEmpty()) return@launch window.location.reload() // it arrived while opening
     render()
+    if (team != null) sharer.soon(0)
 }
 
 private suspend fun load() {
     val rows = db.run((SHOP_TABLES + "user").map { Sql(it, "SELECT * FROM $it") })
     shop = shopFrom(rows)
     users = rows.last().map { User(it[0] as String, it[1] as String, it[2] as String, it[3] as String) }
+    val (settings, pending, revs) = db.run(listOf("setting", "sync_pending", "sync_rev").map { Sql(it, "SELECT * FROM $it") })
+    val setting = settings.associate { it[0] as String to it[1] as String }
+    team = setting["token"]?.let { Team(setting["shop"] ?: "", setting["phone"] ?: "", it) }
+    sync = syncFrom(pending, revs, setting["cursor"]) { docFrom(JSON.parse(it)) }
 }
 
 private fun stamp() = Stamp(newId(), Date.now().toLong(), user?.name ?: "")
 
 private suspend fun save(next: Shop) {
-    val sql = changes(shop, next)
+    store(next, if (team == null) sync else sync.noting(shop, next))
+    if (team != null) sharer.soon()
+}
+
+/** Stores the shop and what is left to share in one go, so that the two always match. */
+private suspend fun store(next: Shop, state: SyncState, more: List<Sql> = emptyList()) {
+    val sql = changes(shop, next) + syncChanges(sync, state) { toJson(it) } + more
     if (sql.isNotEmpty()) db.run(sql)
     shop = next
+    sync = state
+}
+
+private var team: Team? = null
+private var sync = SyncState()
+private val sharer = Sharer { share() }
+
+/** Sends and receives once. True when there is more to do straight away. */
+private suspend fun share(): Boolean {
+    val team = team ?: return false
+    var out = emptyList<Outgoing>()
+    // Each half waits its turn between the taps. The request itself does not, so a slow connection never holds up selling.
+    acted {
+        val (ready, changes) = prepare(shop, sync, 25, ::newId)
+        store(shop, ready)
+        out = changes
+    }
+    val answer = try {
+        exchange(team, sync.cursor, out)
+    } catch (e: Refused) {
+        if (e.reason == "removed") acted { leaveTeam(); render(); toast("This phone no longer shares ${team.shop}. Its sales stay here.") }
+        throw e
+    }
+    acted {
+        if (mii.team != team) return@acted
+        val old = shop
+        val (next, state) = settle(shop, sync, answer.accepted, answer.records, answer.cursor, ::newId)
+        store(next, state)
+        if (changedRecords(old, next).isNotEmpty()) refresh()
+    }
+    return answer.more || (out.isNotEmpty() && waiting(shop, sync).isNotEmpty())
+}
+
+private val clearSharing = listOf("setting", "sync_pending", "sync_rev").map { Sql(it, "DELETE FROM $it") }
+
+private suspend fun enterTeam(new: Team) {
+    val rows = listOf("shop" to new.shop, "phone" to new.phone, "token" to new.token)
+        .map { (name, value) -> Sql("setting", "INSERT OR REPLACE INTO setting VALUES (?,?)", listOf(name, value)) }
+    db.run(clearSharing)
+    sync = SyncState()
+    store(shop, SyncState().noting(Shop(), shop), rows)
+    team = new
+    sharer.soon(0)
+}
+
+private suspend fun leaveTeam() {
+    sharer.stop()
+    db.run(clearSharing)
+    sync = SyncState()
+    team = null
 }
 
 private var queue: Promise<Any?> = Promise.resolve(null)
+
+/** Like [act], for work that goes on afterwards: waits until [block] had its turn, and passes on its failure. */
+private suspend fun acted(block: suspend () -> Unit) {
+    val turn = queue.then { Promise<Any?> { done, fail -> launch(fail) { block(); done(null) } } }.then { it }
+    queue = turn.catch { null }
+    turn.await()
+}
 
 /** Runs actions one after another, so quick taps never overwrite each other, and shows the result only once saved. */
 private fun act(block: suspend () -> Unit) {
@@ -125,7 +194,28 @@ private fun toast(text: String, action: String? = null, run: () -> Unit = {}) {
     toastTimer = window.setTimeout({ e.remove() }, if (action != null) 8000 else 3500)
 }
 
+private var stale = false
+private var pressing = false
+private var scrolledAt = 0.0
+
+/** Shows what came from another phone, but never under a finger, during a scroll or behind a panel that is being filled in. */
+private fun refresh() {
+    stale = true
+    if (user == null || pressing || document.querySelector(".sheet") != null) return
+    val wait = 500 - (Date.now() - scrolledAt)
+    if (wait > 0) window.setTimeout({ if (stale) refresh() }, wait.toInt()) else render()
+}
+
+private fun watchFingers() {
+    document.addEventListener("pointerdown", { pressing = true }, true)
+    for (end in listOf("pointerup", "pointercancel")) document.addEventListener(end, {
+        window.setTimeout({ pressing = false; if (stale) refresh() }, 60)
+    }, true)
+    document.addEventListener("scroll", { scrolledAt = Date.now() }, true)
+}
+
 private fun render() {
+    stale = false
     val scroll = mutableMapOf<String, Pair<Double, Double>>()
     val old = document.querySelectorAll("[data-scroll]")
     for (i in 0 until old.length) (old.item(i) as HTMLElement).let { scroll[it.dataset["scroll"]!!] = it.scrollLeft to it.scrollTop }
@@ -159,16 +249,20 @@ private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit)
     document.querySelector(".sheet")?.remove()
     document.body!!.el("div", "sheet") {
         val shade = this
-        onclick = { if (it.target == shade) shade.remove() }
+        fun close() {
+            shade.remove()
+            if (stale) refresh()
+        }
+        onclick = { if (it.target == shade) close() }
         el("form", "panel") {
             setAttribute("role", "dialog")
             setAttribute("aria-label", title)
             onsubmit = { it.preventDefault() }
             el("div", "row") {
                 el("h2", text = title)
-                button("Close", "link") { shade.remove() }
+                button("Close", "link") { close() }
             }
-            build { shade.remove() }
+            build(::close)
         }
     }
 }
@@ -408,12 +502,12 @@ private fun askMethod(
     button("Add payment method", "link wide") { editMethod(null) { askMethod(sale, unpaid, title, then) } }
 }
 
-private fun pay(sale: Sale) = askMethod(sale, { closeUnpaid(sale) }) { m, change -> finish(sale.customerId, m.id, change) }
+private fun pay(sale: Sale) = askMethod(sale, { closeUnpaid(sale) }) { m, change -> finish(sale, m.id, change) }
 
 /** Someone has to owe it, so a walk-in needs a name first. */
 private fun closeUnpaid(sale: Sale) {
-    if (sale.customerId != WALK_IN) return finish(sale.customerId, UNPAID)
-    pickName("Who owes this?") { id -> act { save(shop.assign(sale.id, id)); finish(id, UNPAID) } }
+    if (sale.customerId != WALK_IN) return finish(sale, UNPAID)
+    pickName("Who owes this?") { id -> act { save(shop.assign(sale.id, id)); shop.openSale(id)?.let { finish(it, UNPAID) } } }
 }
 
 private fun changeText(change: Money) = if (change > 0) ". Change ${formatMoney(change)}" else ""
@@ -456,12 +550,17 @@ private fun editMethod(method: PayMethod?, then: () -> Unit): Unit = sheet(if (m
     if (method != null) button(if (method.disabled) "Use again" else "Stop using", "link wide") { act { store(!method.disabled) } }
 }
 
-private fun finish(from: String, methodId: String, change: Money = 0) = act {
-    val current = shop.openSale(from) ?: return@act
+private fun finish(shown: Sale, methodId: String, change: Money = 0) = act {
+    val current = shop.sales[shown.id]
+    // Another phone may have added to the sale, or closed it, while the payment was being chosen.
+    if (current == null || !current.isOpen || current.lines != shown.lines) {
+        render()
+        return@act toast("Another phone changed this sale. Check it and try again.")
+    }
     save(shop.pay(current.id, methodId, Date.now().toLong()))
     customerId = WALK_IN
     render()
-    val what = if (methodId == UNPAID) "Unpaid: ${formatMoney(current.total)}, ${shop.customers.getValue(from).name}"
+    val what = if (methodId == UNPAID) "Unpaid: ${formatMoney(current.total)}, ${shop.customers.getValue(current.customerId).name}"
     else "Paid ${formatMoney(current.total)}, ${shop.methods.getValue(methodId).label}" + changeText(change)
     toast(what, "Undo") {
         act { save(shop.reopen(current.id)); customerId = current.customerId; tab = Tab.Sell; render() }
@@ -719,16 +818,110 @@ private fun more() {
                 name.focus()
             }
         }
+        sharing()
         el("h2", text = "Backup")
-        el("p", "note", "Everything is kept on this phone only. Save a backup at the end of each day.")
+        el("p", "note", if (team == null) "Everything is kept on this phone only. Save a backup at the end of each day." else "Shared sales are on every phone. A backup is still wise at the end of each day.")
         el("p", "note", if (lastBackup == 0L) "No backup saved yet." else localDateTime(lastBackup).let { (date, time) -> "Last backup: $date ${time.take(5)}" })
         el("div", "pills wrap") {
             button("Save backup") { act { backup() } }
-            restoreButton("pill")
+            if (team == null) restoreButton("pill")
         }
         if (inIphoneBrowser) el("p", "note", "The Home Screen app starts empty, because an iPhone keeps it apart from Safari. To move there, save a backup here and restore it there.")
         el("p", "note version", "Mii POS $APP_VERSION")
     }
+}
+
+private fun Element.sharing() {
+    el("h2", text = "Phones")
+    val team = team
+    if (team == null) {
+        el("p", "note", "Sell from more than one phone. They share the menu, sales and stock.")
+        el("div", "pills wrap") {
+            button("Share this shop") { startSharing() }
+            button("Join with a code") { joinSharing() }
+        }
+        return
+    }
+    el("p") { el("b", text = team.shop) }
+    val status = el("p", "note") { setAttribute("role", "status") }
+    fun show() {
+        val n = waiting(shop, sync).size
+        val left = if (n == 1) "1 change is" else "$n changes are"
+        status.textContent = when {
+            sharer.problem != null -> sharer.problem + if (n > 0) " $left waiting." else ""
+            n > 0 -> "Sending. $left waiting."
+            sharer.lastDone == 0.0 -> "Connecting."
+            else -> "Up to date. Last checked ${localDateTime(sharer.lastDone.toLong()).second.take(5)}."
+        }
+    }
+    show()
+    sharer.onStatus = { if (status.isConnected) show() }
+    sharer.soon(0)
+    val list = el("div", "list")
+    launch({}) {
+        for (p in teamPhones(team)) list.button("", "item") { if (p.me) stopSharing() else cutOff(team, p) }.apply {
+            el("span", "name") {
+                el("b", text = p.name)
+                el("small", text = if (p.me) "This phone" else seenText(p.seen))
+            }
+        }
+    }
+    el("div", "pills wrap") {
+        button("Add a phone") { invite() }
+        button("Stop sharing") { stopSharing() }
+    }
+}
+
+private fun seenText(seconds: Int?) = when {
+    seconds == null -> "Not seen yet"
+    seconds < 60 -> "Seen just now"
+    seconds < 3600 -> "Seen ${seconds / 60} min ago"
+    seconds < 86_400 -> "Seen ${seconds / 3600} h ago"
+    else -> "Seen ${seconds / 86_400} days ago"
+}
+
+private fun startSharing() = sheet("Share this shop") { close ->
+    el("p", "note", "Your items and sales are copied to mii.bantoo.app, so that your other phones can get them.")
+    val name = field("Shop name")
+    val phone = field("Name of this phone", hint = "Till")
+    submit("Start sharing") { enterTeam(startTeam(name.value, phone.value)); close(); render(); invite() }
+    name.focus()
+}
+
+private fun joinSharing() = sheet("Join a shop") { close ->
+    el("p", "note", "On a phone that already shares the shop, tap More, then Add a phone.")
+    val code = field("Code", mode = "numeric", hint = "8 digits")
+    val phone = field("Name of this phone", hint = "Waiter")
+    if (shop.items.isNotEmpty() || shop.sales.isNotEmpty())
+        el("p", "note", "This phone's ${shop.items.size} items and ${shop.sales.size} sales are added to the shop.")
+    submit("Join") { enterTeam(joinTeam(code.value, phone.value)); close(); render(); toast("Joined ${team!!.shop}") }
+    code.focus()
+}
+
+private fun invite() = sheet("Add a phone") { _ ->
+    val code = el("p", "code", "…")
+    el("p", "note", "On the other phone, open Mii POS, tap More, then Join with a code. The code works once, for 10 minutes. Users and PINs are not shared, so add yourself there first.")
+    launch({ code.textContent = ""; toast(it.message ?: "That did not work") }) {
+        code.textContent = inviteCode(team ?: return@launch).chunked(4).joinToString(" ")
+    }
+}
+
+private fun stopSharing() = sheet("Stop sharing?") { close ->
+    val n = waiting(shop, sync).size
+    el("p", text = "This phone keeps its items and sales, but no longer sends or gets new ones.")
+    if (n > 0) el("p", text = if (n == 1) "1 change has not been sent yet. The other phones will not get it." else "$n changes have not been sent yet. The other phones will not get them.")
+    submit("Stop sharing") {
+        val old = team
+        leaveTeam()
+        close()
+        render()
+        if (old != null) launch({}) { removePhone(old, old.phone) }
+    }
+}
+
+private fun cutOff(team: Team, phone: TeamPhone) = sheet(phone.name) { close ->
+    el("p", text = "Remove this phone if it is lost or no longer used. It keeps the sales it already has, but gets no new ones.")
+    submit("Remove ${phone.name}") { removePhone(team, phone.id); close(); render() }
 }
 
 /** Works at any time and with no internet. On a phone it opens the share sheet, where WhatsApp is one of the choices. */

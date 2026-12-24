@@ -181,6 +181,33 @@ class SyncTest {
         assertTrue(b.shop.sales.isEmpty())
     }
 
+    @Test fun leavingAndJoiningAgainDoublesNothing() {
+        val (_, a, b) = phones()
+        a.sell("COKE", 2)
+        a.pay("c")
+        a.sell("NSH", 1)
+        both(a, b)
+        b.state = SyncState()
+        b.sell("NSH", 1)
+        b.state = SyncState().noting(Shop(), b.shop)
+        both(a, b)
+        check(a, b)
+        assertEquals(listOf(3000L to false, 9000L to true), a.shop.sales.values.map { it.total to it.isOpen })
+    }
+
+    @Test fun syncStateIsStoredWithTheShopAndReadBack() {
+        val (_, a, _) = phones()
+        val before = a.state
+        a.sell("COKE", 1)
+        val ready = prepare(a.shop, a.state, 1) { "c1" }.first
+        val sql = syncChanges(before, ready) { "$it" }
+        assertEquals(ready.pending.size, sql.count { it.table == "sync_pending" })
+        val docs = ready.pending.values.flatMap { listOfNotNull(it.base, it.sent) }.associateBy { "$it" }
+        val rows = sql.filter { it.table == "sync_pending" }.map { it.args }
+        assertEquals(ready, syncFrom(rows, ready.revs.map { (k, v) -> listOf(k.kind, k.id, v) }, ready.cursor) { docs.getValue(it) })
+        assertTrue(syncChanges(ready, ready) { "$it" }.isEmpty())
+    }
+
     @Test fun walkInsOnTwoPhonesDoNotMix() {
         val (_, a, b) = phones()
         a.sell("COKE", 1, WALK_IN)

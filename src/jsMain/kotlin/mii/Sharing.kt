@@ -1,0 +1,100 @@
+package mii
+
+import kotlinx.browser.window
+import kotlin.js.Date
+import kotlin.js.Promise
+
+/** The shop this phone shares, and the token that proves it belongs to it. */
+data class Team(val shop: String, val phone: String, val token: String)
+
+data class TeamPhone(val id: String, val name: String, val me: Boolean, val seen: Int?)
+
+/** The server answered, but would not do it. [reason] is for the app, the message for the person. */
+class Refused(val reason: String, message: String) : Exception(message)
+
+private suspend fun ask(method: String, token: String? = null, body: Map<String, Any?> = emptyMap()): dynamic {
+    val how: dynamic = js("({ method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' } })")
+    if (token != null) how.headers["X-Mii-Phone"] = token
+    how.body = toJson(body)
+    how.signal = js("AbortSignal.timeout(60000)")
+    val response = try {
+        (window.asDynamic().fetch("/api/method/mii.api.$method", how) as Promise<dynamic>).await()
+    } catch (e: Throwable) {
+        throw Refused("offline", "No connection. Try again when you are online.")
+    }
+    if (response.status == 429) throw Refused("busy", "Too many tries. Wait an hour and try again.")
+    if (!(response.ok as Boolean)) throw Refused("server", "The server has a problem. Try again later.")
+    val answer = (response.json() as Promise<dynamic>).await().message
+    if (answer.error != null) throw Refused(answer.error as String, answer.message as String)
+    return answer
+}
+
+private fun teamFrom(answer: dynamic) = Team(answer.shop as String, answer.phone as String, answer.token as String)
+
+suspend fun startTeam(shop: String, phone: String): Team = teamFrom(ask("start", body = mapOf("shop" to shop, "phone" to phone)))
+
+suspend fun joinTeam(code: String, phone: String): Team = teamFrom(ask("join", body = mapOf("code" to code, "phone" to phone)))
+
+suspend fun inviteCode(team: Team): String = ask("invite", team.token).code as String
+
+suspend fun removePhone(team: Team, id: String) { ask("remove_phone", team.token, mapOf("phone" to id)) }
+
+suspend fun teamPhones(team: Team): List<TeamPhone> =
+    (ask("phones", team.token).phones as Array<dynamic>).map { TeamPhone(it.id as String, it.name as String, it.me as Boolean, it.seen as Int?) }
+
+class Answer(val accepted: Map<Key, String>, val records: List<Remote>, val cursor: String, val more: Boolean)
+
+suspend fun exchange(team: Team, cursor: String, out: List<Outgoing>): Answer {
+    val changes = out.map { mapOf("kind" to it.key.kind, "id" to it.key.id, "rev" to (it.rev ?: "0"), "change" to it.change, "doc" to it.doc) }
+    val answer = ask("sync", team.token, mapOf("cursor" to cursor, "changes" to changes))
+    fun key(r: dynamic) = Key(r.kind as String, r.id as String)
+    return Answer(
+        (answer.accepted as Array<dynamic>).associate { key(it) to "${it.rev}" },
+        (answer.records as Array<dynamic>).map { Remote(key(it), "${it.rev}", docFrom(it.doc), it.yours as String?) },
+        "${answer.cursor}", answer.more as Boolean,
+    )
+}
+
+/** Shares changes in the background: soon after each sale, every few seconds while the app is on screen, and once back online. */
+class Sharer(private val round: suspend () -> Boolean) {
+    var problem: String? = null
+        private set
+    var lastDone = 0.0
+        private set
+    var onStatus: () -> Unit = {}
+    private var running = false
+    private var again = false
+    private var timer = 0
+
+    init {
+        window.addEventListener("online", { soon(0) })
+        window.document.addEventListener("visibilitychange", { if (visible) soon(0) })
+    }
+
+    private val visible get() = window.document.asDynamic().visibilityState == "visible"
+
+    fun soon(wait: Int = 400) {
+        if (running) { again = true; return }
+        window.clearTimeout(timer)
+        timer = window.setTimeout({ run() }, wait)
+    }
+
+    fun stop() = window.clearTimeout(timer)
+
+    private fun run() {
+        running = true
+        again = false
+        launch({ e -> finish(e.message ?: "That did not work", if (e is Refused && e.reason == "offline") 10_000 else 30_000) }) {
+            while (round()) Unit
+            lastDone = Date.now()
+            finish(null, 5_000)
+        }
+    }
+
+    private fun finish(error: String?, wait: Int) {
+        running = false
+        problem = error
+        if (visible) soon(if (again && error == null) 0 else wait)
+        onStatus()
+    }
+}

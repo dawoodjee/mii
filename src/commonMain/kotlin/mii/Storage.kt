@@ -24,6 +24,11 @@ val MIGRATIONS = listOf(
             "number TEXT NOT NULL, disabled INTEGER NOT NULL)",
     ),
     listOf("ALTER TABLE sale ADD COLUMN settled_at INTEGER"),
+    listOf(
+        "CREATE TABLE setting (name TEXT PRIMARY KEY, value TEXT NOT NULL)",
+        "CREATE TABLE sync_rev (kind TEXT NOT NULL, id TEXT NOT NULL, rev TEXT NOT NULL, PRIMARY KEY (kind, id))",
+        "CREATE TABLE sync_pending (kind TEXT NOT NULL, id TEXT NOT NULL, base TEXT, sent TEXT, change_id TEXT, PRIMARY KEY (kind, id))",
+    ),
 )
 
 /** The statements that bring storage from [version] (0 for a new phone) to the latest. */
@@ -63,6 +68,24 @@ fun changes(old: Shop, new: Shop): List<Sql> = buildList {
     }
     diff(old.moves, new.moves, drop("stock_move")) { listOf(insert("stock_move", it.id, it.code, it.qty, it.at)) }
 }
+
+/** The statements that turn the stored [old] sync state into [new]. They belong in one transaction with the shop's [changes]. */
+fun syncChanges(old: SyncState, new: SyncState, json: (Doc) -> String): List<Sql> = buildList {
+    if (old === new) return@buildList
+    if (old.pending !== new.pending) {
+        for (key in old.pending.keys) if (key !in new.pending) add(Sql("sync_pending", "DELETE FROM sync_pending WHERE kind = ? AND id = ?", listOf(key.kind, key.id)))
+        for ((key, p) in new.pending) if (old.pending[key] !== p) add(insert("sync_pending", key.kind, key.id, p.base?.let(json), p.sent?.let(json), p.change))
+    }
+    if (old.revs !== new.revs) for ((key, rev) in new.revs) if (old.revs[key] != rev) add(insert("sync_rev", key.kind, key.id, rev))
+    if (old.cursor != new.cursor) add(insert("setting", "cursor", new.cursor))
+}
+
+/** Rebuilds the sync state from the rows of sync_pending and sync_rev. */
+fun syncFrom(pending: List<List<Any?>>, revs: List<List<Any?>>, cursor: String?, parse: (String) -> Doc): SyncState = SyncState(
+    pending.map { Pending(Key(it[0] as String, it[1] as String), (it[2] as String?)?.let(parse), (it[3] as String?)?.let(parse), it[4] as String?) }.associateBy { it.key },
+    revs.associate { Key(it[0] as String, it[1] as String) to it[2] as String },
+    cursor ?: "0",
+)
 
 /** Rebuilds the shop from the rows of [SHOP_TABLES], also from a backup made before a table or column existed. */
 fun shopFrom(tables: List<List<List<Any?>>>): Shop {

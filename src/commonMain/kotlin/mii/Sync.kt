@@ -194,6 +194,18 @@ private fun join(key: Key, base: Doc?, local: Doc, remote: Doc, newId: () -> Str
     }
 }
 
+/**
+ * The same sale from two phones that have not shared it before, such as after leaving and joining again. Nobody knows what
+ * changed since, so nothing is added up: a closed sale stands, and of two open ones the larger number of each item does.
+ */
+private fun joinUnrelated(local: Sale, remote: Sale): Joined {
+    if (!local.isOpen || !remote.isOpen) return Joined((if (remote.isOpen) local else remote).doc())
+    val mine = quantities(local.lines)
+    val theirs = quantities(remote.lines)
+    val names = (remote.lines + local.lines).associateBy { it.code to it.rate }
+    return Joined(remote.copy(lines = names.map { (line, it) -> it.copy(qty = maxOf(mine[line] ?: 0, theirs[line] ?: 0)) }).doc())
+}
+
 private typealias LineKey = Pair<String, Money>
 
 private fun quantities(lines: List<Line>): Map<LineKey, Int> = lines.groupBy { it.code to it.rate }.mapValues { (_, same) -> same.sumOf { it.qty } }
@@ -210,7 +222,8 @@ private fun difference(from: List<Line>, to: List<Line>): Map<LineKey, Int> {
  */
 private fun joinSale(id: String, base: Sale?, local: Sale, remote: Sale, newId: () -> String): Joined {
     fun state(s: Sale) = Triple(s.closedAt, s.methodId, s.settledAt)
-    val start = base ?: remote.copy(lines = emptyList())
+    if (base == null) return joinUnrelated(local, remote)
+    val start = base
     val localChangedState = state(local) != state(start)
     val remoteChangedState = state(remote) != state(start)
     val winner = if (localChangedState && !remoteChangedState) local else remote

@@ -7,6 +7,7 @@ request. Only a hash of the token is kept here.
 import hashlib
 import json
 import secrets
+from functools import wraps
 
 import frappe
 from frappe.rate_limiter import rate_limit
@@ -14,7 +15,7 @@ from frappe.utils import cint, now_datetime
 
 KINDS = {"customer", "item", "sale", "opening", "move", "method"}
 MAX_CHANGES = 200
-PAGE = 500
+PAGE = 100  # with a photo on every item this is 3 MB, which a slow connection can still take
 MAX_RECORD = 300_000  # characters; an item's photo is about 30,000
 MAX_TEAM = 200_000_000
 CODE_SECONDS = 600
@@ -31,6 +32,8 @@ class Refused(Exception):
 def answers(method):
 	"""Turns Refused into an answer that the app can show, and leaves nothing half done."""
 
+	# The rate limit counts by the function's full name, which wraps() keeps. Without it all the methods share one count.
+	@wraps(method)
 	def run(**kwargs):
 		frappe.db.savepoint("mii_request")
 		try:
@@ -39,8 +42,6 @@ def answers(method):
 			frappe.db.rollback(save_point="mii_request")
 			return {"error": refused.reason, "message": str(refused)}
 
-	run.__name__ = method.__name__
-	run.__doc__ = method.__doc__
 	return run
 
 

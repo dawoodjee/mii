@@ -60,6 +60,16 @@ private fun plain(value: Any?): dynamic = when (value) {
     else -> value
 }
 
+private fun value(v: dynamic): Any? = when {
+    v == null -> null
+    js("Array.isArray(v)") as Boolean -> (v as Array<dynamic>).map { value(it) }
+    jsTypeOf(v) == "object" -> docFrom(v)
+    else -> v as Any
+}
+
+/** A record that came as JSON. */
+fun docFrom(o: dynamic): Doc = (js("Object.keys(o)") as Array<String>).associateWith { value(o[it]) }
+
 fun toJson(value: Any?): String = JSON.stringify(plain(value))
 
 /** Opens the share sheet where there is one (phones), otherwise downloads the file. False if the person closed the share sheet. */

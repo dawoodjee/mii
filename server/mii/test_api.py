@@ -87,5 +87,9 @@ class TestApi(IntegrationTestCase):
 		with patch.object(api, "MAX_TEAM", 5):
 			self.assertEqual(self.sync(self.a, 0, good)["error"], "full")
 
+	def test_methods_are_counted_apart_for_the_rate_limit(self):
+		names = [m.__qualname__ for m in (api.start, api.invite, api.join, api.phones, api.remove_phone, api.sync)]
+		self.assertEqual(names, ["start", "invite", "join", "phones", "remove_phone", "sync"])
+
 	def test_token_is_not_kept(self):
 		self.assertFalse(frappe.db.exists("Mii Phone", {"token_hash": self.a}))

@@ -1,11 +1,18 @@
 // Serves dist/ at http://localhost:4173 the way the Frappe server does: site/index.html is the page at
 // the top, site/opener.html is the page at /pos, and .html addresses do not work.
-import { createServer } from 'node:http';
+// With MII_SERVER=http://localhost:8000 it passes /api on to a Frappe site there called test.localhost (see server/README.md).
+import { createServer, request } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 
 const types = { '.js': 'application/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png' };
 createServer(async (req, res) => {
+  if (req.url.startsWith('/api/') && process.env.MII_SERVER) {
+    const headers = { ...req.headers, host: 'test.localhost' };
+    const onward = request(process.env.MII_SERVER + req.url, { method: req.method, headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    onward.on('error', () => res.writeHead(502).end());
+    return req.pipe(onward);
+  }
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
   const file = path === '/' ? 'site/index.html' : path === '/pos' ? 'site/opener.html' : path.endsWith('.html') ? '' : join('dist', path);
   try {
