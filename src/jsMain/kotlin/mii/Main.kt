@@ -626,7 +626,7 @@ private fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerId
     }
     el("div", "row total") { el("span", text = "Total"); el("strong", text = formatMoney(sale.total)) }
     button("Send receipt", "pill strong wide") {
-        act { saveFile("receipt-$date-${time.take(5).replace(":", "")}.pdf", "application/pdf", receipt(shop, sale, ::localDateTime)) }
+        act { saveFile("receipt-$date-${time.take(5).replace(":", "h")}.pdf", "application/pdf", receipt(shop, sale, ::localDateTime)) }
     }
     button("Change payment method", "pill wide") {
         askMethod(sale, null, "What should it be?") { m, _ -> act { save(shop.changeMethod(sale.id, m.id)); render(); toast("Changed to ${m.label}") } }
