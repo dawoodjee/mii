@@ -185,9 +185,10 @@ data class Shop(
         return out
     }
 
+    /** A new item's code is its name, as in ERPNext. The code then stays the same if the name changes. */
     fun saveItem(item: Item): Shop {
         val clean = item.copy(
-            code = item.code.trim().ifEmpty { nextCode() },
+            code = item.code.ifEmpty { item.name.trim() },
             name = item.name.trim(),
             group = groups.firstOrNull { it.equals(item.group.trim(), ignoreCase = true) } ?: item.group.trim(),
             uom = item.uom.trim().ifEmpty { "Nos" },
@@ -195,13 +196,10 @@ data class Shop(
         require(clean.name.isNotEmpty()) { "Enter an item name" }
         require(clean.group.isNotEmpty()) { "Enter a category" }
         require(clean.price >= 0) { "Enter a price" }
+        if (item.code.isEmpty()) {
+            require(items.keys.none { it.equals(clean.code, ignoreCase = true) }) { "${clean.code} is already an item" }
+        }
         return copy(items = items + (clean.code to clean))
-    }
-
-    fun nextCode(): String {
-        var n = items.size + 1
-        while ("ITEM-" + n.toString().padStart(3, '0') in items) n++
-        return "ITEM-" + n.toString().padStart(3, '0')
     }
 
     /** Records counted stock. The selling price becomes the item's price. */

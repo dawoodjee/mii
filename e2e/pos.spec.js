@@ -14,8 +14,8 @@ async function start(page) {
 async function addItem(page, name, price, category) {
   await button(page, 'Items').click();
   await button(page, 'Add item').click();
-  await page.getByLabel('Name').fill(name);
-  await page.getByLabel('Price').fill(price);
+  await page.getByLabel('Item name').fill(name);
+  await page.getByLabel('Selling price').fill(price);
   await page.getByLabel('Category').fill(category);
   await button(page, 'Save').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -115,6 +115,25 @@ test('makes a PDF of the sales with no internet', async ({ page, context }) => {
   expect(pdf.startsWith('%PDF-1.4')).toBe(true);
   expect(pdf).toContain('(1 x Coke)');
   if (process.env.KEEP_PDF) await download.saveAs(process.env.KEEP_PDF);
+});
+
+test('an item can be added with its opening stock', async ({ page }) => {
+  await start(page);
+  await button(page, 'Items').click();
+  await button(page, 'Add item').click();
+  await expect(page.getByLabel('Item name')).toHaveAttribute('placeholder', 'Coke 500ml');
+  await expect(page.getByLabel('Item code')).toBeDisabled();
+  await page.getByLabel('Item name').fill('Coke 500ml');
+  await expect(page.getByLabel('Item code')).toHaveValue('Coke 500ml');
+  await page.getByLabel('Selling price').fill('15');
+  await page.getByLabel('Category').fill('Drinks');
+  await page.getByLabel('Opening stock').fill('24');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('status')).toContainText('Enter the order price');
+  await page.getByLabel('Order price').fill('9');
+  await button(page, 'Save').click();
+  await button(page, 'Sell').click();
+  await expect(tile(page, 'Coke 500ml')).toContainText('24 left');
 });
 
 test('fast taps are all counted', async ({ page }) => {

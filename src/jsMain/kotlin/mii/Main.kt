@@ -352,7 +352,7 @@ private fun Element.itemRows(rows: List<Item>, right: (Item) -> String, open: (I
         el("div", "list") {
             for (item in list) button("", "item") { open(item) }.apply {
                 if (item.image.isNotEmpty()) el("img") { setAttribute("src", item.image); setAttribute("alt", "") }
-                el("span", "name") { el("b", text = item.name); el("small", text = "${item.code} · ${item.uom}") }
+                el("span", "name") { el("b", text = item.name); el("small", text = item.uom) }
                 el("span", "amount", right(item))
             }
         }
@@ -377,17 +377,25 @@ private fun priceText(m: Money) = formatMoney(m).removePrefix("K")
 private fun price(input: HTMLInputElement, what: String): Money =
     requireNotNull(parseMoney(input.value)) { "Enter the $what, like 25 or 25.50" }
 
+private fun count(text: String): Int =
+    requireNotNull(text.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter the quantity as a whole number" }
+
+private fun newItemIsFood() = group.equals("Food", ignoreCase = true)
+
 private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { close ->
     var image = item?.image ?: ""
-    val name = field("Name", item?.name ?: "")
-    val price = field("Price", item?.let { priceText(it.price) } ?: "", "decimal")
+    val name = field("Item name", item?.name ?: "", hint = if (newItemIsFood()) "Chicken & Chips" else "Coke 500ml")
+    val price = field("Selling price", item?.let { priceText(it.price) } ?: "", "decimal")
     val category = field("Category", item?.group ?: group ?: "", hint = "Drinks, Food")
     el("div", "pills wrap") {
         for (g in (shop.groups + listOf("Drinks", "Food")).distinct()) button(g) { category.value = g }
     }
     val uom = field("Unit", item?.uom ?: "Nos")
-    val code = field("Item code", item?.code ?: "", hint = shop.nextCode())
-    code.disabled = item != null
+    val opening = if (item == null) field("Opening stock (optional)", mode = "numeric", hint = "How many you have now") else null
+    val order = if (item == null) field("Order price", mode = "decimal", hint = "What one costs you") else null
+    val code = field("Item code (same as the name)", item?.code ?: "")
+    code.disabled = true
+    if (item == null) name.oninput = { code.value = name.value.trim() }
     el("label", "field") {
         el("span", text = "Image")
         val preview = el("img", "preview") { hidden = image.isEmpty(); if (image.isNotEmpty()) setAttribute("src", image) }
@@ -399,8 +407,9 @@ private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { clos
         }
     }
     suspend fun store(hide: Boolean = false) {
-        if (item == null) require(code.value.trim() !in shop.items) { "${code.value.trim()} is already used" }
-        save(shop.saveItem(Item(code.value, name.value, category.value, uom.value, price(price, "price"), image, hide)))
+        val next = shop.saveItem(Item(item?.code ?: "", name.value, category.value, uom.value, price(price, "selling price"), image, hide))
+        val qty = opening?.value?.trim().orEmpty()
+        save(if (qty.isEmpty()) next else next.setOpening(name.value.trim(), count(qty), price(order!!, "order price"), price(price, "selling price"), stamp()))
         group = category.value.trim()
     }
     submit("Save") { store(); close(); render() }
@@ -422,8 +431,7 @@ private fun stock() {
                 val order = field("Order price", last?.let { priceText(it.orderPrice) } ?: "", "decimal")
                 val selling = field("Selling price", priceText(item.price), "decimal")
                 submit("Save") {
-                    val count = requireNotNull(qty.value.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter a whole number" }
-                    save(shop.setOpening(item.code, count, price(order, "order price"), price(selling, "selling price"), stamp()))
+                    save(shop.setOpening(item.code, count(qty.value), price(order, "order price"), price(selling, "selling price"), stamp()))
                     close()
                     render()
                 }

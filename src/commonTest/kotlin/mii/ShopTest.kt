@@ -81,9 +81,11 @@ class ShopTest {
         assertEquals(listOf("Walk-in", "Mary", "Ben"), s.customerPills().map { it.name })
     }
 
-    @Test fun itemsGetACodeAndShareCategorySpelling() {
+    @Test fun itemCodeIsTheNameAndCategoriesShareSpelling() {
         val s = shop.saveItem(Item("", " Fanta ", "drinks", "", 1500))
-        assertEquals(Item("ITEM-003", "Fanta", "Drinks", "Nos", 1500), s.items["ITEM-003"])
+        assertEquals(Item("Fanta", "Fanta", "Drinks", "Nos", 1500), s.items["Fanta"])
+        assertFailsWith<IllegalArgumentException> { s.saveItem(Item("", "FANTA", "Drinks", "", 1)) }
+        assertEquals("Fanta", s.saveItem(s.items["Fanta"]!!.copy(name = "Fanta 500ml")).items.values.single { it.name == "Fanta 500ml" }.code)
         assertFailsWith<IllegalArgumentException> { shop.saveItem(Item("", "", "Food", "", 1)) }
     }
 
