@@ -320,7 +320,7 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);
-  await expect(page.locator('.version')).toHaveText('Mii POS 0.4.1');
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.4.2');
 });
 
 test('the last sale\'s Undo is gone once the next sale starts', async ({ page }) => {
@@ -557,4 +557,23 @@ test('locks after five minutes out of sight, and a new day replaces today', asyn
   await expect(button(page, '1')).toBeVisible();
   await unlock(page);
   await expect(button(page, 'Report')).toBeVisible();
+});
+
+test('the next field is always in sight above Save while typing', async ({ page }) => {
+  await start(page);
+  await page.setViewportSize({ width: 390, height: 430 }); // about what the keyboard leaves
+  await button(page, 'Items').click();
+  await button(page, 'Add item').click();
+  const fields = page.getByRole('dialog').locator('input:enabled');
+  const count = await fields.count();
+  expect(count).toBe(6);
+  for (let i = 0; i < count - 1; i++) {
+    await fields.nth(i).focus();
+    await page.waitForTimeout(150);
+    const reachable = await fields.nth(i + 1).evaluate((next) => {
+      const r = next.getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === next;
+    });
+    expect(reachable, `field ${i + 2}`).toBe(true);
+  }
 });

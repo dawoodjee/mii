@@ -54,9 +54,15 @@ private fun followKeyboard() {
         val below = document.documentElement!!.clientHeight - (view.offsetTop as Double) - (view.height as Double)
         style.setProperty("--view-bottom", "${maxOf(0.0, below)}px")
         if (document.documentElement!!.classList.toggle("typing", typing) && document.activeElement is HTMLInputElement) {
-            document.activeElement.asDynamic().scrollIntoView(js("({ block: 'nearest' })"))
+            document.activeElement.asDynamic().scrollIntoView(js("({ block: 'center' })"))
         }
     }
+    // Keeps the field being filled in at the middle of its panel. The keyboard's Next arrow only goes to a field that is in
+    // sight: without this it stayed where it was, and the next number was typed behind the last one.
+    document.addEventListener("focusin", { e ->
+        val field = e.target
+        if (field is HTMLInputElement && field.closest(".panel") != null) window.setTimeout({ field.asDynamic().scrollIntoView(js("({ block: 'center' })")) }, 50)
+    })
     view.addEventListener("resize") { fit() }
     view.addEventListener("scroll") { fit() }
     window.addEventListener("scroll", { fit() })
