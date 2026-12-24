@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="Mii POS">
 <title>Mii POS</title>
 <link rel="manifest" href="/pos/manifest.json">
-<link rel="icon" href="/pos/moss-192.png">
-<link rel="apple-touch-icon" href="/pos/moss-192.png">
+<link rel="icon" href="/pos/mii-192.png">
+<link rel="apple-touch-icon" href="/pos/mii-192.png">
 <link rel="stylesheet" href="/pos/mii.css">
 </head>
 <body>
