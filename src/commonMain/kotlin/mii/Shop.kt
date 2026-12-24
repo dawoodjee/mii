@@ -143,7 +143,8 @@ data class Shop(
         )
     }
 
-    val activeMethods: List<PayMethod> get() = methods.values.filter { !it.disabled }.sortedWith(compareBy({ it.type }, { it.label.lowercase() }))
+    /** Two phones may each have set up the same method, so each label shows once. */
+    val activeMethods: List<PayMethod> get() = methods.values.filter { !it.disabled }.sortedWith(compareBy({ it.type }, { it.label.lowercase() })).distinctBy { it.label.lowercase() }
 
     fun saveMethod(method: PayMethod): Shop {
         val clean = if (method.type == PayType.CASH) method.copy(network = "", title = "", number = "")
