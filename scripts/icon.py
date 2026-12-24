@@ -1,4 +1,4 @@
-# Paints the app icon, "mii" as a small moss garden. Needs numpy and Pillow.
+# Paints the app icon, "mii" cut from thick moss. Needs numpy and Pillow.
 # Run: python3 scripts/icon.py web
 import sys
 import numpy as np
@@ -7,154 +7,83 @@ from PIL import Image, ImageDraw, ImageFilter
 out = sys.argv[1]
 S = 1536
 k = S / 512
-R = 31
-rng = np.random.default_rng(int(sys.argv[2]) if len(sys.argv) > 2 else 5)
-LIGHT = np.array([.52, -.62, .59])  # from the upper right
+rng = np.random.default_rng(5)
 
-# The centre line of the letters, on a 512 grid
-line = []
-def leg(x, a, b): line.extend((x, y) for y in np.arange(a, b, 1.5))
-def arch(a, b):
-    r = (b - a) / 2
-    line.extend((a + r - r * np.cos(t), 252 - r * 1.1 * np.sin(t)) for t in np.linspace(0, np.pi, 120))
-leg(88, 252, 368); arch(88, 171); leg(171, 252, 368); arch(171, 254); leg(254, 252, 368)
-leg(341, 218, 368); leg(427, 218, 368)
-DOTS = [(341, 142), (427, 142)]
-line = np.array(line)
+# The letters, on a 512 grid: square-shouldered, with softly rounded corners
+shape = Image.new('L', (512, 512))
+d = ImageDraw.Draw(shape)
+d.rounded_rectangle([54, 182, 284, 300], 52, fill=255)
+for x in (54, 140, 226):
+    d.rounded_rectangle([x, 230, x + 58, 392], 9, fill=255)
+d.rectangle([54, 182, 90, 240], fill=255)
+for x in (112, 198):  # the two openings
+    d.rounded_rectangle([x, 232, x + 28, 420], 13, fill=0)
+for x in (312, 396):
+    d.rounded_rectangle([x, 186, x + 60, 392], 9, fill=255)
+    d.rounded_rectangle([x - 1, 110, x + 61, 168], 24, fill=255)
+inside = np.asarray(shape) > 127
 
-def ramp(*c):
+# How far each point is from the edge, and which way the edge lies
+core = inside.copy()
+core[1:-1, 1:-1] = inside[1:-1, 1:-1] & inside[:-2, 1:-1] & inside[2:, 1:-1] & inside[1:-1, :-2] & inside[1:-1, 2:]
+edge = np.argwhere(inside & ~core)[:, ::-1].astype('float32')
+grid = np.argwhere(inside)[:, ::-1].astype('float32')
+near, dist = np.empty_like(grid), np.empty(len(grid), 'float32')
+for s in range(0, len(grid), 4000):
+    D = ((grid[s:s + 4000, None] - edge[None]) ** 2).sum(2)
+    j = D.argmin(1)
+    near[s:s + 4000], dist[s:s + 4000] = edge[j], np.sqrt(D[np.arange(len(j)), j])
+
+def smooth(cell):
+    n = 512 // cell + 3
+    im = Image.fromarray((rng.random((n, n)) * 255).astype('uint8')).resize((n * cell, n * cell), Image.BICUBIC)
+    return np.asarray(im)[:512, :512] / 255
+clump = smooth(16) * .5 + smooth(6) * .5
+
+def ramp(v, c):
     c = np.array(c, float)
-    def f(v):
-        t = np.clip(v, 0, 1) * (len(c) - 1)
-        j = np.minimum(t.astype(int), len(c) - 2)
-        return c[j] * (1 - (t - j)[:, None]) + c[j + 1] * (t - j)[:, None]
-    return f
-DEEP = ramp((24, 36, 14), (44, 66, 22), (74, 102, 34), (110, 142, 50), (152, 180, 78))
-CUSHION = ramp((26, 46, 14), (48, 80, 24), (80, 122, 38), (120, 164, 58), (172, 204, 100))
-PURPLE = ramp((70, 16, 74), (122, 34, 124), (178, 66, 176), (226, 138, 222))
+    t = np.clip(v, 0, 1) * (len(c) - 1)
+    j = np.minimum(t.astype(int), len(c) - 2)
+    return (c[j] * (1 - (t - j)[:, None]) + c[j + 1] * (t - j)[:, None]).astype(int)
+FACE = [(14, 40, 4), (30, 74, 8), (52, 110, 14), (84, 148, 26), (130, 190, 52)]
+RIM = [(40, 98, 8), (72, 146, 16), (112, 186, 34), (156, 216, 66), (206, 242, 128)]
 
-# White page, with one long shadow falling to the lower left
-img = Image.new('RGB', (S, S), (253, 253, 251))
-mask = Image.new('L', (S // 2, S // 2))
-d = ImageDraw.Draw(mask)
-for s in range(0, 58, 2):
-    for x, y in line[::4]:
-        d.ellipse([(x - R - s) * k / 2, (y - R + s * .55) * k / 2, (x + R - s) * k / 2, (y + R + s * .55) * k / 2], fill=95)
-    for x, y in DOTS:
-        d.ellipse([(x - 33 - s) * k / 2, (y - 33 + s * .55) * k / 2, (x + 33 - s) * k / 2, (y + 33 + s * .55) * k / 2], fill=95)
-mask = mask.filter(ImageFilter.GaussianBlur(6 * k)).resize((S, S), Image.BICUBIC)
-img.paste((104, 112, 96), (0, 0), mask)
+img = Image.new('RGB', (S, S), (255, 255, 255))
+glow = shape.resize((S, S), Image.BICUBIC).filter(ImageFilter.GaussianBlur(7 * k)).point(lambda p: int(p * .3))
+img.paste((120, 160, 90), (0, int(5 * k)), glow)
+img.paste((30, 74, 8), (0, 0), shape.resize((S, S), Image.BICUBIC))
 dr = ImageDraw.Draw(img)
 
-def fuzz(X, n, u, order_by, colours, length, width, spread=.5):
-    """Short blades at X, leaning out along the surface normal n * u."""
-    m = len(X)
-    h = np.sqrt(np.clip(1 - u * u * .98, 0, 1))
-    light = n[:, 0] * u * LIGHT[0] + n[:, 1] * u * LIGHT[1] + h * LIGHT[2]
-    v = .3 + .55 * light + rng.normal(0, .08, m)
-    ang = np.arctan2(n[:, 1] * u + rng.normal(0, spread, m) - .2, n[:, 0] * u + rng.normal(0, spread, m))
-    ln = length * (.6 + .8 * rng.random(m))
-    dark, lite = colours(v * .8).astype(int), colours(v * 1.12).astype(int)
-    w = max(1, round(width * k))
-    for j in np.argsort(order_by(h) + rng.random(m) * .15):
-        x, y = X[j] * k
-        dx, dy = np.cos(ang[j]) * ln[j] * k, np.sin(ang[j]) * ln[j] * k
-        dr.line([x, y, x + dx * .6, y + dy * .6], fill=tuple(dark[j]), width=w + 1)
-        dr.line([x + dx * .5, y + dy * .5, x + dx, y + dy], fill=tuple(lite[j]), width=w)
+def blades(pick, colours, tone, ang, length, width):
+    p = (grid[pick] + rng.random((len(pick), 2))) * k
+    dx, dy = np.cos(ang) * length * k, np.sin(ang) * length * k
+    low, top = ramp(tone * .72, colours), ramp(tone * 1.1, colours)
+    w = max(2, round(width * k))
+    bend = rng.normal(0, .18, len(pick))
+    for (x, y), a, b, c, e, f in zip(p, dx, dy, low, top, bend):
+        mx, my = x + a * .55 - b * f, y + b * .55 + a * f
+        dr.line([x, y, mx, my], fill=tuple(c), width=w)
+        dr.line([mx, my, x + a, y + b], fill=tuple(e), width=max(1, w - 1))
 
-def shade(x, y, r, strength=110):
-    """A soft contact shadow on the moss, under something that sits on it."""
-    p = int(r * 2.2 * k)
-    m = Image.new('L', (2 * p, 2 * p))
-    ImageDraw.Draw(m).ellipse([p - r * k, p - r * k, p + r * k, p + r * k], fill=strength)
-    m = m.filter(ImageFilter.GaussianBlur(r * .22 * k))
-    img.paste((20, 30, 12), (int(x * k - p - r * .22 * k), int(y * k - p + r * .22 * k)), m)
+BAND = 12  # how wide the bright side of the letters is
+def rim(count, lo, hi, length):
+    pool = np.flatnonzero((dist >= lo) & (dist <= hi))
+    pick = rng.choice(pool, count)
+    v = near[pick] - grid[pick] + rng.normal(0, .6, (count, 2))
+    ang = np.arctan2(v[:, 1], v[:, 0]) + rng.normal(0, .42, count)
+    # lit from the upper left, and brighter towards the tips
+    facing = -.45 * np.cos(ang) - .75 * np.sin(ang)
+    g = grid[pick].astype(int)
+    tone = .5 + .17 * facing + .3 * (clump[g[:, 1], g[:, 0]] - .5) + rng.normal(0, .12, count)
+    blades(pick, RIM, tone, ang, length * (.55 + .75 * rng.random(count)), .8)
 
-def ball(x, y, r, colours=CUSHION, dense=20, length=3.4, width=.75):
-    shade(x, y, r)
-    dr.ellipse([(x - r * .93) * k, (y - r * .93) * k, (x + r * .93) * k, (y + r * .93) * k], fill=tuple(int(c) for c in colours(np.array([.18]))[0]))
-    m = int(r * r * dense)
-    a, u = rng.random(m) * 2 * np.pi, np.sqrt(rng.random(m))
-    n = np.c_[np.cos(a), np.sin(a)]
-    fuzz(np.array([x, y]) + n * (u * r)[:, None], n, u, lambda h: h, colours, length, width, .35)
-
-def petals(x, y, r, count, dark, mid, lite, fat, turn=0., centre=None):
-    """A rosette of leaves, or a flower: each petal has a light half and a dark half."""
-    shade(x, y, r * .72, 120)
-    for i in np.argsort([-np.sin(turn + 2 * np.pi * i / count) for i in range(count)])[::-1]:
-        a = turn + 2 * np.pi * i / count + rng.normal(0, .08)
-        q = r * rng.uniform(.86, 1.06)
-        t = np.linspace(0, 1, 18)
-        half = q * fat * np.sin(np.pi * t ** 1.35) ** .8
-        ux, uy = np.cos(a), np.sin(a)
-        side = lambda s: [((x + ux * q * p + s * -uy * w) * k, (y + uy * q * p + s * ux * w) * k) for p, w in zip(t, half)]
-        L, M = side(1), side(-1)
-        lit = (-uy) * LIGHT[0] + ux * LIGHT[1] > 0
-        g = .5 + .5 * (ux * LIGHT[0] + uy * LIGHT[1])
-        mix = lambda c1, c2, f: tuple(int(p * (1 - f) + q_ * f) for p, q_ in zip(c1, c2))
-        dr.polygon(L + M[::-1], fill=mix(dark, mid, .3))
-        inner = side(0)
-        dr.polygon(L + inner[::-1], fill=mix(mid, lite, g) if lit else mix(dark, mid, .35 + .6 * g))
-        dr.polygon(M + inner[::-1], fill=mix(dark, mid, .35 + .6 * g) if lit else mix(mid, lite, g))
-    if centre:
-        c = r * .15
-        dr.ellipse([(x - c) * k, (y - c) * k, (x + c) * k, (y + c) * k], fill=centre)
-
-def leaf(x, y, r, t=0.): petals(x, y, r, int(rng.integers(6, 8)), (44, 92, 26), (116, 178, 56), (196, 232, 120), .2, t)
-def flower(x, y, r, t=0.): petals(x, y, r, 5, (150, 24, 98), (222, 66, 150), (250, 150, 204), .25, t, (250, 214, 120))
-def pompom(x, y, r): ball(x, y, r, PURPLE, 34, 1.7, .7)
-
-def twig(x, y, a, length):
-    pts = [(x, y)]
-    for _ in range(7):
-        a += rng.normal(0, .22)
-        pts.append((pts[-1][0] + np.cos(a) * length / 7, pts[-1][1] + np.sin(a) * length / 7))
-    dr.line([(p * k, q * k) for p, q in pts], fill=(122, 66, 44), width=round(.9 * k), joint='curve')
-    for p, q in pts[3::2]:
-        b = rng.uniform(.9, 1.4)
-        p, q = p + rng.normal(0, 1.6), q + rng.normal(0, 1.6)
-        dr.ellipse([(p - b) * k, (q - b) * k, (p + b) * k, (q + b) * k], fill=(150, 78, 56))
-        dr.ellipse([(p) * k, (q - b * .7) * k, (p + b * .6) * k, (q - b * .1) * k], fill=(214, 150, 116))
-
-# 1. Low moss all over the strokes
-for x, y in line[::3]:
-    dr.ellipse([(x - R * .92) * k, (y - R * .92) * k, (x + R * .92) * k, (y + R * .92) * k], fill=(28, 40, 16))
-N = 52000
-i, a, q = rng.integers(0, len(line), N), rng.random(N) * 2 * np.pi, np.sqrt(rng.random(N)) * R
-X = line[i] + np.c_[np.cos(a), np.sin(a)] * q[:, None]
-C = line[::3]
-D = np.concatenate([((X[s:s + 4000, None] - C[None]) ** 2).sum(2) for s in range(0, N, 4000)])
-j = D.argmin(1)
-dist = np.sqrt(D[np.arange(N), j])
-fuzz(X, (X - C[j]) / np.maximum(dist, .1)[:, None], np.clip(dist / R, 0, 1), lambda h: h, DEEP, 4.6, 1)
-
-# 2. Everything that grows on it, spaced so that nothing crowds
-placed = []
-def spots(count, r, reach, gap=1.):
-    got = []
-    for _ in range(4000):
-        if len(got) == count: break
-        a, q = rng.random() * 2 * np.pi, rng.random() * reach
-        x, y = line[rng.integers(len(line))] + np.array([np.cos(a), np.sin(a)]) * q
-        if np.sqrt(((line - (x, y)) ** 2).sum(1)).min() < reach * .25 and reach > 14: continue
-        if all((x - p) ** 2 + (y - s) ** 2 > ((r + t) * gap) ** 2 for p, s, t in placed):
-            placed.append((x, y, r)); got.append((x, y))
-    return got
-def outwards(x, y):
-    c = line[((line - (x, y)) ** 2).sum(1).argmin()]
-    return np.arctan2(y - c[1], x - c[0])
-
-cushions = [(p, 17) for p in spots(9, 17, 17, .95)] + [(p, 12) for p in spots(12, 12, 21, .9)]
-leaves, blooms, poms = spots(12, 13, 22, .8), spots(11, 9, 23, .8), spots(24, 5, 26, .85)
-for x, y in spots(80, 2, 28, .7): twig(x, y, outwards(x, y) + rng.normal(0, .8), rng.uniform(9, 15))
-for (x, y), r in cushions: ball(x, y, r * rng.uniform(.95, 1.12))
-for x, y in DOTS: ball(x, y, 34)
-for x, y in poms: pompom(x, y, rng.uniform(4.6, 6.4))
-for x, y in leaves: leaf(x, y, rng.uniform(20, 24), rng.random() * 6)
-for x, y in blooms: flower(x, y, rng.uniform(13, 16), rng.random() * 6)
-# the dots of the i's: one in leaf, one in flower
-leaf(325, 158, 19, .4); pompom(349, 168, 6); flower(357, 125, 13, .2); pompom(333, 121, 5)
-flower(412, 131, 14, 1.); leaf(444, 155, 19, .9); pompom(420, 162, 6); pompom(441, 121, 5.5)
+rim(17000, 0, 5, 9.5)
+rim(17000, 3, BAND, 8.5)
+pool = np.flatnonzero(dist + rng.normal(0, 2.2, len(dist)) > BAND - 1)
+pick = rng.choice(pool, 30000)
+g = grid[pick].astype(int)
+tone = .6 + .5 * (clump[g[:, 1], g[:, 0]] - .5) + rng.normal(0, .19, len(pick)) - .16 * np.clip((dist[pick] - BAND) / 10, 0, 1)
+blades(pick, FACE, tone, rng.random(len(pick)) * 2 * np.pi, 2.6 + 2.8 * rng.random(len(pick)), .75)
 
 for s in (512, 192):
-    img.resize((s, s), Image.LANCZOS).save(f'{out}/mii-garden-{s}.png')
+    img.resize((s, s), Image.LANCZOS).save(f'{out}/mii-grass-{s}.png')
