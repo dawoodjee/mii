@@ -67,6 +67,7 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .list img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
 .list small { display: block; } .list b { font-weight: 600; }
 .days { padding: 4px 0 12px; } .days span { text-align: center; font-weight: 600; } .days .pill { font-size: 22px; } .days :disabled { opacity: .35; cursor: default; }
+.tip { background: var(--on); border-radius: 14px; padding: 12px 14px; font-size: 14px; text-align: left; }
 .remind { background: var(--on); border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; } .remind .pill { flex: none; }
 .change { font-size: 20px; font-weight: 600; }
 .version { padding-top: 24px; text-align: center; }

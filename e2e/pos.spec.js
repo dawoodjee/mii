@@ -401,3 +401,27 @@ test('photos stay inside their tiles, upright and sideways', async ({ page }) =>
     await page.screenshot({ path: `test-results/photo-${viewport.width}.png` });
   }
 });
+
+test('an iPhone is told to add the icon first, and a backup restores before anyone is added', async ({ page }) => {
+  await menu(page);
+  await button(page, 'More').click();
+  await page.evaluate(() => { navigator.canShare = undefined; });
+  await expect(page.getByText('First tap Share')).toHaveCount(0);
+  const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Save backup').click()]);
+  const buffer = await readFile(await download.path());
+  const phone = await (await page.context().browser().newContext({ baseURL: 'http://localhost:4173', viewport: { width: 390, height: 844 } })).newPage();
+  await phone.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: false }); });
+  await phone.goto('/pos');
+  await expect(phone.getByText('First tap Share')).toBeVisible();
+  await phone.screenshot({ path: 'test-results/first.png' });
+  const [chooser] = await Promise.all([phone.waitForEvent('filechooser'), button(phone, 'Restore backup').click()]);
+  await chooser.setFiles({ name: 'b.json', mimeType: 'application/json', buffer });
+  await button(phone, 'Replace').click();
+  await expect(phone.getByText('Your items and sales are here')).toBeVisible();
+  await phone.getByLabel('Name').fill('Mary');
+  await unlock(phone, '2222');
+  await button(phone, 'Start').click();
+  await button(phone, 'Food').click();
+  await expect(tile(phone, 'Nshima')).toBeVisible();
+  await phone.context().close();
+});

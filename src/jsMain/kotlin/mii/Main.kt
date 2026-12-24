@@ -208,16 +208,21 @@ private fun editUser(who: User): Unit = sheet(who.name) { close ->
     }
 }
 
+/** True in a browser on an iPhone or iPad, and false in the app on its Home Screen. The two do not share their data. */
+private val inIphoneBrowser: Boolean get() = window.navigator.asDynamic().standalone == false
+
 private fun firstUser() {
     root.el("main", "center") {
         el("h1", text = "Mii POS")
-        el("p", text = "Add yourself to start selling.")
+        if (inIphoneBrowser) el("p", "tip", "First tap Share, then Add to Home Screen, and open Mii POS from there. What you add here in the browser does not move with it.")
+        el("p", text = if (shop.items.isEmpty()) "Add yourself to start selling." else "Your items and sales are here. Add yourself to continue.")
         el("form", "stack") {
             onsubmit = { it.preventDefault() }
             val name = field("Name")
             val pin = newPin("4-digit PIN")
             submit("Start") { user = addUser(name.value, pin.value); render() }
         }
+        restoreButton("link")
     }
 }
 
@@ -715,12 +720,9 @@ private fun more() {
         el("p", "note", if (lastBackup == 0L) "No backup saved yet." else localDateTime(lastBackup).let { (date, time) -> "Last backup: $date ${time.take(5)}" })
         el("div", "pills wrap") {
             button("Save backup") { act { backup() } }
-            val file = document.createElement("input") as HTMLInputElement
-            file.type = "file"
-            file.accept = ".json,application/json"
-            file.onchange = { file.files?.get(0)?.let { f -> act { restore((f.asDynamic().text() as Promise<String>).await()) } } }
-            button("Restore backup") { file.click() }
+            restoreButton("pill")
         }
+        if (inIphoneBrowser) el("p", "note", "The Home Screen app starts empty, because an iPhone keeps it apart from Safari. To move there, save a backup here and restore it there.")
         el("p", "note version", "Mii POS $APP_VERSION")
     }
 }
@@ -753,6 +755,14 @@ private fun pdfReport() = sheet("Sales report") { close ->
 private var lastBackup: Long
     get() = window.localStorage.getItem("mii-last-backup")?.toLongOrNull() ?: 0
     set(at) = window.localStorage.setItem("mii-last-backup", "$at")
+
+private fun Element.restoreButton(cls: String) {
+    val file = document.createElement("input") as HTMLInputElement
+    file.type = "file"
+    file.accept = ".json,application/json"
+    file.onchange = { file.files?.get(0)?.let { f -> act { restore((f.asDynamic().text() as Promise<String>).await()) } } }
+    button("Restore backup", cls) { file.click() }
+}
 
 private suspend fun backup() {
     val at = Date.now().toLong()
