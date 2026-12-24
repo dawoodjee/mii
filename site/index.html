@@ -12,8 +12,8 @@
   .mii a.go { display: inline-block; background: var(--strong); color: #fff; font-weight: 600; text-decoration: none; border-radius: 28px; padding: 15px 30px; }
   .mii a.go:hover { background: #454d30; }
   .mii a.go:focus-visible { outline: 2px solid var(--strong); outline-offset: 3px; }
-  .mii .hero { display: grid; justify-items: center; text-align: center; gap: 20px; padding-top: 28px; padding-bottom: 48px; }
-  .mii .logo { width: min(330px, 74vw); height: auto; aspect-ratio: 512 / 340; object-fit: cover; mix-blend-mode: multiply; }
+  .mii .hero { display: grid; justify-items: center; text-align: center; gap: 20px; padding-top: 56px; padding-bottom: 56px; }
+  .mii .logo { width: 150px; height: auto; color: var(--strong); }
   .mii .hero p { max-width: 34em; font-size: 19px; }
   .mii .hero small { color: var(--quiet); font-size: 14px; }
   .mii .screens { background: var(--side); border-block: 1px solid var(--line); padding: 56px 0; }
@@ -38,7 +38,7 @@
 <div class="mii">
   <main>
     <section class="in hero">
-      <img class="logo" src="/pos/mii-grass-512.png" alt="mii" width="512" height="512">
+      <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 252" role="img" aria-label="mii"><g fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"><path d="M22 230V126a42 42 0 0 1 84 0V230M106 126a42 42 0 0 1 84 0V230M258 88V230M326 88V230"/></g><g fill="currentColor"><circle cx="258" cy="27" r="26"/><circle cx="326" cy="27" r="26"/></g></svg>
       <h1>The simple till for your restaurant</h1>
       <p>Tap what they ordered, choose how they paid, and the sale is done. It all runs on your phone, even with no internet.</p>
       <a class="go" href="/pos">Open Mii POS</a>

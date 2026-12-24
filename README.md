@@ -7,7 +7,7 @@ internet, and keeps its data in SQLite on the phone.
 - `src/jsMain`: the screens.
 - `web`: page, styles, SQLite worker and offline worker.
 - `site`: what the website needs around the app. `index.html` is the landing page and `opener.html` is the page at `/pos`.
-- `scripts`: `icon.py` paints the icon and `shots.mjs` takes the landing page's screenshots.
+- `scripts`: `icon.mjs` draws the icon from `site/mii.svg` and `shots.mjs` takes the landing page's screenshots.
 - `e2e`: full sales in a phone-sized browser, including one with no internet.
 
 ## Commands

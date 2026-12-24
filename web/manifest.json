@@ -8,7 +8,7 @@
   "background_color": "#fafbf6",
   "theme_color": "#f1f2ed",
   "icons": [
-    { "src": "/pos/mii-grass-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/pos/mii-grass-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/pos/mii-round-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/pos/mii-round-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
