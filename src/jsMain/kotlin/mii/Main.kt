@@ -6,6 +6,8 @@ import org.w3c.dom.*
 import org.w3c.files.get
 import kotlin.js.Date
 import kotlin.js.Promise
+import kotlin.math.abs
+import kotlin.math.hypot
 
 data class User(val id: String, val name: String, val salt: String, val pinHash: String)
 
@@ -18,7 +20,10 @@ private var users = listOf<User>()
 private var user: User? = null
 private var tab = Tab.Sell
 private var customerId = WALK_IN
+/** The category on the Sell page. Null is the Popular page. */
 private var group: String? = null
+private var asList = window.localStorage["list"] == "1"
+private var lastCategory = ""
 private var toastTimer = 0
 
 private var updateReady = false
@@ -405,28 +410,55 @@ private fun sell() {
             }
         }
         val groups = shop.groups
-        if (group !in groups) group = groups.firstOrNull()
+        if (group !in groups) group = null
+        // The first tab shows what sells best in every category. With one category it would only repeat it.
+        val shown = group ?: groups.singleOrNull()
+        val tabs = (if (groups.size > 1) listOf(null) else emptyList()) + groups
+        fun open(g: String?) { group = g; render() }
         el("div", "groups") {
-            dataset["scroll"] = "groups"
-            for (g in groups) button(g, if (g == group) "on" else "") { group = g; render() }
+            el("div") {
+                dataset["scroll"] = "groups"
+                for (g in tabs) button(g ?: "Popular", if (g == shown) "on" else "") { open(g) }
+                    .also { if (g == shown) it.setAttribute("aria-current", "true") }
+            }
+            if (shown != null) button(if (asList) "Grid" else "List", "link", if (asList) "Show as a grid" else "Show as a list") {
+                asList = !asList
+                window.localStorage["list"] = if (asList) "1" else ""
+                render()
+            }
         }
-        el("div", "grid") {
-            dataset["scroll"] = "grid-$group"
+        val balances = shop.stock().associate { it.item.code to it.balance }
+        fun Element.tile(item: Item) {
+            val qty = sale?.lines?.filter { it.code == item.code }?.sumOf { it.qty } ?: 0
+            button("", if (qty > 0) "tile on" else "tile") { tap(item.code, 1) }.apply {
+                if (item.image.isNotEmpty()) el("img") { setAttribute("src", item.image); setAttribute("alt", "") }
+                el("b", text = item.name)
+                el("span", text = formatMoney(item.price))
+                el("small", text = left(balances.getValue(item.code)))
+                if (qty > 0) el("em", text = "$qty")
+            }
+        }
+        el("div", if (shown == null) "grid few" else if (asList) "grid rows" else "grid") {
+            dataset["scroll"] = "grid-$shown"
             if (groups.isEmpty()) el("div", "empty") {
                 el("p", text = "Add your menu to start selling.")
                 button("Add item", "pill strong") { tab = Tab.Items; render(); editItem(null) }
             }
-            val balances = shop.stock().associate { it.item.code to it.balance }
-            for (item in shop.activeItems.filter { it.group == group }) {
-                val qty = sale?.lines?.filter { it.code == item.code }?.sumOf { it.qty } ?: 0
-                button("", if (qty > 0) "tile on" else "tile") { tap(item.code, 1) }.apply {
-                    if (item.image.isNotEmpty()) el("img") { setAttribute("src", item.image); setAttribute("alt", "") }
-                    el("b", text = item.name)
-                    el("span", text = formatMoney(item.price))
-                    el("small", text = left(balances.getValue(item.code)))
-                    if (qty > 0) el("em", text = "$qty")
+            if (shown != null) shop.activeItems.filter { it.group == shown }.forEach { tile(it) }
+            else for ((g, best) in shop.popular(startOfToday())) {
+                el("div", "row") {
+                    dataset["group"] = g
+                    el("h2", text = g)
+                    val all = shop.activeItems.count { it.group == g }
+                    if (all > best.size) button("See all $all", "link", "See all $g") { open(g) }
                 }
+                best.forEach { tile(it) }
             }
+            gestures(
+                swipe = { step -> tabs.getOrNull(tabs.indexOf(shown) + step).let { next -> if (tabs.indexOf(shown) + step in tabs.indices) open(next) } },
+                spread = { y -> if (shown == null) groupAt(y)?.let(::open) },
+                pinch = { if (shown != null && tabs.size > 1) open(null) },
+            )
         }
         if (sale != null) el("section", "cart") {
             setAttribute("aria-label", "Cart")
@@ -453,6 +485,45 @@ private fun sell() {
         }
     }
 }
+
+/** The category of the Popular page that is at the height [y] of the screen. */
+private fun groupAt(y: Double): String? {
+    val heads = document.querySelectorAll("[data-group]")
+    return (0 until heads.length).map { heads.item(it) as HTMLElement }
+        .run { lastOrNull { it.getBoundingClientRect().top <= y } ?: firstOrNull() }?.dataset?.get("group")
+}
+
+/** Swipe sideways for the next or previous category, spread two fingers to open one, pinch them to go back. */
+private fun HTMLElement.gestures(swipe: (Int) -> Unit, spread: (Double) -> Unit, pinch: () -> Unit) {
+    var from: dynamic = null
+    var gap = 0.0
+    fun apart(t: dynamic) = hypot((t[0].clientX - t[1].clientX) as Double, (t[0].clientY - t[1].clientY) as Double)
+    on("touchstart") { e ->
+        val t = e.asDynamic().touches
+        from = if (t.length == 1) t[0] else null
+        gap = if (t.length == 2) apart(t) else 0.0
+    }
+    on("touchmove") { e ->
+        val t = e.asDynamic().touches
+        if (t.length == 2 && gap > 0) {
+            val ratio = apart(t) / gap
+            val y = ((t[0].clientY + t[1].clientY) as Double) / 2
+            if (ratio > 1.3) { gap = 0.0; spread(y) } else if (ratio < 0.75) { gap = 0.0; pinch() }
+        }
+    }
+    on("touchend") { e ->
+        val start = from ?: return@on
+        from = null
+        val end = e.asDynamic().changedTouches[0]
+        val dx = (end.clientX - start.clientX) as Double
+        val dy = (end.clientY - start.clientY) as Double
+        // The very edge of an iPhone's screen belongs to Safari, which goes back a page from there.
+        if (abs(dx) > 60 && abs(dx) > 2 * abs(dy) && start.clientX as Double in 24.0..window.innerWidth - 24.0) swipe(if (dx < 0) 1 else -1)
+    }
+}
+
+private fun HTMLElement.on(event: String, action: (org.w3c.dom.events.Event) -> Unit) =
+    asDynamic().addEventListener(event, action, js("({ passive: true })")).unsafeCast<Unit>()
 
 private fun tap(code: String, delta: Int, rate: Money? = null) {
     val to = customerId
@@ -633,7 +704,7 @@ private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { clos
     var image = item?.image ?: ""
     val name = field("Item name", item?.name ?: "", hint = "Coke 500ml, Chicken & Chips")
     val price = field("Selling price", item?.let { priceText(it.price) } ?: "", "decimal")
-    val category = field("Category", item?.group ?: group ?: "", hint = "Drinks, Food")
+    val category = field("Category", item?.group ?: lastCategory, hint = "Drinks, Food")
     el("div", "pills wrap") {
         for (g in (shop.groups + listOf("Drinks", "Food")).distinct()) button(g) { category.value = g }
     }
@@ -657,7 +728,7 @@ private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { clos
         val next = shop.saveItem(Item(item?.code ?: "", name.value, category.value, uom.value, price(price, "selling price"), image, hide))
         val qty = opening?.value?.trim().orEmpty()
         save(if (qty.isEmpty()) next else next.setOpening(name.value.trim(), count(qty), price(order!!, "order price"), price(price, "selling price"), stamp()))
-        group = category.value.trim()
+        lastCategory = category.value.trim()
     }
     submit("Save") { store(); close(); render() }
     if (item == null) button("Save and add another", "pill wide") { act { store(); render(); editItem(null) } }

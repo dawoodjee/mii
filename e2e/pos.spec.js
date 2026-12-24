@@ -450,3 +450,57 @@ test('a page left scrolled after turning the phone goes back to the top', async 
   await page.evaluate(() => { document.documentElement.style.overflow = 'auto'; document.body.style.cssText = 'height: 1200px; overflow: visible'; window.scrollTo(0, 62); });
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+test('the first tab shows the four best sellers of each category, and a category opens as a grid or a list', async ({ page }) => {
+  await start(page);
+  for (const name of ['Coke', 'Fanta', 'Juice', 'Sprite', 'Water']) await addItem(page, name, '15', 'Drinks');
+  for (const group of ['Desserts', 'Specials']) await addItem(page, `One of ${group}`, '20', group);
+  await addItem(page, 'Nshima', '45.50', 'Food');
+  await button(page, 'Sell').click();
+  await expect(button(page, 'Popular')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('.tile')).toHaveCount(7);
+  await expect(tile(page, 'Water')).toHaveCount(0);
+  await tile(page, 'Nshima').click();
+  await expect(total(page)).toHaveText('K45.50');
+  await button(page, 'See all Drinks').click();
+  await expect(page.locator('.tile')).toHaveCount(5);
+  await tile(page, 'Water').click();
+  await expect(total(page)).toHaveText('K60.50');
+  const fits = () => page.evaluate(() => document.querySelector('.sell').scrollWidth <= innerWidth);
+  expect(await fits()).toBe(true);
+  await button(page, 'Show as a list').click();
+  await tile(page, 'Water').click();
+  expect(await fits()).toBe(true);
+  await expect(tile(page, 'Water').locator('em')).toHaveText('2');
+  await page.reload();
+  await unlock(page);
+  await button(page, 'Drinks').click();
+  await expect(button(page, 'Show as a grid')).toBeVisible();
+});
+
+test('swiping moves between categories, and two fingers open and close one', async ({ page }) => {
+  await menu(page);
+  const touch = await page.context().newCDPSession(page);
+  const send = (type, ...points) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const swipe = async (from, to) => { await send('touchStart', [from, 400]); await send('touchMove', [(from + to) / 2, 402]); await send('touchMove', [to, 404]); await send('touchEnd'); };
+  const now = page.locator('.groups [aria-current]');
+  await expect(now).toHaveText('Popular');
+  await swipe(300, 100);
+  await expect(now).toHaveText('Drinks');
+  await swipe(300, 100);
+  await expect(now).toHaveText('Food');
+  await swipe(300, 100);
+  await expect(now).toHaveText('Food');
+  await swipe(100, 300);
+  await expect(now).toHaveText('Drinks');
+  await send('touchStart', [80, 300], [300, 300]);
+  await send('touchMove', [150, 300], [230, 300]);
+  await send('touchEnd');
+  await expect(now).toHaveText('Popular');
+  const food = await page.locator('[data-group=Food]').boundingBox();
+  await send('touchStart', [150, food.y + 60], [200, food.y + 60]);
+  await send('touchMove', [80, food.y + 60], [300, food.y + 60]);
+  await send('touchEnd');
+  await expect(now).toHaveText('Food');
+  await expect(total(page)).toHaveCount(0);
+});

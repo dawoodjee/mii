@@ -111,6 +111,18 @@ data class Shop(
 
     val groups: List<String> get() = activeItems.map { it.group }.distinct().sortedBy { it.lowercase() }
 
+    /**
+     * The best sellers of each category, best first. Only sales closed before [today] count, so that the tiles keep their
+     * places while people are selling. On the first day there are none, so then all of them do.
+     */
+    fun popular(today: Long, each: Int = 4, days: Int = 30): Map<String, List<Item>> {
+        val closed = sales.values.filter { it.closedAt != null }
+        val before = closed.filter { it.closedAt!! in (today - days * 86_400_000L)..<today }
+        val sold = before.ifEmpty { closed }.flatMap { it.lines }.groupBy { it.code }.mapValues { (_, lines) -> lines.sumOf { it.qty } }
+        val byGroup = activeItems.groupBy { it.group }
+        return groups.associateWith { g -> byGroup.getValue(g).sortedByDescending { sold[it.code] ?: 0 }.take(each) }
+    }
+
     fun addCustomer(name: String, stamp: Stamp): Shop {
         val clean = name.trim()
         require(clean.isNotEmpty()) { "Enter a name" }

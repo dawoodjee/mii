@@ -20,6 +20,21 @@ class ShopTest {
         assertEquals(1, s.openSales.size)
     }
 
+    @Test fun popularShowsTheBestSellersOfEachCategoryAndKeepsStillDuringTheDay() {
+        val day = 86_400_000L
+        fun Shop.sell(code: String, qty: Int, at: Long) = change("m", code, qty, at(at)).let { it.pay(it.openSale("m")!!.id, "c", at) }
+        fun Shop.drinks(today: Long, each: Int = 2) = popular(today, each).getValue("Drinks").map { it.name }
+        var s = shop.saveItem(Item("F", "Fanta", "Drinks", "Nos", 1500)).saveItem(Item("W", "Water", "Drinks", "Nos", 1000))
+        assertEquals(listOf("Coke", "Fanta"), s.drinks(40 * day))
+        s = s.sell("W", 3, 40 * day + 1)
+        assertEquals(listOf("Water", "Coke"), s.drinks(40 * day)) // the first day has nothing else to go by
+        s = s.sell("F", 9, 41 * day + 1)
+        assertEquals(listOf("Water", "Coke"), s.drinks(41 * day))
+        assertEquals(listOf("Fanta", "Water"), s.drinks(42 * day))
+        assertEquals(listOf("Fanta", "Coke"), s.drinks(71 * day)) // sales older than 30 days no longer count
+        assertEquals(listOf("Nshima"), s.popular(42 * day).getValue("Food").map { it.name })
+    }
+
     @Test fun removingTheLastItemRemovesTheSaleAndReturnsStock() {
         val s = shop.change("m", "COKE", 1, at(1)).change("m", "COKE", -1, at(2))
         assertNull(s.openSale("m"))
