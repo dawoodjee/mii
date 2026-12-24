@@ -320,7 +320,7 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);
-  await expect(page.locator('.version')).toHaveText('Mii POS 0.4.2');
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.4.3');
 });
 
 test('the last sale\'s Undo is gone once the next sale starts', async ({ page }) => {
@@ -561,15 +561,14 @@ test('locks after five minutes out of sight, and a new day replaces today', asyn
 
 test('the next field is always in sight above Save while typing', async ({ page }) => {
   await start(page);
+  for (const group of ['Breakfast', 'Village chicken', 'Traditional dishes', 'Cold drinks', 'Hot drinks', 'Desserts']) await addItem(page, `One of ${group}`, '20', group);
   await page.setViewportSize({ width: 390, height: 430 }); // about what the keyboard leaves
-  await button(page, 'Items').click();
   await button(page, 'Add item').click();
   const fields = page.getByRole('dialog').locator('input:enabled');
   const count = await fields.count();
   expect(count).toBe(6);
   for (let i = 0; i < count - 1; i++) {
     await fields.nth(i).focus();
-    await page.waitForTimeout(150);
     const reachable = await fields.nth(i + 1).evaluate((next) => {
       const r = next.getBoundingClientRect();
       return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === next;

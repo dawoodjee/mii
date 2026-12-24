@@ -58,11 +58,12 @@ private fun followKeyboard() {
         }
     }
     // Keeps the field being filled in at the middle of its panel. The keyboard's Next arrow only goes to a field that is in
-    // sight: without this it stayed where it was, and the next number was typed behind the last one.
+    // sight at the moment this one is entered, so this can't wait. Without it the arrow did nothing, and the next number
+    // was typed behind the last one.
     document.addEventListener("focusin", { e ->
         val field = e.target
-        if (field is HTMLInputElement && field.closest(".panel") != null) window.setTimeout({ field.asDynamic().scrollIntoView(js("({ block: 'center' })")) }, 50)
-    })
+        if (field is HTMLInputElement && field.closest(".panel") != null) field.asDynamic().scrollIntoView(js("({ block: 'center' })"))
+    }, true)
     view.addEventListener("resize") { fit() }
     view.addEventListener("scroll") { fit() }
     window.addEventListener("scroll", { fit() })
@@ -759,7 +760,7 @@ private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { clos
     val name = field("Item name", item?.name ?: "", hint = "Coke 500ml, Chicken & Chips")
     val price = field("Selling price", item?.let { priceText(it.price) } ?: "", "decimal")
     val category = field("Category", item?.group ?: lastCategory, hint = "Drinks, Food")
-    el("div", "pills wrap") {
+    el("div", "pills") { // one row, so that Unit stays near enough for the keyboard's Next arrow
         for (g in (shop.groups + listOf("Drinks", "Food")).distinct()) button(g) { category.value = g }
     }
     val uom = field("Unit", item?.uom ?: "Nos")
