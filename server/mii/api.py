@@ -7,6 +7,7 @@ request. Only a hash of the token is kept here.
 import hashlib
 import json
 import secrets
+import time
 from datetime import UTC, datetime
 from functools import wraps
 from zoneinfo import available_timezones
@@ -83,9 +84,9 @@ def _me():
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=10, seconds=3600)
 @answers
-def start(shop=None, phone=None, **_):
+def start(shop=None, phone=None, currency=None, **_):
 	"""Makes a new team, with this phone as its first."""
-	team = frappe.get_doc({"doctype": "Mii Team", "team_name": _name(shop, "the shop's name")})
+	team = frappe.get_doc({"doctype": "Mii Team", "team_name": _name(shop, "the shop's name"), "currency": _currency(currency or "ZMW")})
 	team.insert(ignore_permissions=True)
 	me, token = _add_phone(team.name, _name(phone, "a name for this phone"))
 	return {"token": token, "phone": me, "shop": team.team_name}
@@ -120,7 +121,8 @@ def recovery(**_):
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=20, seconds=3600)
 @answers
-def join(code=None, phone=None, **_):
+def join(code=None, phone=None, currency=None, **_):
+	"""Lets a phone in. One that brings its own sales also says what currency they are in."""
 	phone = _name(phone, "a name for this phone")
 	code = "".join(c for c in str(code or "").upper() if c.isalnum())
 	if len(code) == RECOVERY_LENGTH:
@@ -130,8 +132,36 @@ def join(code=None, phone=None, **_):
 		frappe.cache.delete_value(f"mii-invite:{code}")
 	if not team or frappe.db.get_value("Mii Team", team, "removed"):
 		raise Refused("code", "That code is wrong or too old. Ask for a new one.")
+	theirs = frappe.db.get_value("Mii Team", team, "currency")
+	if currency and currency != theirs:
+		raise Refused("currency", f"This phone has sales in {currency}, and that shop uses {theirs}.")
 	me, token = _add_phone(team, phone)
 	return {"token": token, "phone": me, "shop": frappe.db.get_value("Mii Team", team, "team_name")}
+
+
+def _currency(code):
+	if not isinstance(code, str) or not (len(code) == 3 and code.isascii() and code.isupper()) or code in erpnext.NOT_IN_HUNDREDTHS:
+		raise Refused("currency", "Mii can't work with this currency")
+	return code
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def set_currency(currency=None, **_):
+	"""Only for a shop without sales, because their amounts would then mean something else."""
+	team = _me().team
+	if frappe.db.exists("Mii ERPNext", team):
+		raise Refused("currency", "The currency comes from ERPNext")
+	if erpnext.has_sales(team):
+		raise Refused("currency", "This shop already has sales, so its currency stays")
+	frappe.db.set_value("Mii Team", team, "currency", _currency(currency))
+	return _settings(team)
+
+
+def _settings(team):
+	"""What all the phones of a shop have to know about it."""
+	link = frappe.db.get_value("Mii ERPNext", team, ["items", "warehouse"], as_dict=True) or frappe._dict()
+	return {"currency": frappe.db.get_value("Mii Team", team, "currency"), "items": bool(link.get("items")), "stock": bool(link.warehouse)}
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -213,6 +243,7 @@ def sync(cursor=0, changes=None, **_):
 			if r.name not in accepted
 		],
 		"forget_users": me.forget_users,
+		"settings": _settings(me.team),
 		"cursor": max(r.rev for r in page.values()) if more else seq,
 		"more": more,
 	}
@@ -226,14 +257,17 @@ def erpnext_status(**_):
 
 
 def _erpnext_status(team):
-	link = frappe.db.get_value("Mii ERPNext", team, ["url", "company", "problem", "last_sent", "seen"], as_dict=True)
+	link = frappe.db.get_value(
+		"Mii ERPNext", team, ["url", "company", "problem", "last_sent", "seen", "items", "price_list", "warehouse"], as_dict=True
+	)
 	if not link:
-		return {"connected": False}
+		return {"connected": False, "here": erpnext.is_here()}
 	seq = frappe.db.get_value("Mii Team", team, "seq")
 	postings = {"team": team, "status": ("!=", "Sent")}
 	failed = frappe.get_all("Mii Posting", postings | {"status": "Failed"}, ["kind", "record_id", "error"], order_by="rev", limit=20)
 	return {
 		"connected": True, "url": link.url, "company": link.company, "problem": link.problem,
+		"items": bool(link.get("items")), "price_list": link.price_list, "stock": bool(link.warehouse), "warehouse": link.warehouse,
 		"sent": _seconds_ago(link.last_sent), "waiting": frappe.db.count("Mii Posting", postings) or int(seq > link.seen),
 		"failed": [{"kind": f.kind, "id": f.record_id, "error": f.error} for f in failed],
 	}  # fmt: skip
@@ -251,18 +285,75 @@ def connect_erpnext(url=None, key=None, secret=None, company=None, zone=None, **
 	if zone not in available_timezones():
 		raise Refused("erpnext", "This phone's time zone is not known")
 	try:
-		url, companies = erpnext.check(url, key, secret)
+		url, companies, clock = erpnext.check(url, key, secret)
+		if company not in companies:
+			if len(companies) > 1:
+				return {"companies": list(companies)}
+			company = next(iter(companies))
+		link_erpnext(me.team, company, companies[company], url=url, api_key=key, api_secret=secret, time_zone=clock or zone)
 	except (erpnext.Unreachable, erpnext.Rejected) as e:
 		raise Refused("erpnext", str(e)) from None
-	if company not in companies:
-		if len(companies) > 1:
-			return {"companies": companies}
-		company = companies[0]
-	_forget_erpnext(me.team)
-	link = {"doctype": "Mii ERPNext", "team": me.team, "url": url, "api_key": key, "api_secret": secret, "company": company, "time_zone": zone}
-	frappe.get_doc(link).insert(ignore_permissions=True)
-	erpnext.soon(me.team)
 	return _erpnext_status(me.team)
+
+
+def link_erpnext(team, company, currency, **how):
+	erpnext.check_currency(team, company, currency)
+	_forget_erpnext(team)
+	frappe.get_doc({"doctype": "Mii ERPNext", "team": team, "company": company, **how}).insert(ignore_permissions=True)
+	frappe.db.set_value("Mii Team", team, "currency", currency)
+	erpnext.soon(team)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def use_erpnext(items=None, price_list=None, stock=None, warehouse=None, **_):
+	"""Turns on or off that ERPNext decides the items and prices, or that sales come out of its stock.
+
+	With several price lists or warehouses there and none named, answers with their names.
+	"""
+	team = _me().team
+	if not frappe.db.exists("Mii ERPNext", team):
+		raise Refused("erpnext", "ERPNext is not connected")
+	try:
+		choices = share_erpnext(team, items, price_list, stock, warehouse)
+	except (erpnext.Unreachable, erpnext.Rejected) as e:
+		raise Refused("erpnext", str(e)) from None
+	return choices or _erpnext_status(team)
+
+
+def share_erpnext(team, items=None, price_list=None, stock=None, warehouse=None):
+	link = frappe.get_doc("Mii ERPNext", team)
+	new = {}
+	if items is not None or stock is not None:
+		books = erpnext.Books(link)
+	if items is not None:
+		if cint(items):
+			lists = erpnext.price_lists(books.site, books.company["default_currency"])
+			if price_list not in lists:
+				if not lists:
+					raise erpnext.Rejected(f"ERPNext has no selling price list in {books.company['default_currency']}.")
+				if len(lists) > 1:
+					return {"price_lists": lists}
+				price_list = lists[0]
+			new |= {"items": 1, "price_list": price_list}
+		else:
+			new |= {"items": 0, "price_list": None}
+	if stock is not None:
+		if cint(stock):
+			places = erpnext.warehouses(books.site, link.company)
+			if warehouse not in places:
+				if not places:
+					raise erpnext.Rejected(f"{link.company} has no warehouse there.")
+				if len(places) > 1:
+					return {"warehouses": places}
+				warehouse = places[0]
+			# ERPNext's balance of this moment is right as it is, so only sales from now on are taken from it.
+			new |= {"warehouse": warehouse, "stock_from": link.stock_from if link.warehouse else int(time.time() * 1000)}
+		else:
+			new |= {"warehouse": None, "stock_from": 0}
+	if new:
+		frappe.db.set_value("Mii ERPNext", team, new | {"brought": None})
+		erpnext.soon(team)
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -271,6 +362,7 @@ def retry_erpnext(**_):
 	"""Tries everything that failed again now."""
 	team = _me().team
 	frappe.db.set_value("Mii Posting", {"team": team, "status": "Failed"}, {"next_try": None})
+	frappe.db.set_value("Mii ERPNext", {"team": team}, "brought", None)
 	erpnext.soon(team)
 	return _erpnext_status(team)
 
@@ -356,7 +448,7 @@ def about(kind, data):
 		if kind == "sale":
 			what = ", ".join(f"{line['qty']} {line['name']}" for line in doc["lines"])
 			status = "Open" if doc["closedAt"] is None else "Unpaid" if doc["method"] == erpnext.UNPAID and doc["settledAt"] is None else "Paid"
-			what = f"K{sum(line['rate'] * line['qty'] for line in doc['lines']) / 100:,.2f}, {status}, {doc['owner']}: {what}"
+			what = f"{sum(line['rate'] * line['qty'] for line in doc['lines']) / 100:,.2f}, {status}, {doc['owner']}: {what}"
 			at = convert_utc_to_system_timezone(datetime.fromtimestamp((doc["closedAt"] or doc["openedAt"]) / 1000, UTC)).replace(tzinfo=None)
 		else:
 			what = str(doc.get("name") or " ".join(filter(None, [doc.get("network"), doc.get("number")])) or doc.get("type") or doc.get("code") or "")

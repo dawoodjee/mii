@@ -687,3 +687,19 @@ test('looks for a new version when asked', async ({ page }) => {
   await button(page, 'Check for updates').click();
   await expect(page.getByRole('status')).toContainText('Up to date');
 });
+
+test('the currency can be chosen until the first sale', async ({ page }) => {
+  await start(page);
+  await button(page, 'More').click();
+  await page.getByRole('button', { name: /^Zambian kwacha/ }).click();
+  await page.getByRole('button', { name: /^Kenyan shilling/ }).click();
+  await expect(page.getByRole('button', { name: /^Kenyan shilling/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/currency.png', fullPage: true });
+  await addItem(page, 'Chapati', '20', 'Food');
+  await page.reload();
+  await unlock(page);
+  await tile(page, 'Chapati').click();
+  await expect(total(page)).toHaveText('KSh20');
+  await button(page, 'More').click();
+  await expect(page.getByRole('button', { name: /^Kenyan shilling/ })).toHaveCount(0);
+});

@@ -1,4 +1,5 @@
-// Delete data of a shop: choose the shop, tick what goes, look at what that means, and type the shop's name.
+// Connect a shop to the ERPNext on this site, or delete data of a shop: choose the shop, tick what goes, look at what
+// that means, and type the shop's name.
 // Nothing on this page is saved. The braces keep these names apart from those of other pages.
 {
 	const LISTS = { item: "items", customer: "customers", method: "methods", phone: "phones" };
@@ -25,6 +26,7 @@
 		frm.page.set_primary_action(__("Next"), () => next(frm));
 		frm.add_custom_button(__("Tick everything"), () => everything(frm));
 		frm.add_custom_button(__("Deleted data"), () => frappe.set_route("List", "Mii Deletion", frm.doc.team ? { team: frm.doc.team } : {}));
+		frm.add_custom_button(__("ERPNext"), () => erpnext(frm));
 		frm.add_custom_button(__("Delete the whole shop"), () => whole_shop(frm));
 		const asked = frappe.route_options?.team;
 		frappe.route_options = null;
@@ -103,6 +105,48 @@
 			frappe.show_alert({ message: __("Deleted. Phones follow within seconds."), indicator: "green" });
 			await load(frm);
 		});
+	}
+
+	/** Connects the shop to the ERPNext on this site, with the rights of the user who does it. */
+	async function erpnext(frm) {
+		if (!frm.mii) return frappe.msgprint(__("Choose a shop first."));
+		const team = frm.doc.team;
+		const { here, link, companies } = await call("erpnext_here", { team });
+		if (!here) return frappe.msgprint(__("ERPNext is not installed on this site. To use one on another site, open Mii on a phone: More, ERPNext."));
+		if (link && !link.user) return frappe.msgprint(__("This shop is connected to {0}. Disconnect it on a phone first: More, ERPNext.", [text(link.url)]));
+		const now = companies.find((c) => c.name === link?.company) || companies[0];
+		let shown = now.name;
+		const none = { value: "", label: __("Not from ERPNext") };
+		const lists = (c) => ({ price_list: [none, ...c.price_lists], warehouse: [none, ...c.warehouses] });
+		const dialog = new frappe.ui.Dialog({
+			title: __("Connect {0} to ERPNext", [text(frm.mii.name)]),
+			fields: [
+				{ fieldtype: "Select", fieldname: "company", label: __("Company"), options: companies.map((c) => c.name), default: now.name, reqd: 1,
+					change: () => {
+						const c = companies.find((x) => x.name === dialog.get_value("company"));
+						if (!c || c.name === shown) return; // also called when the dialog fills itself in
+						shown = c.name;
+						for (const [field, options] of Object.entries(lists(c))) { dialog.set_df_property(field, "options", options); dialog.set_value(field, ""); }
+					} },
+				{ fieldtype: "Select", fieldname: "price_list", label: __("Items and prices from"), options: lists(now).price_list, default: link?.price_list || "",
+					description: __("Phones sell the items that have a price in this list. Customers and payment methods come along.") },
+				{ fieldtype: "Select", fieldname: "warehouse", label: __("Stock from"), options: lists(now).warehouse, default: link?.warehouse || "",
+					description: __("Phones show what is in this warehouse, and each new sale is taken out of it.") },
+				{ fieldtype: "HTML", options: `<p class="text-muted">${__("Sales arrive as Sales Invoices, made with your rights ({0}).", [text(frappe.session.user)])}</p>` },
+			],
+			primary_action_label: link ? __("Save") : __("Connect"),
+			primary_action: async (values) => {
+				await call("connect_here", { team, ...values });
+				dialog.hide();
+				frappe.show_alert({ message: __("Connected. Phones follow within seconds."), indicator: "green" });
+			},
+		});
+		if (link) dialog.set_secondary_action(async () => {
+			await call("disconnect_erpnext", { team });
+			dialog.hide();
+			frappe.show_alert(__("Disconnected. What ERPNext has stays there."));
+		}), dialog.set_secondary_action_label(__("Disconnect"));
+		dialog.show();
 	}
 
 	function whole_shop(frm) {

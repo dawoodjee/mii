@@ -103,7 +103,7 @@ def _in_words(chosen, users=0, phones=0):
 		parts.append(f"all users on {users} phone{'' if users == 1 else 's'}")
 	if phones:
 		parts.append(f"{phones} phone{'' if phones == 1 else 's'} cut off")
-	return ", ".join(parts) + (f" (sales of K{total / 100:,.2f})" if counts["sale"] else "")
+	return ", ".join(parts) + (f" (sales of {total / 100:,.2f})" if counts["sale"] else "")
 
 
 def _name(r):
@@ -305,3 +305,55 @@ def delete_for_good(deletion, confirm=None):
 			frappe.db.delete(doctype, {"team": team})
 		frappe.db.delete("Mii Team", {"name": team})
 	return True
+
+
+@frappe.whitelist(methods=["POST"])
+def erpnext_here(team):
+	"""How a shop is connected to the ERPNext on this site, and what there is to choose from."""
+	_allowed()
+	link = frappe.db.get_value("Mii ERPNext", team, ["user", "url", "company", "items", "price_list", "warehouse"], as_dict=True)
+	if not erpnext.is_here():
+		return {"here": False, "link": link}
+	try:
+		site = erpnext.Here(frappe.session.user)
+		return {
+			"here": True, "link": link,
+			"companies": [
+				{"name": name, "currency": currency, "price_lists": erpnext.price_lists(site, currency), "warehouses": erpnext.warehouses(site, name)}
+				for name, currency in erpnext.companies(site).items()
+			],
+		}  # fmt: skip
+	except erpnext.Rejected as e:
+		frappe.throw(str(e))
+
+
+@frappe.whitelist(methods=["POST"])
+def connect_here(team, company, price_list=None, warehouse=None):
+	"""Connects a shop to the ERPNext on this site, with the rights of whoever does it. That needs no API key."""
+	_allowed()
+	if not erpnext.is_here():
+		frappe.throw("ERPNext is not installed on this site.")
+	team = frappe.get_doc("Mii Team", team).name
+	try:
+		site = erpnext.Here(frappe.session.user)
+		companies = erpnext.companies(site)
+		if company not in companies:
+			frappe.throw("Choose a company.")
+		old = frappe.db.get_value("Mii ERPNext", team, ["user", "company"], as_dict=True)
+		if not old or not old.user or old.company != company:
+			api.link_erpnext(team, company, companies[company], user=frappe.session.user, url=frappe.utils.get_url(), time_zone=frappe.utils.get_system_timezone())
+		else:
+			frappe.db.set_value("Mii ERPNext", team, "user", frappe.session.user)
+		for name, there in ((price_list, erpnext.price_lists(site, companies[company])), (warehouse, erpnext.warehouses(site, company))):
+			if name and name not in there:
+				frappe.throw(f"{name} does not belong to {company}.")
+		api.share_erpnext(team, items=int(bool(price_list)), price_list=price_list, stock=int(bool(warehouse)), warehouse=warehouse)
+	except (erpnext.Unreachable, erpnext.Rejected) as e:
+		frappe.throw(str(e))
+
+
+@frappe.whitelist(methods=["POST"])
+def disconnect_erpnext(team):
+	"""Forgets the connection. What ERPNext already has stays there."""
+	_allowed()
+	api._forget_erpnext(team)

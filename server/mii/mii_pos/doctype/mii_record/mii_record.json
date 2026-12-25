@@ -15,7 +15,10 @@
   "data",
   "applied",
   "deletion",
-  "before"
+  "before",
+  "erpnext_name",
+  "pulled",
+  "stopped"
  ],
  "fields": [
   {
@@ -97,12 +100,32 @@
    "fieldtype": "Long Text",
    "label": "Data before it was deleted",
    "read_only": 1
+  },
+  {
+   "fieldname": "erpnext_name",
+   "fieldtype": "Data",
+   "label": "Came from ERPNext as",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pulled",
+   "fieldtype": "Int",
+   "label": "Revision that came from ERPNext",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stopped",
+   "fieldtype": "Check",
+   "label": "ERPNext no longer has it",
+   "default": "0",
+   "read_only": 1
   }
  ],
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 18:45:00.000000",
+ "modified": "2026-12-25 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Record",

@@ -111,6 +111,22 @@ class ShopTest {
         assertFailsWith<IllegalArgumentException> { shop.saveItem(Item("", "", "Food", "", 1)) }
     }
 
+    @Test
+    fun amounts_are_written_in_the_shops_currency() {
+        try {
+            currency = "KES"
+            assertEquals("KSh1,250.50", formatMoney(125050))
+            assertEquals(125050, parseMoney("KSh 1,250.50"))
+            currency = "XOF"
+            assertEquals("-XOF 25", formatMoney(-2500))
+            assertEquals(2500, parseMoney("XOF 25"))
+        } finally {
+            currency = HOME_CURRENCY
+        }
+        assertEquals("ZAR", usualCurrency("Africa/Johannesburg"))
+        assertEquals(HOME_CURRENCY, usualCurrency("UTC"))
+    }
+
     @Test fun money() {
         assertEquals("K1,234,567.05", formatMoney(123456705))
         assertEquals("K25", formatMoney(2500))

@@ -39,6 +39,16 @@ async function addCash(page) {
   await expect(dialog(page)).toHaveCount(0);
 }
 
+/** The test ERPNext can have several companies. */
+async function chooseIfAsked(page, name, submit) {
+  const choice = dialog(page).getByRole('button', { name, exact: true });
+  await expect(choice.or(page.locator('.toast', { hasText: 'Connected to' })).first()).toBeVisible({ timeout: 15000 });
+  if (!await choice.isVisible()) return;
+  await choice.click();
+  await button(page, submit).click();
+  await expect(page.locator('.toast')).toContainText('Connected to');
+}
+
 /** The recovery code that each page was shown. */
 const recoveryOf = new WeakMap();
 
@@ -212,12 +222,71 @@ test('sales reach the shop\'s own ERPNext', async ({ phones: { till } }) => {
   await expect(till.locator('.toast')).toContainText('Enter the address of your ERPNext');
   await till.getByLabel('ERPNext address').fill('http://127.0.0.1:8000');
   await button(till, 'Connect').click();
-  await expect(till.locator('.toast')).toContainText('Connected to');
+  await chooseIfAsked(till, process.env.ERP_COMPANY ?? 'Mii Restaurant', 'Connect');
   await expect(async () => {
     await button(till, 'Check now').click();
     await expect(till.getByRole('region', { name: 'ERPNext' })).toContainText('Up to date.', { timeout: 1500 });
   }).toPass({ timeout: 40000 });
   await till.screenshot({ path: 'test-results/erpnext.png', fullPage: true });
+});
+
+test('with ERPNext the items, prices and stock come from there', async ({ phones: { till, waiter } }) => {
+  base.skip(!process.env.ERP_KEY, 'needs ERP_KEY and ERP_SECRET of a user of the test ERPNext');
+  const erp = async (path, method, data) => {
+    const answer = await till.request.fetch(`/api/resource/${path}`, { method, data, headers: { Authorization: `token ${process.env.ERP_KEY}:${process.env.ERP_SECRET}` } });
+    expect(answer.ok(), await answer.text()).toBe(true);
+    return (await answer.json()).data;
+  };
+  const tag = Date.now().toString(36);
+  const [company] = await erp('Company?filters=[["default_currency","=","ZMW"]]&fields=["name"]', 'GET');
+  const list = await erp('Price List', 'POST', { price_list_name: `Till ${tag}`, selling: 1, enabled: 1, currency: 'ZMW' });
+  const shelf = await erp('Warehouse', 'POST', { warehouse_name: `Shelf ${tag}`, company: company.name });
+  const item = await erp('Item', 'POST', { item_code: `Fanta ${tag}`, item_group: 'Products', stock_uom: 'Nos' });
+  const price = await erp('Item Price', 'POST', { item_code: item.name, price_list: list.name, price_list_rate: 12.5 });
+  const entry = { stock_entry_type: 'Material Receipt', company: company.name, docstatus: 1 };
+  await erp('Stock Entry', 'POST', { ...entry, items: [{ item_code: item.name, t_warehouse: shelf.name, qty: 10, basic_rate: 5 }] });
+
+  await button(till, 'More').click();
+  await button(till, 'Connect ERPNext').click();
+  await till.getByLabel('ERPNext address').fill('http://127.0.0.1:8000');
+  await till.getByLabel('API key').fill(process.env.ERP_KEY);
+  await till.getByLabel('API secret').fill(process.env.ERP_SECRET);
+  await button(till, 'Connect').click();
+  await chooseIfAsked(till, company.name, 'Connect');
+  await till.getByRole('button', { name: /^Items and prices/ }).click();
+  await button(till, "Use ERPNext's items").click();
+  await dialog(till).getByRole('button', { name: list.name }).click();
+  await button(till, "Use ERPNext's items").click();
+  await till.getByRole('button', { name: /^Stock ?Mii/ }).click();
+  await button(till, "Use ERPNext's stock").click();
+  await dialog(till).getByRole('button', { name: shelf.name }).click();
+  await button(till, "Use ERPNext's stock").click();
+  await expect(till.getByRole('region', { name: 'ERPNext' })).toContainText(shelf.name);
+  await till.screenshot({ path: 'test-results/erpnext-choices.png', fullPage: true });
+
+  await button(waiter, 'Sell').click();
+  await button(waiter, 'Products').click({ timeout: 30000 });
+  await expect(tile(waiter, item.name)).toContainText('K12.50');
+  await expect(tile(waiter, item.name)).toContainText('10 left', { timeout: 30000 });
+  await tile(waiter, item.name).click();
+  await tile(waiter, item.name).click();
+  await payCash(waiter);
+  await expect(tile(waiter, item.name)).toContainText('8 left');
+  await expect.poll(async () => (await erp(`Bin?filters=[["item_code","=","${item.name}"]]&fields=["actual_qty"]`, 'GET'))[0].actual_qty, { timeout: 30000 }).toBe(8);
+  await expect(tile(waiter, item.name)).toContainText('8 left');
+
+  await erp(`Item Price/${price.name}`, 'PUT', { price_list_rate: 13 });
+  await button(till, 'Check now').click();
+  await expect(tile(waiter, item.name)).toContainText('K13', { timeout: 30000 });
+  await button(waiter, 'Items').click();
+  await waiter.getByRole('button', { name: new RegExp(item.name) }).click();
+  await expect(waiter.getByLabel('Selling price')).toBeDisabled();
+  await expect(dialog(waiter)).toContainText('come from ERPNext');
+  await waiter.screenshot({ path: 'test-results/erpnext-item.png' });
+  await button(waiter, 'Close').click();
+  await button(waiter, 'Stock').click();
+  await expect(waiter.locator('main')).toContainText('8 left');
+  await waiter.screenshot({ path: 'test-results/erpnext-stock.png' });
 });
 
 test('the code screen says when the other phone has joined', async ({ phones: { till, waiter }, browser }) => {
@@ -328,8 +397,8 @@ test('test data deleted on the server disappears from an open report, and comes 
   await button(till, 'Report').click();
   await expect(till.locator('.cards')).toContainText('K60.50', { timeout: 15000 });
   // An administrator deletes one sale in Frappe's own list.
-  const rest = async (path) => (await (await request.get(`${process.env.MII_SERVER}/api/resource/${path}`, { headers })).json()).data;
-  const [sale] = await rest(`Mii Record?fields=["name","team"]&filters=[["what","=","K45.50, Paid, Mary: 1 Nshima"]]&order_by=creation desc&limit=1`);
+  const rest = async (path) => (await (await request.get(`/api/resource/${path}`, { headers })).json()).data;
+  const [sale] = await rest(`Mii Record?fields=["name","team"]&filters=[["what","=","45.50, Paid, Mary: 1 Nshima"]]&order_by=creation desc&limit=1`);
   const { team } = sale;
   expect((await request.delete(`${process.env.MII_SERVER}/api/resource/Mii Record/${sale.name}`, { headers })).status()).toBe(202);
   const [{ name: deletion }] = await rest(`Mii Deletion?filters=[["team","=","${team}"]]`);

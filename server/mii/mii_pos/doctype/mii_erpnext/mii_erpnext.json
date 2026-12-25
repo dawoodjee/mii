@@ -7,10 +7,16 @@
  "field_order": [
   "team",
   "url",
+  "user",
   "api_key",
   "api_secret",
   "company",
   "time_zone",
+  "items",
+  "price_list",
+  "warehouse",
+  "stock_from",
+  "brought",
   "seen",
   "last_sent",
   "problem"
@@ -33,16 +39,21 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Works as this user (ERPNext on this site)",
+   "read_only": 1
+  },
+  {
    "fieldname": "api_key",
    "fieldtype": "Data",
-   "label": "API key",
-   "reqd": 1
+   "label": "API key"
   },
   {
    "fieldname": "api_secret",
    "fieldtype": "Password",
-   "label": "API secret",
-   "reqd": 1
+   "label": "API secret"
   },
   {
    "fieldname": "company",
@@ -56,6 +67,38 @@
    "fieldtype": "Data",
    "label": "Time zone",
    "reqd": 1
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Check",
+   "label": "Items and prices come from ERPNext",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "price_list",
+   "fieldtype": "Data",
+   "label": "Price list",
+   "read_only": 1
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Data",
+   "label": "Sales leave the stock of",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stock_from",
+   "fieldtype": "Long Int",
+   "label": "For sales since (milliseconds)",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "brought",
+   "fieldtype": "Datetime",
+   "label": "Last asked for news",
+   "read_only": 1
   },
   {
    "fieldname": "seen",
@@ -81,7 +124,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 00:00:00.000000",
+ "modified": "2026-12-25 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii ERPNext",

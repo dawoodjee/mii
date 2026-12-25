@@ -11,9 +11,11 @@ const addPhone = (team, name) => {
 };
 const phonesOf = (team) => [...phones.values()].filter((p) => p.team === team && !p.removed);
 
+const settings = (team) => ({ currency: team.currency, items: false, stock: false });
+
 const open = {
-  start: ({ shop, phone }) => {
-    const team = { id: randomUUID(), name: shop, seq: 0, records: new Map(), recovery: null };
+  start: ({ shop, phone, currency = 'ZMW' }) => {
+    const team = { id: randomUUID(), name: shop, currency, seq: 0, records: new Map(), recovery: null };
     teams.set(team.id, team);
     return addPhone(team, phone);
   },
@@ -36,6 +38,7 @@ const forPhones = {
     phones: phonesOf(me.team).map((p) => ({ id: p.id, name: p.name, me: p === me, seen: Math.floor((Date.now() - p.seen) / 1000) })),
   }),
   remove_phone: (me, { phone }) => { const p = phonesOf(me.team).find((x) => x.id === phone); if (p) p.removed = true; return {}; },
+  set_currency: (me, { currency }) => { me.team.currency = currency; return settings(me.team); },
   erpnext_status: () => ({ connected: false }),
   sync: (me, { cursor, changes }) => {
     const { team } = me, accepted = [], refused = [];
@@ -51,7 +54,7 @@ const forPhones = {
     return {
       accepted: accepted.map(({ kind, id, rev }) => ({ kind, id, rev })),
       records: [...news].filter((r) => !accepted.includes(r)).sort((a, b) => a.rev - b.rev).map((r) => ({ kind: r.kind, id: r.id, rev: r.rev, doc: r.doc, yours: r.by[me.id] ?? null })),
-      cursor: team.seq, more: false,
+      cursor: team.seq, more: false, settings: settings(team),
     };
   },
 };

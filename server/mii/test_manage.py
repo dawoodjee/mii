@@ -45,7 +45,7 @@ class TestManage(IntegrationTestCase):
 
 	def test_one_record_deleted_in_the_list_leaves_the_phones_too(self):
 		at = lambda id: frappe.db.get_value("Mii Record", {"team": self.team, "record_id": id})  # noqa: E731
-		self.assertEqual(frappe.db.get_value("Mii Record", at("test2"), "what"), "K30.00, Unpaid, Tester: 2 Coke")
+		self.assertEqual(frappe.db.get_value("Mii Record", at("test2"), "what"), "30.00, Unpaid, Tester: 2 Coke")
 		before, cursor = self.docs(), self.sync()["cursor"]
 		for id in ("walk-in", "Coke", "john", "o1"):
 			self.assertRaises(frappe.ValidationError, frappe.delete_doc, "Mii Record", at(id))
@@ -55,7 +55,7 @@ class TestManage(IntegrationTestCase):
 		self.assertEqual([d["qty"] for d in news.values()], [2]) # its stock
 		self.assertRaises(frappe.ValidationError, frappe.delete_doc, "Mii Record", at("test1"))
 		frappe.delete_doc("Mii Record", at("john"))
-		self.assertEqual(frappe.get_all("Mii Record", {"team": self.team, "gone": 1}, pluck="what", order_by="rev"), ["K30.00, Paid, Tester: 2 Bread", "John"])
+		self.assertEqual(frappe.get_all("Mii Record", {"team": self.team, "gone": 1}, pluck="what", order_by="rev"), ["30.00, Paid, Tester: 2 Bread", "John"])
 		first, second = frappe.get_all("Mii Deletion", {"team": self.team}, pluck="name", order_by="creation")
 		copies = lambda: frappe.db.count("Deleted Document", {"deleted_doctype": "Mii Record", "deleted_name": at("test1")})  # noqa: E731
 		self.assertEqual(copies(), 1)
@@ -74,7 +74,7 @@ class TestManage(IntegrationTestCase):
 		chosen = self.find(person="Tester")
 		kinds = {"item": "all", "customer": ["john", "walk-in"], "method": ["cash"]}
 		plan = self.preview(chosen, **kinds)
-		self.assertEqual(plan["what"], "2 sales, 1 item, 1 customer, 1 stock count (sales of K60.00)")
+		self.assertEqual(plan["what"], "2 sales, 1 item, 1 customer, 1 stock count (sales of 60.00)")
 		self.assertEqual((plan["names"], plan["kept"], plan["more_sales"]), (["Bread", "John"], ["Coke", "Cash"], 0))
 		self.assertEqual(self.docs(), before)
 		deletion = self.delete(chosen, **kinds)
@@ -127,7 +127,7 @@ class TestManage(IntegrationTestCase):
 		self.assertEqual(([c["name"] for c in data["customer"]], data["sales"], len(data["phones"])), (["John"], 3, 1))
 		self.assertEqual((self.preview(item=["Coke"])["count"], self.preview(item=["Coke"])["kept"]), (0, ["Coke"]))
 		plan = self.preview(item=["Coke"], with_sales=1)
-		self.assertEqual((plan["what"], plan["more_sales"], plan["kept"]), ("2 sales, 1 item, 1 stock count (sales of K60.00)", 2, []))
+		self.assertEqual((plan["what"], plan["more_sales"], plan["kept"]), ("2 sales, 1 item, 1 stock count (sales of 60.00)", 2, []))
 		self.delete(item=["Coke"], with_sales=1)
 		self.assertEqual(list(self.find()), ["test1"])
 

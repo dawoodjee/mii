@@ -90,7 +90,10 @@ fun main() = launch(::fatal) {
     val version = db.run(listOf(Sql("schema", "PRAGMA user_version")))[0][0][0] as Int
     migrate(version).let { if (it.isNotEmpty()) db.run(it) }
     load()
-    if (WALK_IN !in shop.customers) save(shop.copy(customers = mapOf(WALK_IN to Customer(WALK_IN, "Walk-in"))))
+    if (WALK_IN !in shop.customers) {
+        setRules(Rules(usualCurrency(js("Intl.DateTimeFormat().resolvedOptions().timeZone") as String)))
+        save(shop.copy(customers = mapOf(WALK_IN to Customer(WALK_IN, "Walk-in"))))
+    }
     window.navigator.asDynamic().storage?.persist?.call(window.navigator.asDynamic().storage)
     if (updateReady && users.isNotEmpty()) return@launch window.location.reload() // it arrived while opening
     render()
@@ -105,6 +108,8 @@ private suspend fun load() {
     val setting = settings.associate { it[0] as String to it[1] as String }
     team = setting["token"]?.let { Team(setting["shop"] ?: "", setting["phone"] ?: "", it) }
     forgot = setting["forgot"]
+    rules = Rules(setting["currency"] ?: HOME_CURRENCY, setting["erpnext"].orEmpty().contains("items"), setting["erpnext"].orEmpty().contains("stock"))
+    currency = rules.currency
     sync = syncFrom(pending, revs, setting["cursor"]) { docFrom(JSON.parse(it)) }
 }
 
@@ -124,6 +129,16 @@ private suspend fun store(next: Shop, state: SyncState, more: List<Sql> = emptyL
 }
 
 private var team: Team? = null
+private var rules = Rules()
+
+private suspend fun setRules(new: Rules) {
+    if (new == rules) return
+    val rows = listOf("currency" to new.currency, "erpnext" to listOfNotNull("items".takeIf { new.items }, "stock".takeIf { new.stock }).joinToString(","))
+    db.run(rows.map { (name, value) -> Sql("setting", "INSERT OR REPLACE INTO setting VALUES (?,?)", listOf(name, value)) })
+    rules = new
+    currency = new.currency
+}
+
 private var sync = SyncState()
 /** The last request from the server to remove this phone's users that was carried out. */
 private var forgot: String? = null
@@ -150,7 +165,9 @@ private suspend fun share(): Boolean {
         val old = shop
         val (next, state) = settle(shop, sync, answer.accepted, answer.records, answer.cursor, ::newId)
         store(next, state)
-        if (changedRecords(old, next).isNotEmpty()) refresh()
+        val before = rules
+        answer.rules?.let { setRules(it) }
+        if (rules != before || changedRecords(old, next).isNotEmpty()) refresh()
         old.paidDifferentlyIn(next).firstOrNull()?.let { s ->
             val name = next.customers[s.customerId]?.name
             toast("Another phone recorded ${formatMoney(s.total)} for $name as ${next.methodLabel(s)}. Paid twice?", "OK")
@@ -170,7 +187,8 @@ private suspend fun forgetUsers(request: String) {
     render()
 }
 
-private val clearSharing = listOf("setting", "sync_pending", "sync_rev").map { Sql(it, "DELETE FROM $it") }
+/** The shop's currency stays: its amounts do not change by sharing them. */
+private val clearSharing = listOf("sync_pending", "sync_rev").map { Sql(it, "DELETE FROM $it") } + Sql("setting", "DELETE FROM setting WHERE name <> 'currency'")
 
 private suspend fun enterTeam(new: Team) {
     val rows = listOf("shop" to new.shop, "phone" to new.phone, "token" to new.token)
@@ -186,6 +204,7 @@ private suspend fun enterTeam(new: Team) {
 private suspend fun leaveTeam() {
     sharer.stop()
     db.run(clearSharing)
+    rules = Rules(rules.currency)
     forgot = null
     sync = SyncState()
     team = null
@@ -515,13 +534,14 @@ private fun sell() {
             }
         }
         val balances = shop.stock().associate { it.item.code to it.balance }
+        val counted = shop.counted
         fun Element.tile(item: Item) {
             val qty = sale?.lines?.filter { it.code == item.code }?.sumOf { it.qty } ?: 0
             button("", if (qty > 0) "tile on" else "tile") { if (Date.now() > quietUntil) tap(item.code, 1) }.apply {
                 if (item.image.isNotEmpty()) el("img") { setAttribute("src", item.image); setAttribute("alt", "") }
                 el("b", text = item.name)
                 el("span", text = formatMoney(item.price))
-                el("small", text = left(balances.getValue(item.code)))
+                if (!rules.stock || item.code in counted) el("small", text = left(balances.getValue(item.code)))
                 if (qty > 0) el("em", text = "$qty")
             }
         }
@@ -794,7 +814,7 @@ private fun items() {
     }
 }
 
-private fun priceText(m: Money) = formatMoney(m).removePrefix("K")
+private fun priceText(m: Money) = formatMoney(m).removePrefix(moneySign)
 
 private fun price(input: HTMLInputElement, what: String): Money =
     requireNotNull(parseMoney(input.value)) { "Enter the $what, like 25.50" }
@@ -807,15 +827,19 @@ private fun count(text: String): Int =
 
 private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { close ->
     var image = item?.image ?: ""
+    val theirs = rules.items && item != null
+    if (theirs) el("p", "note", "Name, price, category and unit come from ERPNext. Change them there.")
     val name = field("Item name", item?.name ?: "", hint = "Coke 500ml, Chicken & Chips")
     val price = field("Selling price", item?.let { priceText(it.price) } ?: "", "decimal")
     val category = field("Category", item?.group ?: lastCategory, hint = "Drinks, Food")
-    el("div", "pills") { // one row, so that Unit stays near enough for the keyboard's Next arrow
+    if (!theirs) el("div", "pills") { // one row, so that Unit stays near enough for the keyboard's Next arrow
         for (g in (shop.groups + listOf("Drinks", "Food")).distinct()) button(g) { category.value = g }
     }
     val uom = field("Unit", item?.uom ?: "Nos")
-    val opening = if (item == null) field("Opening stock (optional)", mode = "numeric", hint = "How many you have now") else null
-    val order = if (item == null) field("Order price (optional)", mode = "decimal", hint = "What one costs you") else null
+    for (it in listOf(name, price, category, uom)) it.disabled = theirs
+    val counts = item == null && !rules.stock
+    val opening = if (counts) field("Opening stock (optional)", mode = "numeric", hint = "How many you have now") else null
+    val order = if (counts) field("Order price (optional)", mode = "decimal", hint = "What one costs you") else null
     val code = field("Item code (same as the name)", item?.code ?: "")
     code.disabled = true
     if (item == null) name.oninput = { code.value = name.value.trim() }
@@ -845,6 +869,7 @@ private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { clos
 private fun left(balance: Int) = if (balance < 0) "$balance in stock" else "$balance left"
 
 private fun stock() {
+    if (rules.stock) return erpStock()
     header("Opening stock")
     page("stock") {
         if (shop.activeItems.isEmpty()) el("p", "empty", "Add items first, then count them here.")
@@ -862,6 +887,25 @@ private fun stock() {
                     render()
                 }
                 qty.focus()
+            }
+        }
+    }
+}
+
+/** ERPNext keeps the stock, so there is nothing to count here. */
+private fun erpStock() {
+    header("Stock")
+    page("stock") {
+        el("p", "note", "From ERPNext, less what was just sold. Count it there.")
+        val counted = shop.counted
+        val lines = shop.stock().associateBy { it.item.code }
+        for ((g, items) in shop.activeItems.filter { it.code in counted }.groupBy { it.group }) {
+            el("h2", text = g)
+            el("div", "list") {
+                for (i in items) el("div", "item") {
+                    el("span", "name", i.name)
+                    el("span", "amount", left(lines.getValue(i.code).balance))
+                }
             }
         }
     }
@@ -951,15 +995,14 @@ private fun report() {
         if (isToday) {
             el("h2", text = "Stock")
             el("table") {
-                el("tr") { for (h in listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
-                for (line in shop.stock()) el("tr") {
+                val counted = shop.counted
+                el("tr") { for (h in if (rules.stock) listOf("Item", "Left") else listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
+                for (line in shop.stock()) if (!rules.stock || line.item.code in counted) el("tr") {
                     el("td", text = line.item.name)
-                    el("td", text = "${line.opening}")
-                    el("td", text = "${line.sold}")
-                    el("td", text = "${line.balance}")
+                    for (n in if (rules.stock) listOf(line.balance) else listOf(line.opening, line.sold, line.balance)) el("td", text = "$n")
                 }
             }
-            el("p", "note", "Sold since the last count, open sales included.")
+            el("p", "note", if (rules.stock) "From ERPNext, less what was just sold." else "Sold since the last count, open sales included.")
         }
     }
 }
@@ -1017,6 +1060,15 @@ private fun more() {
             }
         }
         button("Add payment method") { editMethod(null) {} }
+        // Amounts are bare numbers, so the currency can only be chosen before the first sale.
+        if (shop.sales.isEmpty() && !rules.items && !rules.stock) {
+            el("h2", text = "Currency")
+            val now = CURRENCIES.firstOrNull { it.code == currency }
+            el("div", "list") {
+                button("", "item") { chooseCurrency() }.apply { el("span", "name", now?.name ?: currency); el("span", "amount", moneySign.trim()) }
+            }
+            el("p", "note", "Stays the same after your first sale.")
+        }
         el("h2", text = "Users")
         el("div", "list") { for (u in users) button("", "item") { editUser(u) }.apply { el("b", text = u.name) } }
         el("p", "note", "Add a second user: only they can reset a forgotten PIN.")
@@ -1044,6 +1096,18 @@ private fun more() {
                 if (worker.installing == null && worker.waiting == null && !updateReady) toast("Up to date") else toast("Updating")
             }
         }
+    }
+}
+
+private fun chooseCurrency() = sheet("Currency") { close ->
+    el("div", "list") {
+        for (c in CURRENCIES) button("", "item") {
+            act {
+                setRules(team?.let { shopCurrency(it, c.code) } ?: Rules(c.code))
+                close()
+                render()
+            }
+        }.apply { el("span", "name", c.name); el("span", "amount", c.sign.trim()) }
     }
 }
 
@@ -1102,6 +1166,7 @@ private fun Element.sharing() {
 private fun Element.erpNext(team: Team, erp: ErpNext, show: (ErpNext) -> Unit) {
     if (!erp.connected) {
         el("p", "note", "Send your sales to your own ERPNext.")
+        if (erp.here) el("p", "note", "For the ERPNext on ${window.location.host}, open Mii Settings there. It needs no API key.")
         button("Connect ERPNext") { connectErpNext(team, show) }
         return
     }
@@ -1122,6 +1187,20 @@ private fun Element.erpNext(team: Team, erp: ErpNext, show: (ErpNext) -> Unit) {
             }
         }
     }
+    el("div", "list") {
+        button("", "item") {
+            useErpNext(
+                "Items and prices", erp.priceList, "Use ERPNext's items", "Use Mii's own",
+                "Items, prices, customers and payment methods come from ERPNext. You change them there.", "Which price list?", { on, name -> erpItems(team, on, name) }, show,
+            )
+        }.apply { el("span", "name") { el("b", text = "Items and prices"); el("small", text = erp.priceList ?: "Mii's own") } }
+        button("", "item") {
+            useErpNext(
+                "Stock", erp.warehouse, "Use ERPNext's stock", "Use Mii's own",
+                "Phones show ERPNext's stock, and each new sale is taken out of it. You count it there.", "Which warehouse?", { on, name -> erpStock(team, on, name) }, show,
+            )
+        }.apply { el("span", "name") { el("b", text = "Stock"); el("small", text = erp.warehouse ?: "Mii's own") } }
+    }
     el("div", "pills wrap") {
         button(if (erp.failed.isNotEmpty() || erp.problem != null) "Try again" else "Check now") {
             act { erpRetry(team).let(show) }
@@ -1132,6 +1211,46 @@ private fun Element.erpNext(team: Team, erp: ErpNext, show: (ErpNext) -> Unit) {
                 el("p", text = "New sales are no longer sent.")
                 submit("Disconnect") { show(erpDisconnect(team)); close() }
             }
+        }
+    }
+}
+
+/** Turns a part of the link on, with the price list or warehouse to use, or off if it is on. [now] is the one in use. */
+private fun useErpNext(
+    title: String, now: String?, start: String, stop: String, what: String, which: String,
+    use: suspend (Boolean, String?) -> ErpNext, show: (ErpNext) -> Unit,
+) = sheet(title) { close ->
+    suspend fun done(erp: ErpNext) {
+        close()
+        show(erp)
+        sharer.soon(0)
+    }
+    if (now != null) {
+        el("p", text = "Now from $now.")
+        submit(stop) { done(use(false, null)) }
+        return@sheet
+    }
+    el("p", "note", what)
+    val choice = Choice(this)
+    submit(start) {
+        val erp = use(true, choice.picked)
+        if (erp.choices.isEmpty()) done(erp) else choice.ask(which, erp.choices)
+    }
+}
+
+/** A question that only comes up when ERPNext has several of something. */
+private class Choice(sheet: Element) {
+    private val place = sheet.el("div", "pills wrap")
+    var picked: String? = null
+        private set
+
+    fun ask(question: String, names: List<String>) {
+        place.textContent = ""
+        place.el("p", "note", question)
+        val pills = mutableListOf<HTMLElement>()
+        for (name in names) pills += place.button(name) {
+            picked = name
+            pills.forEach { it.classList.toggle("on", it.textContent == name) }
         }
     }
 }
@@ -1148,18 +1267,14 @@ private fun connectErpNext(team: Team, show: (ErpNext) -> Unit) = sheet("Connect
     val url = field("ERPNext address", mode = "url", hint = "https://shop.example.com")
     val key = field("API key")
     val secret = field("API secret")
-    val choice = el("div", "pills wrap")
-    var company: String? = null
+    val choice = Choice(this)
     submit("Connect") {
-        val erp = erpConnect(team, url.value, key.value, secret.value, company)
-        if (erp.companies.isEmpty()) { close(); show(erp); toast("Connected to ${erp.company}"); return@submit }
-        choice.textContent = ""
-        choice.el("p", "note", "Which company is this shop?")
-        val pills = mutableListOf<HTMLElement>()
-        for (c in erp.companies) pills += choice.button(c) {
-            company = c
-            pills.forEach { it.classList.toggle("on", it.textContent == c) }
-        }
+        val erp = erpConnect(team, url.value, key.value, secret.value, choice.picked)
+        if (erp.choices.isNotEmpty()) return@submit choice.ask("Which company is this shop?", erp.choices)
+        close()
+        show(erp)
+        sharer.soon(0)
+        toast("Connected to ${erp.company}")
     }
     url.focus()
 }
@@ -1217,7 +1332,7 @@ private fun joinSharing() = sheet("Join a shop") { close ->
     val phone = field("Name of this phone", hint = "Waiter")
     if (shop.items.isNotEmpty() || shop.sales.isNotEmpty())
         el("p", "note", "This phone's ${items(shop.items.size)} and ${sales(shop.sales.size)} are added to the shop. Count your stock again after joining.")
-    submit("Join") { enterTeam(joinTeam(code.value, phone.value)); close(); render(); toast("Joined ${team!!.shop}") }
+    submit("Join") { enterTeam(joinTeam(code.value, phone.value, currency.takeIf { shop.sales.isNotEmpty() })); close(); render(); toast("Joined ${team!!.shop}") }
     code.focus()
 }
 
@@ -1297,7 +1412,7 @@ private fun Element.restoreButton(cls: String) {
 private suspend fun backup() {
     val at = Date.now().toLong()
     val rows = db.run(SHOP_TABLES.map { Sql(it, "SELECT * FROM $it") })
-    val text = toJson(mapOf("app" to "Mii POS", "version" to 1, "erpnext" to erpnextDocs(shop, ::localDateTime), "tables" to SHOP_TABLES.zip(rows).toMap()))
+    val text = toJson(mapOf("app" to "Mii POS", "version" to 1, "currency" to currency, "erpnext" to erpnextDocs(shop, ::localDateTime), "tables" to SHOP_TABLES.zip(rows).toMap()))
     if (saveFile("mii-pos-${localDateTime(at).first}.json", "application/json", text)) {
         lastBackup = at
         render()
@@ -1306,14 +1421,14 @@ private suspend fun backup() {
 
 /** Reads the file fully before asking, so a bad file can never replace good data. */
 private suspend fun restore(text: String) {
-    val next = try {
+    val (next, money) = try {
         val data = JSON.parse<dynamic>(text)
-        shopFrom(SHOP_TABLES.map { t -> (data.tables[t] ?: arrayOf<Any>()).unsafeCast<Array<Array<Any?>>>().map { it.toList() } })
+        shopFrom(SHOP_TABLES.map { t -> (data.tables[t] ?: arrayOf<Any>()).unsafeCast<Array<Array<Any?>>>().map { it.toList() } }) to (data.currency as String? ?: HOME_CURRENCY)
     } catch (e: Throwable) {
         throw IllegalArgumentException("That file is not a Mii POS backup")
     }
     sheet("Replace everything?") { close ->
         el("p", text = "${items(shop.items.size)} and ${sales(shop.sales.size)} here become ${items(next.items.size)} and ${sales(next.sales.size)} from the backup.")
-        submit("Replace") { save(next); customerId = WALK_IN; close(); render(); toast("Backup restored") }
+        submit("Replace") { save(next); setRules(Rules(money)); customerId = WALK_IN; close(); render(); toast("Backup restored") }
     }
 }

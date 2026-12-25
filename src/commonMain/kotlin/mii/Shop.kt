@@ -1,9 +1,9 @@
 package mii
 
-/** Money is whole ngwee (1/100 kwacha), so totals never pick up rounding errors. */
+/** Money is in hundredths: ngwee, cents. It is a whole number, so totals never pick up rounding errors. */
 typealias Money = Long
 
-const val APP_VERSION = "0.6.4"
+const val APP_VERSION = "0.7.0"
 
 const val WALK_IN = "walk-in"
 
@@ -295,6 +295,9 @@ data class Shop(
 
     fun lastOpening(code: String): Opening? = openings.values.filter { it.code == code }.maxByOrNull { it.at }
 
+    /** The items whose stock was ever counted. With ERPNext's stock, only what it keeps count of. */
+    val counted: Set<String> get() = openings.values.map { it.code }.toSet()
+
     /**
      * Opening, sold and balance per item. Sold counts from the last stock count. An item that was
      * never counted starts at 0. Open sales count as sold: the food has already left the kitchen.
@@ -331,12 +334,12 @@ fun formatMoney(m: Money): String {
     val abs = if (m < 0) -m else m
     val whole = (abs / 100).toString().reversed().chunked(3).joinToString(",").reversed()
     val cents = abs % 100
-    return (if (m < 0) "-" else "") + "K" + whole + if (cents == 0L) "" else "." + cents.toString().padStart(2, '0')
+    return (if (m < 0) "-" else "") + moneySign + whole + if (cents == 0L) "" else "." + cents.toString().padStart(2, '0')
 }
 
 /** Reads "25", "25.5" or "1,250.00". Returns null for anything else. */
 fun parseMoney(text: String): Money? {
-    val clean = text.trim().removePrefix("K").replace(",", "").trim()
+    val clean = text.trim().removePrefix(moneySign.trim()).replace(",", "").trim()
     if (!Regex("""\d{1,9}(\.\d{1,2})?""").matches(clean)) return null
     val parts = clean.split(".")
     return parts[0].toLong() * 100 + (parts.getOrNull(1)?.padEnd(2, '0')?.toLong() ?: 0)

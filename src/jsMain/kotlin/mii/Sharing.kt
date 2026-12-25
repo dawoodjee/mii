@@ -31,9 +31,18 @@ private suspend fun ask(method: String, token: String? = null, body: Map<String,
 
 private fun teamFrom(answer: dynamic) = Team(answer.shop as String, answer.phone as String, answer.token as String)
 
-suspend fun startTeam(shop: String, phone: String): Team = teamFrom(ask("start", body = mapOf("shop" to shop, "phone" to phone)))
+suspend fun startTeam(shop: String, phone: String): Team =
+    teamFrom(ask("start", body = mapOf("shop" to shop, "phone" to phone, "currency" to currency)))
 
-suspend fun joinTeam(code: String, phone: String): Team = teamFrom(ask("join", body = mapOf("code" to code, "phone" to phone)))
+/** [currency] is only given by a phone that brings its own sales: they can't change to another one. */
+suspend fun joinTeam(code: String, phone: String, currency: String?): Team =
+    teamFrom(ask("join", body = mapOf("code" to code, "phone" to phone, "currency" to currency)))
+
+suspend fun shopCurrency(team: Team, code: String): Rules = rulesFrom(ask("set_currency", team.token, mapOf("currency" to code)))!!
+
+/** Null from a server that is older than this app. */
+private fun rulesFrom(settings: dynamic): Rules? =
+    if (settings == null) null else Rules(settings.currency as String, settings.items == true, settings.stock == true)
 
 suspend fun inviteCode(team: Team): String = ask("invite", team.token).code as String
 
@@ -50,18 +59,22 @@ suspend fun teamPhones(team: Team): List<TeamPhone> =
 
 class ErpRefusal(val kind: String, val id: String, val error: String)
 
-/** The shop's own ERPNext, as the server sees it. [companies] is only filled when the person has to choose one. */
+/**
+ * The shop's own ERPNext, as the server sees it. [here] is true when the server itself has one. [priceList] and [warehouse]
+ * are only there when they are used. [choices] is only filled when the person has to choose one of them.
+ */
 class ErpNext(
-    val connected: Boolean, val url: String, val company: String, val problem: String?,
-    val sent: Int?, val waiting: Int, val failed: List<ErpRefusal>, val companies: List<String>,
+    val connected: Boolean, val here: Boolean, val url: String, val company: String, val problem: String?,
+    val sent: Int?, val waiting: Int, val failed: List<ErpRefusal>, val priceList: String?, val warehouse: String?, val choices: List<String>,
 )
 
 private suspend fun erpnext(team: Team, method: String, body: Map<String, Any?> = emptyMap()): ErpNext {
     val a = ask(method, team.token, body)
     return ErpNext(
-        a.connected == true, (a.url ?: "") as String, (a.company ?: "") as String, a.problem as String?, a.sent as Int?, (a.waiting ?: 0) as Int,
+        a.connected == true, a.here == true, (a.url ?: "") as String, (a.company ?: "") as String, a.problem as String?, a.sent as Int?, (a.waiting ?: 0) as Int,
         ((a.failed ?: emptyArray<dynamic>()) as Array<dynamic>).map { ErpRefusal(it.kind as String, it.id as String, it.error as String) },
-        ((a.companies ?: emptyArray<String>()) as Array<String>).toList(),
+        a.price_list as String?, a.warehouse as String?,
+        ((a.companies ?: a.price_lists ?: a.warehouses ?: emptyArray<String>()) as Array<String>).toList(),
     )
 }
 
@@ -72,12 +85,18 @@ suspend fun erpConnect(team: Team, url: String, key: String, secret: String, com
     mapOf("url" to url, "key" to key, "secret" to secret, "company" to company, "zone" to js("Intl.DateTimeFormat().resolvedOptions().timeZone")),
 )
 
+/** Lets ERPNext decide the items and prices, from the price list [name], or no longer. */
+suspend fun erpItems(team: Team, on: Boolean, name: String?) = erpnext(team, "use_erpnext", mapOf("items" to on, "price_list" to name))
+
+/** Takes what is sold out of ERPNext's stock, in the warehouse [name], or no longer. */
+suspend fun erpStock(team: Team, on: Boolean, name: String?) = erpnext(team, "use_erpnext", mapOf("stock" to on, "warehouse" to name))
+
 suspend fun erpRetry(team: Team) = erpnext(team, "retry_erpnext")
 
 suspend fun erpDisconnect(team: Team) = erpnext(team, "disconnect_erpnext")
 
 /** [forgetUsers] names the last time someone removed the users of this phone on the server, if ever. */
-class Answer(val accepted: Map<Key, String>, val records: List<Remote>, val cursor: String, val more: Boolean, val forgetUsers: String?)
+class Answer(val accepted: Map<Key, String>, val records: List<Remote>, val cursor: String, val more: Boolean, val forgetUsers: String?, val rules: Rules?)
 
 suspend fun exchange(team: Team, cursor: String, out: List<Outgoing>): Answer {
     val changes = out.map { mapOf("kind" to it.key.kind, "id" to it.key.id, "rev" to (it.rev ?: "0"), "change" to it.change, "doc" to it.doc) }
@@ -86,7 +105,7 @@ suspend fun exchange(team: Team, cursor: String, out: List<Outgoing>): Answer {
     return Answer(
         (answer.accepted as Array<dynamic>).associate { key(it) to "${it.rev}" },
         (answer.records as Array<dynamic>).map { Remote(key(it), "${it.rev}", docFrom(it.doc), it.yours as String?) },
-        "${answer.cursor}", answer.more as Boolean, answer.forget_users as String?,
+        "${answer.cursor}", answer.more as Boolean, answer.forget_users as String?, rulesFrom(answer.settings),
     )
 }
 

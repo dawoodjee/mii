@@ -15,3 +15,17 @@ folder above fills `mii/phone_app`), put this folder in `apps/mii` of the bench,
 
 The phones do the joining of changes (see `src/commonMain/kotlin/mii/Sync.kt`). The server only makes sure that a change
 started from the latest version, and refuses it otherwise.
+
+## With ERPNext
+
+A shop can use an ERPNext it already has. Sales arrive there as Sales Invoices and Payment Entries. If the shop wants, two
+things come back to the phones:
+
+- **Items and prices**: everything with a price in one selling price list, with the customers and the payment methods that
+  have an account for the company. ERPNext then decides; the phones can only change a photo or hide an item.
+- **Stock** of one warehouse. Every sale from then on is taken out of it, and the phones show what is left.
+
+On the same site: Mii Settings, choose the shop, ERPNext. It works with the rights of the user who connects it, without an
+API key. On another site: on a phone, More, ERPNext, with an API key. ERPNext is asked for news every five minutes, after
+"Check now", and for the items of each sale. The shop's currency becomes the company's, unless the shop already has sales in
+another one.
