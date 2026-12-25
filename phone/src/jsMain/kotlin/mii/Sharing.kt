@@ -168,7 +168,8 @@ class Sharer(private val round: suspend () -> Boolean) {
     private fun finish(error: String?, wait: Int) {
         running = false
         problem = error
-        if (visible) soon(if (again && error == null) 0 else wait)
+        // Something new to send, or the internet came back while this round was failing: don't wait long to try again.
+        if (visible) soon(if (!again) wait else if (error == null) 0 else 1_000)
         onStatus()
     }
 }

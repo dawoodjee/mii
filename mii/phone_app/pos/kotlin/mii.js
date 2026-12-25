@@ -16236,7 +16236,7 @@ function finish_0($this, error, wait) {
   $this.bq_1 = false;
   $this.yp_1 = error;
   if (_get_visible__9o6k2p($this)) {
-    $this.eq($this.cq_1 && error == null ? 0 : wait);
+    $this.eq(!$this.cq_1 ? wait : error == null ? 0 : 1000);
   }
   $this.aq_1();
 }
