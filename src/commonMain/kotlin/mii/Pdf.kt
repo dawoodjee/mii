@@ -172,9 +172,11 @@ fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, until: Long 
 
     fun sales(title: String, list: List<Sale>, note: (Sale) -> String) {
         if (list.isEmpty()) return
+        fun height(sale: Sale) = 46 + sale.lines.size * 17
+        pdf.keep(minOf(700, 50 + height(list.first()))) // a heading never stands alone at the foot of a page
         heading(title)
         for (sale in list) {
-            pdf.keep(minOf(700, 46 + sale.lines.size * 17))
+            pdf.keep(minOf(700, height(sale)))
             pdf.line(name(sale), formatMoney(sale.total), bold = true)
             pdf.line(note(sale), size = 11, quiet = true)
             for (l in sale.lines) pdf.line("${l.qty} x ${l.name}", formatMoney(l.amount), size = 11)
