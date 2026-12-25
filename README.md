@@ -6,6 +6,7 @@ internet, and keeps its data in SQLite on the phone.
 - `src/commonMain`: the rules (sales, stock, storage, ERPNext format). No browser code, so native apps can reuse it.
 - `src/jsMain`: the screens.
 - `web`: page, styles, SQLite worker and offline worker.
+- `server`: the Frappe app, which lets phones share a shop and can serve the phone app on any Frappe site.
 - `site`: what the website needs around the app. `index.html` is the landing page and `opener.html` is the page at `/pos`.
 - `scripts`: `logo.py` draws the logo and the icons and `shots.mjs` takes the landing page's screenshots.
 - `e2e`: full sales in a phone-sized browser, including one with no internet.
@@ -27,6 +28,5 @@ contents of `site/index.html` in the home page and `site/opener.html` in the pag
 
 ## Limits
 
-- One phone. Phones do not share sales until ERPNext sync exists.
-- The data is only on that phone. Use More > Save backup every day.
+- Until a shop is shared (More > Share this shop), its data is only on that phone. Save a backup every day.
 - The PIN tells users apart. It does not encrypt anything.

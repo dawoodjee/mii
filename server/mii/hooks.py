@@ -6,3 +6,5 @@ app_email = "hello@example.com"
 app_license = "Proprietary"
 
 scheduler_events = {"cron": {"*/5 * * * *": ["mii.erpnext.send_all"]}}
+
+page_renderer = ["mii.pages.PhoneApp"]

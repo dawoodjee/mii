@@ -1180,7 +1180,7 @@ private fun recovery(): Unit = sheet("Recovery code") { close ->
     el("p", "note", "Lost your phone? Enter this on a new one under Join with a code. Keep it private: it opens your shop.")
     var text = ""
     submit("Send it to myself") {
-        if (text.isNotEmpty() && sendText("mii-recovery-code.txt", "Recovery code of ${team.shop} for Mii POS (mii.bantoo.app/pos): $text")) close()
+        if (text.isNotEmpty() && sendText("mii-recovery-code.txt", "Recovery code of ${team.shop} for Mii POS (${window.location.host}/pos): $text")) close()
     }
     launch({ place.textContent = ""; toast(it.message ?: "That did not work") }) {
         text = recoveryCode(team).chunked(4).joinToString(" ")
@@ -1204,7 +1204,7 @@ private fun offerSafety() {
 
 private fun startSharing(title: String = "Share this shop", why: String? = null) = sheet(title) { close ->
     if (why != null) el("p", text = why)
-    el("p", "note", "Items and sales are copied to mii.bantoo.app. Other phones can join.")
+    el("p", "note", "Items and sales are copied to ${window.location.host}. Other phones can join.")
     val name = field("Shop name")
     val phone = field("Name of this phone", hint = "Till")
     submit("Start sharing") { enterTeam(startTeam(name.value, phone.value)); close(); render(); recovery() }
