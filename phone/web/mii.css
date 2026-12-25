@@ -105,7 +105,8 @@ td { font-size: min(15px, 3.8vw); }
 .field input:disabled { background: var(--side); color: var(--quiet); }
 .photo { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; } .photo > span { flex: 0 0 100%; }
 /* Save stays in sight above the keyboard. */
-.panel > [type=submit] { position: sticky; bottom: 0; z-index: 1; } .panel input { scroll-margin-bottom: 72px; }
+.panel > [type=submit] { position: sticky; bottom: 0; z-index: 1; } .typing .panel > [type=submit] { bottom: 10px; box-shadow: 0 10px 0 var(--page); }
+.two { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; } .panel input { scroll-margin-bottom: 72px; }
 .list + .link { margin-top: 8px; }
 .preview { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; }
 .dots { display: flex; gap: 14px; justify-content: center; padding: 8px; }

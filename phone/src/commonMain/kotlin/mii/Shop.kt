@@ -3,7 +3,7 @@ package mii
 /** Money is in hundredths: ngwee, cents. It is a whole number, so totals never pick up rounding errors. */
 typealias Money = Long
 
-const val APP_VERSION = "0.7.0"
+const val APP_VERSION = "0.8.0"
 
 const val WALK_IN = "walk-in"
 

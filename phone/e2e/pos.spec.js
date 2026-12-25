@@ -593,6 +593,23 @@ test('the next field is always in sight above Save while typing', async ({ page 
   }
 });
 
+test('typing a category replaces the one of the item before', async ({ page }) => {
+  await start(page);
+  await button(page, 'Add item').click();
+  await page.getByLabel('Item name').fill('Coke');
+  await page.getByLabel('Selling price').fill('20');
+  await page.getByLabel('Category').fill('Drinks');
+  await button(page, 'Save and add another').click();
+  await expect(page.getByLabel('Item name')).toHaveValue('');
+  await expect(page.getByLabel('Category')).toHaveValue('Drinks');
+  await page.getByLabel('Selling price').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Food');
+  await expect(page.getByLabel('Category')).toHaveValue('Food');
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Unit')).toBeFocused();
+});
+
 test('the report puts paid and unpaid next to each other, with a sub-total for each sales person', async ({ page }) => {
   await menu(page);
   const sellAs = async (...taps) => { await button(page, 'Sell').click(); for (const name of taps) await tile(page, name).click(); await button(page, 'Pay').click(); };

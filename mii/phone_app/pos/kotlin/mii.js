@@ -6268,7 +6268,7 @@ function followKeyboard() {
   }
   var view = tmp;
   var tmp_0 = document;
-  tmp_0.addEventListener('focusin', followKeyboard$lambda, true);
+  tmp_0.addEventListener('focusin', followKeyboard$lambda(view), true);
   view.addEventListener('resize', followKeyboard$lambda_0(view));
   view.addEventListener('scroll', followKeyboard$lambda_1(view));
   var tmp_1 = window;
@@ -6354,7 +6354,7 @@ function use() {
     tmp$ret$3 = null;
   }
   var tmp0_elvis_lhs = tmp$ret$3;
-  return mapOf([to('device', tmp0_elvis_lhs == null ? 'Other' : tmp0_elvis_lhs), to('version', '0.7.0'), to('counts', get_counting())]);
+  return mapOf([to('device', tmp0_elvis_lhs == null ? 'Other' : tmp0_elvis_lhs), to('version', '0.8.0'), to('counts', get_counting())]);
 }
 function setRules(new_0, $completion) {
   var tmp = new $setRulesCOROUTINE$(new_0, $completion);
@@ -7515,20 +7515,31 @@ function followKeyboard$fit(view) {
     document.activeElement.scrollIntoView({block: 'center'});
   }
 }
-function followKeyboard$lambda(e) {
-  _init_properties_Main_kt__xi25uv();
-  var field = e.target;
-  var tmp;
-  if (field instanceof HTMLInputElement) {
-    tmp = !(field.closest('.panel') == null);
-  } else {
-    tmp = false;
-  }
-  if (tmp) {
-    // Inline function 'kotlin.js.asDynamic' call
-    field.scrollIntoView({block: 'center'});
-  }
-  return Unit_instance;
+function followKeyboard$lambda$lambda($view) {
+  return function () {
+    followKeyboard$fit($view);
+    return Unit_instance;
+  };
+}
+function followKeyboard$lambda($view) {
+  return function (e) {
+    var field = e.target;
+    var tmp;
+    var tmp_0;
+    if (field instanceof HTMLInputElement) {
+      tmp_0 = !(field.closest('.panel') == null);
+    } else {
+      tmp_0 = false;
+    }
+    if (tmp_0) {
+      // Inline function 'kotlin.js.asDynamic' call
+      field.scrollIntoView({block: 'center'});
+      tmp = Unit_instance;
+    }
+    var tmp_1 = window;
+    tmp_1.setTimeout(followKeyboard$lambda$lambda($view), 400);
+    return Unit_instance;
+  };
 }
 function followKeyboard$lambda_0($view) {
   return function () {
@@ -10738,7 +10749,13 @@ function editItem$lambda$lambda($category) {
     return Unit_instance;
   };
 }
-function editItem$lambda$lambda_0($code, $name) {
+function editItem$lambda$lambda_0($category) {
+  return function (it) {
+    $category.select();
+    return Unit_instance;
+  };
+}
+function editItem$lambda$lambda_1($code, $name) {
   return function (it) {
     // Inline function 'kotlin.text.trim' call
     var this_0 = $name.value;
@@ -10852,7 +10869,7 @@ function editItem$lambda$lambda$lambda_2($file, $image, $preview, $choose) {
     return tmp_0;
   };
 }
-function editItem$lambda$lambda_1($image) {
+function editItem$lambda$lambda_2($image) {
   return function ($this$el) {
     el($this$el, 'span', VOID, 'Photo');
     var preview = el($this$el, 'img', 'preview', VOID, editItem$lambda$lambda$lambda_0($image));
@@ -11006,7 +11023,7 @@ function editItem$lambda$lambda$slambda_0($item, $name, $category, $uom, $price,
     return i.bs($completion);
   }, 0);
 }
-function editItem$lambda$lambda_2($item, $name, $category, $uom, $price, $image, $opening, $order) {
+function editItem$lambda$lambda_3($item, $name, $category, $uom, $price, $image, $opening, $order) {
   return function () {
     act(editItem$lambda$lambda$slambda_0($item, $name, $category, $uom, $price, $image, $opening, $order, null));
     return Unit_instance;
@@ -11075,7 +11092,7 @@ function editItem$lambda$lambda$slambda_2($item, $close, $name, $category, $uom,
     return i.bs($completion);
   }, 0);
 }
-function editItem$lambda$lambda_3($item, $close, $name, $category, $uom, $price, $image, $opening, $order) {
+function editItem$lambda$lambda_4($item, $close, $name, $category, $uom, $price, $image, $opening, $order) {
   return function () {
     act(editItem$lambda$lambda$slambda_2($item, $close, $name, $category, $uom, $price, $image, $opening, $order, null));
     return Unit_instance;
@@ -11173,17 +11190,23 @@ function editItem$lambda($item) {
     }
     var tmp5_elvis_lhs = tmp_0;
     var price = field($this$sheet, 'Selling price', tmp5_elvis_lhs == null ? '' : tmp5_elvis_lhs, 'decimal');
+    var both = el($this$sheet, 'div', 'two');
     var tmp6_safe_receiver = $item;
     var tmp7_elvis_lhs = tmp6_safe_receiver == null ? null : tmp6_safe_receiver.fe_1;
-    var category = field($this$sheet, 'Category', tmp7_elvis_lhs == null ? get_lastCategory() : tmp7_elvis_lhs, VOID, 'Drinks, Food');
+    var category = field(both, 'Category', tmp7_elvis_lhs == null ? get_lastCategory() : tmp7_elvis_lhs, VOID, 'Drinks, Food');
+    var tmp8_safe_receiver = $item;
+    var tmp9_elvis_lhs = tmp8_safe_receiver == null ? null : tmp8_safe_receiver.ge_1;
+    var uom = field(both, 'Unit', tmp9_elvis_lhs == null ? 'Nos' : tmp9_elvis_lhs);
     var tmp_1;
     if (!theirs) {
       el($this$sheet, 'div', 'pills', VOID, editItem$lambda$lambda(category));
       tmp_1 = Unit_instance;
     }
-    var tmp8_safe_receiver = $item;
-    var tmp9_elvis_lhs = tmp8_safe_receiver == null ? null : tmp8_safe_receiver.ge_1;
-    var uom = field($this$sheet, 'Unit', tmp9_elvis_lhs == null ? 'Nos' : tmp9_elvis_lhs);
+    var tmp_2;
+    if ($item == null) {
+      category.onfocus = editItem$lambda$lambda_0(category);
+      tmp_2 = Unit_instance;
+    }
     var _iterator__ex2g4s = listOf([name, price, category, uom]).g();
     while (_iterator__ex2g4s.h()) {
       var it = _iterator__ex2g4s.i();
@@ -11196,23 +11219,23 @@ function editItem$lambda($item) {
     var tmp11_elvis_lhs = tmp10_safe_receiver == null ? null : tmp10_safe_receiver.de_1;
     var code = field($this$sheet, 'Item code (same as the name)', tmp11_elvis_lhs == null ? '' : tmp11_elvis_lhs);
     code.disabled = true;
-    var tmp_2;
+    var tmp_3;
     if ($item == null) {
-      name.oninput = editItem$lambda$lambda_0(code, name);
-      tmp_2 = Unit_instance;
+      name.oninput = editItem$lambda$lambda_1(code, name);
+      tmp_3 = Unit_instance;
     }
-    el($this$sheet, 'div', 'field photo', VOID, editItem$lambda$lambda_1(image));
+    el($this$sheet, 'div', 'field photo', VOID, editItem$lambda$lambda_2(image));
     submit($this$sheet, 'Save', editItem$lambda$slambda_0(close, $item, name, category, uom, price, image, opening, order, null));
     if ($item == null) {
-      button($this$sheet, 'Save and add another', 'pill wide', VOID, editItem$lambda$lambda_2($item, name, category, uom, price, image, opening, order));
+      button($this$sheet, 'Save and add another', 'pill wide', VOID, editItem$lambda$lambda_3($item, name, category, uom, price, image, opening, order));
     } else {
-      var tmp_3 = $item.je_1 ? 'Show in menu' : 'Hide from menu';
-      button($this$sheet, tmp_3, 'link wide', VOID, editItem$lambda$lambda_3($item, close, name, category, uom, price, image, opening, order));
+      var tmp_4 = $item.je_1 ? 'Show in menu' : 'Hide from menu';
+      button($this$sheet, tmp_4, 'link wide', VOID, editItem$lambda$lambda_4($item, close, name, category, uom, price, image, opening, order));
     }
-    var tmp_4;
+    var tmp_5;
     if ($item == null) {
       name.focus();
-      tmp_4 = Unit_instance;
+      tmp_5 = Unit_instance;
     }
     return Unit_instance;
   };
@@ -12248,7 +12271,7 @@ function more$lambda_0($this$page) {
   if (get_inIphoneBrowser()) {
     el($this$page, 'p', 'note', 'The Home Screen app starts empty. To move there, save a backup here and restore it there.');
   }
-  el($this$page, 'p', 'note version', 'Mii POS 0.7.0');
+  el($this$page, 'p', 'note version', 'Mii POS 0.8.0');
   if (!get_updateReady() && get_worker() != null) {
     button($this$page, 'Check for updates', 'link updates', VOID, more$lambda$lambda_7);
   }
@@ -12787,7 +12810,15 @@ protoOf(choosePlan$lambda$slambda).j7 = function () {
             el(this.k19_1, 'p', 'note', 'The private plans have no price yet.' + tmp_1);
           }
 
-          el(this.k19_1, 'p', 'note', 'We use it to improve Mii and to learn how shops sell. Tell your customers if you agree to their names being used. You can change your plan at any time, or stop sharing.');
+          var tmp_2;
+          var this_1 = offers_0.o19_1;
+          if (charSequenceLength(this_1) === 0) {
+            tmp_2 = '';
+          } else {
+            tmp_2 = ' To stop without paying, write to ' + offers_0.o19_1 + '.';
+          }
+
+          el(this.k19_1, 'p', 'note', 'We use it to improve Mii and to learn how shops sell. Tell your customers if you agree to their names being used. You can change your plan at any time.' + tmp_2);
           el(this.k19_1, 'a', 'link', 'Privacy page', choosePlan$lambda$slambda$lambda_0);
           return Unit_instance;
         case 2:

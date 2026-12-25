@@ -69,6 +69,7 @@ private fun followKeyboard() {
     document.addEventListener("focusin", { e ->
         val field = e.target
         if (field is HTMLInputElement && field.closest(".panel") != null) field.asDynamic().scrollIntoView(js("({ block: 'center' })"))
+        window.setTimeout({ fit() }, 400) // the bar above the keyboard can come after the last message about its size
     }, true)
     view.addEventListener("resize") { fit() }
     view.addEventListener("scroll") { fit() }
@@ -851,11 +852,14 @@ private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { clos
     if (theirs) el("p", "note", "Name, price, category and unit come from ERPNext. Change them there.")
     val name = field("Item name", item?.name ?: "", hint = "Coke 500ml, Chicken & Chips")
     val price = field("Selling price", item?.let { priceText(it.price) } ?: "", "decimal")
-    val category = field("Category", item?.group ?: lastCategory, hint = "Drinks, Food")
-    if (!theirs) el("div", "pills") { // one row, so that Unit stays near enough for the keyboard's Next arrow
+    // Next to each other, because an iPhone's Next arrow skipped Unit when the categories were between them.
+    val both = el("div", "two")
+    val category = both.field("Category", item?.group ?: lastCategory, hint = "Drinks, Food")
+    val uom = both.field("Unit", item?.uom ?: "Nos")
+    if (!theirs) el("div", "pills") {
         for (g in (shop.groups + listOf("Drinks", "Food")).distinct()) button(g) { category.value = g }
     }
-    val uom = field("Unit", item?.uom ?: "Nos")
+    if (item == null) category.onfocus = { category.select() } // typing replaces the category of the item before
     for (it in listOf(name, price, category, uom)) it.disabled = theirs
     val counts = item == null && !rules.stock
     val opening = if (counts) field("Opening stock (optional)", mode = "numeric", hint = "How many you have now") else null
@@ -1152,7 +1156,7 @@ private fun choosePlan(): Unit = sheet("Privacy and support") { close ->
             }
         }
         if (offers.plans.all { it.free }) place.el("p", "note", "The private plans have no price yet." + if (offers.contact.isEmpty()) "" else " Write to ${offers.contact}.")
-        place.el("p", "note", "We use it to improve Mii and to learn how shops sell. Tell your customers if you agree to their names being used. You can change your plan at any time, or stop sharing.")
+        place.el("p", "note", "We use it to improve Mii and to learn how shops sell. Tell your customers if you agree to their names being used. You can change your plan at any time." + if (offers.contact.isEmpty()) "" else " To stop without paying, write to ${offers.contact}.")
         place.el("a", "link", "Privacy page") { setAttribute("href", "/privacy"); setAttribute("target", "_blank") }
     }
     button("Not now", "link wide") { close() }
