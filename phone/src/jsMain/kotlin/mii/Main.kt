@@ -59,6 +59,8 @@ private fun followKeyboard() {
         style.setProperty("--view-height", "${view.height}px")
         val below = document.documentElement!!.clientHeight - (view.offsetTop as Double) - (view.height as Double)
         style.setProperty("--view-bottom", "${maxOf(0.0, below)}px")
+        // On a small iPhone a floating Save would hide the next field, and the Next arrow then stops there.
+        document.documentElement!!.classList.toggle("tight", typing && (view.height as Double) < 400)
         if (document.documentElement!!.classList.toggle("typing", typing) && document.activeElement is HTMLInputElement) {
             document.activeElement.asDynamic().scrollIntoView(js("({ block: 'start' })"))
         }
@@ -78,7 +80,32 @@ private fun followKeyboard() {
     fit()
 }
 
+/**
+ * The picture an iPhone shows while the app starts from the Home Screen, instead of a blank screen. It has to have exactly
+ * the size of the screen, and the iPhone takes it along when the icon is added.
+ */
+private fun launchPicture() {
+    if (device() != "iPhone") return
+    val ratio = window.devicePixelRatio
+    val logo = document.createElement("img") as HTMLImageElement
+    logo.onload = {
+        val canvas = document.createElement("canvas") as HTMLCanvasElement
+        canvas.width = (window.screen.width * ratio).toInt()
+        canvas.height = (window.screen.height * ratio).toInt()
+        val draw = canvas.getContext("2d") as CanvasRenderingContext2D
+        draw.fillStyle = "#fafcf7"
+        draw.fillRect(0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
+        draw.drawImage(logo, canvas.width / 2 - 72 * ratio, canvas.height / 2 - 40 * ratio, 144 * ratio, 80 * ratio)
+        document.head!!.el("link") {
+            setAttribute("rel", "apple-touch-startup-image")
+            setAttribute("href", canvas.toDataURL("image/png"))
+        }
+    }
+    logo.src = "/pos/mii-moss.webp"
+}
+
 fun main() = launch(::fatal) {
+    launchPicture()
     followKeyboard()
     watchFingers()
     watchClock()
@@ -1356,7 +1383,7 @@ private fun connectErpNext(team: Team, show: (ErpNext) -> Unit) = sheet("Connect
     el("p", "note", "In ERPNext: your user, Settings, API Access, Generate Keys. The user must be allowed to make items, customers, invoices and payments.")
     val url = field("ERPNext address", mode = "url", hint = "https://shop.example.com")
     val key = field("API key")
-    val secret = field("API secret").apply { className = "secret" } // a password field would make iPhones offer to save it
+    val secret = field("API secret") // readable, because an iPhone offers to save anything shown as dots as a password
     val choice = Choice(this)
     submit("Connect") {
         val erp = erpConnect(team, url.value, key.value, secret.value, choice.picked)

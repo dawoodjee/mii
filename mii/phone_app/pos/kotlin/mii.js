@@ -6275,6 +6275,16 @@ function followKeyboard() {
   tmp_1.addEventListener('scroll', followKeyboard$lambda_2(view));
   followKeyboard$fit(view);
 }
+function launchPicture() {
+  _init_properties_Main_kt__xi25uv();
+  if (!(device() === 'iPhone'))
+    return Unit_instance;
+  var ratio = window.devicePixelRatio;
+  var tmp = document.createElement('img');
+  var logo = tmp instanceof HTMLImageElement ? tmp : THROW_CCE();
+  logo.onload = launchPicture$lambda(ratio, logo);
+  logo.src = '/pos/mii-moss.webp';
+}
 function main() {
   _init_properties_Main_kt__xi25uv();
   var tmp = fatal$ref();
@@ -7506,14 +7516,23 @@ function followKeyboard$fit(view) {
   // Inline function 'kotlin.comparisons.maxOf' call
   var tmp$ret$0 = Math.max(0.0, below);
   style.setProperty('--view-bottom', '' + tmp$ret$0 + 'px');
-  var tmp_7;
-  if (ensureNotNull(document.documentElement).classList.toggle('typing', typing)) {
-    var tmp_8 = document.activeElement;
-    tmp_7 = tmp_8 instanceof HTMLInputElement;
+  var tmp_7 = ensureNotNull(document.documentElement).classList;
+  var tmp_8;
+  if (typing) {
+    var tmp_9 = view.height;
+    tmp_8 = ((!(tmp_9 == null) ? typeof tmp_9 === 'number' : false) ? tmp_9 : THROW_CCE()) < 400;
   } else {
-    tmp_7 = false;
+    tmp_8 = false;
   }
-  if (tmp_7) {
+  tmp_7.toggle('tight', tmp_8);
+  var tmp_10;
+  if (ensureNotNull(document.documentElement).classList.toggle('typing', typing)) {
+    var tmp_11 = document.activeElement;
+    tmp_10 = tmp_11 instanceof HTMLInputElement;
+  } else {
+    tmp_10 = false;
+  }
+  if (tmp_10) {
     // Inline function 'kotlin.js.asDynamic' call
     document.activeElement.scrollIntoView({block: 'start'});
   }
@@ -7560,6 +7579,28 @@ function followKeyboard$lambda_2($view) {
   return function (it) {
     followKeyboard$fit($view);
     return Unit_instance;
+  };
+}
+function launchPicture$lambda$lambda($canvas) {
+  return function ($this$el) {
+    $this$el.setAttribute('rel', 'apple-touch-startup-image');
+    $this$el.setAttribute('href', $canvas.toDataURL('image/png'));
+    return Unit_instance;
+  };
+}
+function launchPicture$lambda($ratio, $logo) {
+  return function (it) {
+    var tmp = document.createElement('canvas');
+    var canvas = tmp instanceof HTMLCanvasElement ? tmp : THROW_CCE();
+    canvas.width = numberToInt(window.screen.width * $ratio);
+    canvas.height = numberToInt(window.screen.height * $ratio);
+    var tmp_0 = canvas.getContext('2d');
+    var draw = tmp_0 instanceof CanvasRenderingContext2D ? tmp_0 : THROW_CCE();
+    draw.fillStyle = '#fafcf7';
+    draw.fillRect(0.0, 0.0, canvas.width, canvas.height);
+    draw.drawImage($logo, (canvas.width / 2 | 0) - 72 * $ratio, (canvas.height / 2 | 0) - 40 * $ratio, 144 * $ratio, 80 * $ratio);
+    var tmp_1 = ensureNotNull(document.head);
+    return el(tmp_1, 'link', VOID, VOID, launchPicture$lambda$lambda(canvas));
   };
 }
 function fatal$ref() {
@@ -7719,6 +7760,7 @@ protoOf(main$slambda).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 8;
+          launchPicture();
           followKeyboard();
           watchFingers();
           watchClock();
@@ -14034,10 +14076,7 @@ function connectErpNext$lambda($team, $show) {
     el($this$sheet, 'p', 'note', 'In ERPNext: your user, Settings, API Access, Generate Keys. The user must be allowed to make items, customers, invoices and payments.');
     var url = field($this$sheet, 'ERPNext address', VOID, 'url', 'https://shop.example.com');
     var key = field($this$sheet, 'API key');
-    // Inline function 'kotlin.apply' call
-    var this_0 = field($this$sheet, 'API secret');
-    this_0.className = 'secret';
-    var secret = this_0;
+    var secret = field($this$sheet, 'API secret');
     var choice = new Choice($this$sheet);
     submit($this$sheet, 'Connect', connectErpNext$lambda$slambda_0($team, url, key, secret, choice, close, $show, null));
     url.focus();

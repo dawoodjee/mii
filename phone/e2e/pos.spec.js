@@ -593,7 +593,7 @@ test('the next field is always in sight above Save while typing', async ({ page 
   }
 });
 
-for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844, 440]]) {
+for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844, 480]]) {
   test(`the arrows above the keyboard reach every field of a new item on a ${phone}`, async ({ page }) => {
     // An iPhone keeps the page as tall as it was and only tells how much the keyboard leaves.
     await page.addInitScript((free) => {
@@ -611,10 +611,12 @@ for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844,
     expect(await fields.count()).toBe(6);
     for (const [from, to] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 0]]) {
       await fields.nth(from).focus();
-      const reachable = await fields.nth(to).evaluate((next) => {
+      // The bar with the arrows can cover another 44 pixels that the iPhone does not tell about.
+      const reachable = await fields.nth(to).evaluate((next, bottom) => {
         const r = next.getBoundingClientRect();
-        return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === next;
-      });
+        const y = r.y + r.height / 2;
+        return y < bottom && document.elementFromPoint(r.x + r.width / 2, y) === next;
+      }, free - 44);
       expect(reachable, `from field ${from + 1} to ${to + 1}`).toBe(true);
     }
   });
