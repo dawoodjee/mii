@@ -48,6 +48,8 @@ private fun reload() = act { window.location.reload() }
 /** Keeps the app and its panels in the part of the screen that the keyboard leaves free. iPhones do not do this themselves. */
 private fun followKeyboard() {
     val view = window.asDynamic().visualViewport ?: return
+    // An iPhone puts a bar with arrows on top of the keyboard and does not always tell. The panels leave room for it (mii.css).
+    if (device() == "iPhone") document.documentElement!!.classList.add("iphone")
     fun fit() {
         if (view.scale as Double > 1.01) return // zoomed in by the user
         val typing = window.innerHeight - (view.height as Double) > 150
@@ -80,32 +82,7 @@ private fun followKeyboard() {
     fit()
 }
 
-/**
- * The picture an iPhone shows while the app starts from the Home Screen, instead of a blank screen. It has to have exactly
- * the size of the screen, and the iPhone takes it along when the icon is added.
- */
-private fun launchPicture() {
-    if (device() != "iPhone") return
-    val ratio = window.devicePixelRatio
-    val logo = document.createElement("img") as HTMLImageElement
-    logo.onload = {
-        val canvas = document.createElement("canvas") as HTMLCanvasElement
-        canvas.width = (window.screen.width * ratio).toInt()
-        canvas.height = (window.screen.height * ratio).toInt()
-        val draw = canvas.getContext("2d") as CanvasRenderingContext2D
-        draw.fillStyle = "#fafcf7"
-        draw.fillRect(0.0, 0.0, canvas.width.toDouble(), canvas.height.toDouble())
-        draw.drawImage(logo, canvas.width / 2 - 72 * ratio, canvas.height / 2 - 40 * ratio, 144 * ratio, 80 * ratio)
-        document.head!!.el("link") {
-            setAttribute("rel", "apple-touch-startup-image")
-            setAttribute("href", canvas.toDataURL("image/png"))
-        }
-    }
-    logo.src = "/pos/mii-moss.webp"
-}
-
 fun main() = launch(::fatal) {
-    launchPicture()
     followKeyboard()
     watchFingers()
     watchClock()

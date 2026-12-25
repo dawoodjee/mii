@@ -594,31 +594,52 @@ test('the next field is always in sight above Save while typing', async ({ page 
 });
 
 for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844, 480]]) {
-  test(`the arrows above the keyboard reach every field of a new item on a ${phone}`, async ({ page }) => {
-    // An iPhone keeps the page as tall as it was and only tells how much the keyboard leaves.
-    await page.addInitScript((free) => {
-      let keyboard = false;
-      const view = Object.assign(new EventTarget(), { scale: 1, offsetTop: 0 });
-      Object.defineProperty(view, 'height', { get: () => (keyboard ? free : window.innerHeight) });
-      Object.defineProperty(window, 'visualViewport', { value: view });
-      window.showKeyboard = () => { keyboard = true; view.dispatchEvent(new Event('resize')); };
-    }, free);
-    await page.setViewportSize({ width: 375, height });
-    await start(page);
-    await button(page, 'Add item').first().click();
-    await page.evaluate(() => window.showKeyboard());
-    const fields = page.getByRole('dialog').locator('input:enabled');
-    expect(await fields.count()).toBe(6);
-    for (const [from, to] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 0]]) {
-      await fields.nth(from).focus();
-      // The bar with the arrows can cover another 44 pixels that the iPhone does not tell about.
-      const reachable = await fields.nth(to).evaluate((next, bottom) => {
-        const r = next.getBoundingClientRect();
-        const y = r.y + r.height / 2;
-        return y < bottom && document.elementFromPoint(r.x + r.width / 2, y) === next;
-      }, free - 44);
-      expect(reachable, `from field ${from + 1} to ${to + 1}`).toBe(true);
-    }
+  // An iPhone keeps the page as tall as it was and only tells how much the keyboard leaves. It does not always count the
+  // bar with the arrows on top of it, which is another 44 pixels.
+  const inSight = (field) => field.evaluate((e, bottom) => {
+    const r = e.getBoundingClientRect();
+    return r.y + r.height / 2 < bottom && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e;
+  }, free - 44);
+  const showKeyboard = (page) => page.evaluate(() => window.showKeyboard());
+
+  test.describe(`with the keyboard of a ${phone}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript((free) => {
+        let keyboard = false;
+        const view = Object.assign(new EventTarget(), { scale: 1, offsetTop: 0 });
+        Object.defineProperty(view, 'height', { get: () => (keyboard ? free : window.innerHeight) });
+        Object.defineProperty(window, 'visualViewport', { value: view });
+        Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' });
+        window.showKeyboard = () => { keyboard = true; view.dispatchEvent(new Event('resize')); };
+      }, free);
+      await page.setViewportSize({ width: 375, height });
+      await start(page);
+    });
+
+    test('the arrows reach every field of a new item', async ({ page }) => {
+      await button(page, 'Add item').first().click();
+      await showKeyboard(page);
+      const fields = page.getByRole('dialog').locator('input:enabled');
+      expect(await fields.count()).toBe(6);
+      for (const [from, to] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 0]]) {
+        await fields.nth(from).focus();
+        expect(await inSight(fields.nth(to)), `from field ${from + 1} to ${to + 1}`).toBe(true);
+      }
+    });
+
+    test('the button of a short panel is above the bar', async ({ page }) => {
+      await addItem(page, 'Coke', '15', 'Drinks');
+      await button(page, 'Sell').click();
+      await tile(page, 'Coke').click();
+      await button(page, 'Pay').click();
+      await page.getByRole('dialog').getByRole('button', { name: /^Unpaid/ }).click();
+      await showKeyboard(page);
+      const go = page.getByRole('dialog').getByRole('button', { name: 'Continue' });
+      await expect(go).toBeVisible();
+      const box = await go.boundingBox();
+      expect(box.y + box.height).toBeLessThanOrEqual(free - 44);
+      expect(await inSight(go)).toBe(true);
+    });
   });
 }
 

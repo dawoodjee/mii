@@ -6267,6 +6267,9 @@ function followKeyboard() {
     tmp = tmp0_elvis_lhs;
   }
   var view = tmp;
+  if (device() === 'iPhone') {
+    ensureNotNull(document.documentElement).classList.add('iphone');
+  }
   var tmp_0 = document;
   tmp_0.addEventListener('focusin', followKeyboard$lambda(view), true);
   view.addEventListener('resize', followKeyboard$lambda_0(view));
@@ -6274,16 +6277,6 @@ function followKeyboard() {
   var tmp_1 = window;
   tmp_1.addEventListener('scroll', followKeyboard$lambda_2(view));
   followKeyboard$fit(view);
-}
-function launchPicture() {
-  _init_properties_Main_kt__xi25uv();
-  if (!(device() === 'iPhone'))
-    return Unit_instance;
-  var ratio = window.devicePixelRatio;
-  var tmp = document.createElement('img');
-  var logo = tmp instanceof HTMLImageElement ? tmp : THROW_CCE();
-  logo.onload = launchPicture$lambda(ratio, logo);
-  logo.src = '/pos/mii-moss.webp';
 }
 function main() {
   _init_properties_Main_kt__xi25uv();
@@ -7581,28 +7574,6 @@ function followKeyboard$lambda_2($view) {
     return Unit_instance;
   };
 }
-function launchPicture$lambda$lambda($canvas) {
-  return function ($this$el) {
-    $this$el.setAttribute('rel', 'apple-touch-startup-image');
-    $this$el.setAttribute('href', $canvas.toDataURL('image/png'));
-    return Unit_instance;
-  };
-}
-function launchPicture$lambda($ratio, $logo) {
-  return function (it) {
-    var tmp = document.createElement('canvas');
-    var canvas = tmp instanceof HTMLCanvasElement ? tmp : THROW_CCE();
-    canvas.width = numberToInt(window.screen.width * $ratio);
-    canvas.height = numberToInt(window.screen.height * $ratio);
-    var tmp_0 = canvas.getContext('2d');
-    var draw = tmp_0 instanceof CanvasRenderingContext2D ? tmp_0 : THROW_CCE();
-    draw.fillStyle = '#fafcf7';
-    draw.fillRect(0.0, 0.0, canvas.width, canvas.height);
-    draw.drawImage($logo, (canvas.width / 2 | 0) - 72 * $ratio, (canvas.height / 2 | 0) - 40 * $ratio, 144 * $ratio, 80 * $ratio);
-    var tmp_1 = ensureNotNull(document.head);
-    return el(tmp_1, 'link', VOID, VOID, launchPicture$lambda$lambda(canvas));
-  };
-}
 function fatal$ref() {
   return constructCallableReference(function (p0) {
     fatal(p0);
@@ -7760,7 +7731,6 @@ protoOf(main$slambda).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 8;
-          launchPicture();
           followKeyboard();
           watchFingers();
           watchClock();
