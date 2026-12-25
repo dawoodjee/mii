@@ -247,3 +247,29 @@ test('when both phones take the money for one sale, it counts once and the secon
   await expect(waiter.locator('main')).toContainText('K15');
   await expect(waiter.locator('main')).not.toContainText('K30');
 });
+
+test('sales that the server has need no backup, and a sale still waiting does', async ({ phones: { till } }) => {
+  await tile(till, 'Coke').click();
+  await payCash(till);
+  await button(till, 'More').click();
+  await expect(till.locator('main')).toContainText('Up to date');
+  await till.context().setOffline(true);
+  const tomorrow = async () => till.clock.setFixedTime(new Date(Date.now() + 24 * 3600 * 1000));
+  await tomorrow();
+  await button(till, 'Report').click();
+  await expect(till.locator('.days')).toContainText('Today');
+  await expect(button(till, 'Save backup')).toHaveCount(0);
+  await till.clock.setFixedTime(new Date());
+  await button(till, 'Sell').click();
+  await tile(till, 'Nshima').click();
+  await payCash(till);
+  await tomorrow();
+  await button(till, 'Report').click();
+  await expect(till.locator('main')).toContainText('Some earlier sales are only on this phone.');
+  await till.context().setOffline(false);
+  await expect(async () => {
+    await button(till, 'Sell').click();
+    await button(till, 'Report').click();
+    await expect(button(till, 'Save backup')).toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 40000 });
+});

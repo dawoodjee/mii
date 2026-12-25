@@ -846,14 +846,16 @@ private fun report() {
                 if (isToday) setAttribute("disabled", "")
             }
         }
-        if (isToday && shop.needsBackup(lastBackup, today)) el("div", "row remind") {
-            el("span", text = "Earlier sales are not in a backup yet.")
+        if (isToday && shop.needsBackup(lastBackup, today, sync::hasSale)) el("div", "row remind") {
+            el("span", text = if (team == null) "Earlier sales are not in a backup yet." else "Some earlier sales are only on this phone.")
             button("Save backup", "pill") { act { backup() } }
         }
         val sold = shop.sold(day, startOfDay(day, 1))
         val open = shop.openSales
         val earlier = if (isToday) shop.unpaidSales - sold.unpaid.toSet() else emptyList()
-        el("div", "cards") {
+        // Amounts too long for three columns: Total goes below Paid and Unpaid, and names above their amounts.
+        val wide = listOf(sold.paidTotal, sold.unpaidTotal, sold.total, earlier.sumOf { it.total }).any { formatMoney(it).length > 9 }
+        el("div", if (wide) "cards wide" else "cards") {
             for ((title, list) in listOf("Paid" to sold.paid, "Unpaid" to sold.unpaid, "Total" to sold.all)) el("div") {
                 el("small", text = title)
                 el("strong", text = formatMoney(list.sumOf { it.total }))
@@ -866,8 +868,12 @@ private fun report() {
             el("h2", text = "Sales people")
             el("table") {
                 el("tr") { for (h in listOf("", "Paid", "Unpaid", "Total")) el("th", text = h) }
-                for ((who, part) in people) amounts(who, part.paidTotal, part.unpaidTotal, part.total)
-                if (people.size > 1) amounts("Total", sold.paidTotal, sold.unpaidTotal, sold.total).className = "sum"
+                fun line(name: String, part: Sold) = if (!wide) amounts(name, part.paidTotal, part.unpaidTotal, part.total) else {
+                    el("tr", "who") { el("th", text = name).setAttribute("colspan", "4") }
+                    amounts("", part.paidTotal, part.unpaidTotal, part.total)
+                }
+                for ((who, part) in people) line(who, part)
+                if (people.size > 1) line("Total", sold).className = "sum"
             }
         }
         if (sold.paid.isNotEmpty()) {
@@ -979,8 +985,8 @@ private fun more() {
         }
         sharing()
         el("h2", text = "Backup")
-        el("p", "note", if (team == null) "Everything is kept on this phone only. Save a backup at the end of each day." else "Shared sales are on every phone. A backup is still wise at the end of each day.")
-        el("p", "note", if (lastBackup == 0L) "No backup saved yet." else localDateTime(lastBackup).let { (date, time) -> "Last backup: $date ${time.take(5)}" })
+        el("p", "note", if (team == null) "Everything is kept on this phone only. Save a backup at the end of each day." else "What you share is saved on the server, which is as good as a backup. If this phone is lost, another connected phone can let a new one in, so connect at least two.")
+        if (team == null || lastBackup > 0) el("p", "note", if (lastBackup == 0L) "No backup saved yet." else localDateTime(lastBackup).let { (date, time) -> "Last backup: $date ${time.take(5)}" })
         el("div", "pills wrap") {
             button("Save backup") { act { backup() } }
             if (team == null) restoreButton("pill")

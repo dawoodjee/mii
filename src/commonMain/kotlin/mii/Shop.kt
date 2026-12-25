@@ -3,7 +3,7 @@ package mii
 /** Money is whole ngwee (1/100 kwacha), so totals never pick up rounding errors. */
 typealias Money = Long
 
-const val APP_VERSION = "0.5.0"
+const val APP_VERSION = "0.5.1"
 
 const val WALK_IN = "walk-in"
 
@@ -322,9 +322,9 @@ data class Shop(
     /** Sales closed since [from] and before [until], paid or not. */
     fun closedSince(from: Long, until: Long = Long.MAX_VALUE): List<Sale> = sales.values.filter { (it.closedAt ?: -1) in from..<until }
 
-    /** True when a sale from before [today] was closed or settled after the last backup. */
-    fun needsBackup(lastBackup: Long, today: Long): Boolean =
-        sales.values.any { sale -> listOfNotNull(sale.closedAt, sale.settledAt).any { it in lastBackup..<today } }
+    /** True when a sale from before [today] was closed or settled after the last backup, and is not [safe] elsewhere. */
+    fun needsBackup(lastBackup: Long, today: Long, safe: (saleId: String) -> Boolean = { false }): Boolean =
+        sales.values.any { sale -> listOfNotNull(sale.closedAt, sale.settledAt).any { it in lastBackup..<today } && !safe(sale.id) }
 }
 
 fun formatMoney(m: Money): String {

@@ -24,6 +24,9 @@ data class Outgoing(val key: Key, val rev: String?, val change: String, val doc:
 
 /** Where this phone is with the server: what it still has to send, the revisions it has, and up to where it has read. */
 data class SyncState(val pending: Map<Key, Pending> = emptyMap(), val revs: Map<Key, String> = emptyMap(), val cursor: String = "0") {
+    /** True when the server has this sale as it is on this phone, which is as good as a backup of it. */
+    fun hasSale(id: String): Boolean = Key("sale", id).let { it in revs && it !in pending }
+
     /** Notes what an action on this phone changed. */
     fun noting(old: Shop, new: Shop): SyncState {
         val news = changedRecords(old, new).filter { it.key !in pending }

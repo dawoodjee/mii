@@ -82,12 +82,14 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .code { font-size: 40px; font-weight: 600; text-align: center; letter-spacing: .04em; font-variant-numeric: tabular-nums; min-height: 54px; user-select: all; }
 .erp .note { margin: 4px 0 12px; }
 .version { padding-top: 24px; text-align: center; }
-.cards { display: flex; gap: 10px; } .cards div { flex: 1; background: var(--side); border-radius: 14px; padding: 12px 10px; }
-.cards strong { display: block; font-size: 18px; }
+.cards { display: flex; gap: 8px; } .cards div { flex: 1; min-width: 0; background: var(--side); border-radius: 14px; padding: 12px 8px; }
+.cards strong { display: block; font-size: min(18px, 4.6vw); }
+.cards.wide { flex-wrap: wrap; } .cards.wide div { flex: 1 0 40%; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { color: var(--quiet); font-weight: 400; font-size: 13px; }
 th, td { text-align: right; padding: 9px 0 9px 8px; border-bottom: 1px solid var(--line); }
-th:first-child, td:first-child { text-align: left; padding-left: 0; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
+td { font-size: min(15px, 3.8vw); }
 
 .sum td { font-weight: 600; } .who th { color: var(--ink); font-weight: 600; font-size: 15px; padding-top: 16px; }
 .sales td { vertical-align: top; } .sales td:first-child { width: 100%; }

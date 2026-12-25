@@ -320,7 +320,7 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);
-  await expect(page.locator('.version')).toHaveText('Mii POS 0.5.0');
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.5.1');
 });
 
 test('the last sale\'s Undo is gone once the next sale starts', async ({ page }) => {
@@ -612,4 +612,33 @@ test('the report puts paid and unpaid next to each other, with a sub-total for e
   const [pdf] = await Promise.all([page.waitForEvent('download'), button(page, 'Today').click()]);
   await pdf.saveAs('test-results/report.pdf');
   expect(await readFile('test-results/report.pdf', 'latin1')).toContain('(Sold by Mary)');
+});
+
+test('large amounts and long names fit in the report on small and large phones', async ({ page }) => {
+  await menu(page);
+  await button(page, 'More').click();
+  await button(page, 'Add user').click();
+  await page.getByLabel('Name').fill('Chimwemwe-Mwansa Mulenga-Kapambwe');
+  await unlock(page, '5678');
+  await button(page, 'Save').click();
+  await button(page, 'Lock').click();
+  await button(page, 'Chimwemwe-Mwansa Mulenga-Kapambwe').click();
+  await unlock(page, '5678');
+  for (const [name, price] of [['Lunch', '1234.50'], ['Wedding', '1234567.50']]) {
+    await addItem(page, name, price, 'Food');
+    await button(page, 'Sell').click();
+    await tile(page, name).click();
+    await button(page, 'Pay').click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Unpaid/ }).click();
+    await page.getByLabel('Name').fill('Bwalya Construction and Catering');
+    await button(page, 'Continue').click();
+    await button(page, 'Report').click();
+    for (const width of [320, 390, 844]) {
+      await page.setViewportSize({ width, height: 700 });
+      const over = await page.evaluate(() => [...document.querySelectorAll('main, .cards div, .cards strong, table')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth).map((e) => e.className || e.tagName));
+      expect(over, `${name} at ${width}`).toEqual([]);
+      await page.screenshot({ path: `test-results/wide-${name}-${width}.png`, fullPage: true });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
 });
