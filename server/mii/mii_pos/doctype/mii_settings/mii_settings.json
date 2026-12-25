@@ -1,0 +1,198 @@
+{
+ "actions": [],
+ "creation": "2026-12-25 17:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "delete_section",
+  "team",
+  "note",
+  "sales_section",
+  "all_sales",
+  "filter_section",
+  "start",
+  "c1",
+  "end",
+  "c2",
+  "person",
+  "c3",
+  "status",
+  "list_section",
+  "sales",
+  "items_section",
+  "items",
+  "customers_section",
+  "customers",
+  "methods_section",
+  "methods",
+  "used_section",
+  "with_sales",
+  "more_section",
+  "stock",
+  "users",
+  "phones_section",
+  "phones"
+ ],
+ "fields": [
+  {
+   "fieldname": "delete_section",
+   "fieldtype": "Section Break",
+   "label": "Delete data"
+  },
+  {
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "label": "Shop",
+   "options": "Mii Team"
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "sales_section",
+   "fieldtype": "Section Break",
+   "label": "Sales",
+   "depends_on": "team"
+  },
+  {
+   "fieldname": "all_sales",
+   "fieldtype": "Check",
+   "label": "All sales of this shop"
+  },
+  {
+   "fieldname": "filter_section",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.team && !doc.all_sales"
+  },
+  {
+   "fieldname": "start",
+   "fieldtype": "Date",
+   "label": "From"
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "end",
+   "fieldtype": "Date",
+   "label": "To"
+  },
+  {
+   "fieldname": "c2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "person",
+   "fieldtype": "Select",
+   "label": "Sold by"
+  },
+  {
+   "fieldname": "c3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "\nPaid\nUnpaid\nOpen"
+  },
+  {
+   "fieldname": "list_section",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.team && !doc.all_sales"
+  },
+  {
+   "fieldname": "sales",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "items_section",
+   "fieldtype": "Section Break",
+   "label": "Items",
+   "depends_on": "team"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "customers_section",
+   "fieldtype": "Section Break",
+   "label": "Customers",
+   "depends_on": "team"
+  },
+  {
+   "fieldname": "customers",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "methods_section",
+   "fieldtype": "Section Break",
+   "label": "Payment methods",
+   "depends_on": "team"
+  },
+  {
+   "fieldname": "methods",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "used_section",
+   "fieldtype": "Section Break",
+   "depends_on": "team"
+  },
+  {
+   "fieldname": "with_sales",
+   "fieldtype": "Check",
+   "label": "Also delete every sale that has a ticked item, customer or payment method",
+   "description": "If not, those that a remaining sale needs are kept."
+  },
+  {
+   "fieldname": "more_section",
+   "fieldtype": "Section Break",
+   "label": "Stock and users",
+   "depends_on": "team"
+  },
+  {
+   "fieldname": "stock",
+   "fieldtype": "Check",
+   "label": "All stock counts and movements",
+   "description": "Stock starts again from zero."
+  },
+  {
+   "fieldname": "users",
+   "fieldtype": "Check",
+   "label": "All users and PINs on the phones",
+   "description": "Whoever opens Mii next on a phone adds the first user again. This cannot be put back."
+  },
+  {
+   "fieldname": "phones_section",
+   "fieldtype": "Section Break",
+   "label": "Phones to cut off",
+   "depends_on": "team"
+  },
+  {
+   "fieldname": "phones",
+   "fieldtype": "HTML"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-25 17:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Mii POS",
+ "name": "Mii Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

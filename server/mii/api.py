@@ -72,7 +72,7 @@ def _me():
 	"""The phone that is asking."""
 	token = frappe.get_request_header("X-Mii-Phone") or ""
 	phone = token and frappe.db.get_value(
-		"Mii Phone", {"token_hash": _hash(token), "removed": 0}, ["name", "team", "phone_name"], as_dict=True
+		"Mii Phone", {"token_hash": _hash(token), "removed": 0}, ["name", "team", "phone_name", "forget_users"], as_dict=True
 	)
 	if not phone or frappe.db.get_value("Mii Team", phone.team, "removed"):
 		raise Refused("removed", "This phone is no longer part of the shop")
@@ -211,6 +211,7 @@ def sync(cursor=0, changes=None, **_):
 			for r in news.values()
 			if r.name not in accepted
 		],
+		"forget_users": me.forget_users,
 		"cursor": max(r.rev for r in page.values()) if more else seq,
 		"more": more,
 	}

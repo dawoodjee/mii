@@ -104,6 +104,7 @@ private suspend fun load() {
     val (settings, pending, revs) = db.run(listOf("setting", "sync_pending", "sync_rev").map { Sql(it, "SELECT * FROM $it") })
     val setting = settings.associate { it[0] as String to it[1] as String }
     team = setting["token"]?.let { Team(setting["shop"] ?: "", setting["phone"] ?: "", it) }
+    forgot = setting["forgot"]
     sync = syncFrom(pending, revs, setting["cursor"]) { docFrom(JSON.parse(it)) }
 }
 
@@ -124,6 +125,8 @@ private suspend fun store(next: Shop, state: SyncState, more: List<Sql> = emptyL
 
 private var team: Team? = null
 private var sync = SyncState()
+/** The last request from the server to remove this phone's users that was carried out. */
+private var forgot: String? = null
 private val sharer = Sharer { share() }
 
 /** Sends and receives once. True when there is more to do straight away. */
@@ -152,8 +155,19 @@ private suspend fun share(): Boolean {
             val name = next.customers[s.customerId]?.name
             toast("Another phone recorded ${formatMoney(s.total)} for $name as ${next.methodLabel(s)}. Paid twice?", "OK")
         }
+        if (answer.forgetUsers != null && answer.forgetUsers != forgot) forgetUsers(answer.forgetUsers)
     }
     return answer.more || (out.isNotEmpty() && waiting(shop, sync).isNotEmpty())
+}
+
+/** Someone removed the users in Mii Settings on the server. Items and sales stay, and the next person adds themselves. */
+private suspend fun forgetUsers(request: String) {
+    db.run(listOf(Sql("user", "DELETE FROM user"), Sql("setting", "INSERT OR REPLACE INTO setting VALUES (?,?)", listOf("forgot", request))))
+    forgot = request
+    users = emptyList()
+    user = null
+    clearToast()
+    render()
 }
 
 private val clearSharing = listOf("setting", "sync_pending", "sync_rev").map { Sql(it, "DELETE FROM $it") }
@@ -162,6 +176,7 @@ private suspend fun enterTeam(new: Team) {
     val rows = listOf("shop" to new.shop, "phone" to new.phone, "token" to new.token)
         .map { (name, value) -> Sql("setting", "INSERT OR REPLACE INTO setting VALUES (?,?)", listOf(name, value)) }
     db.run(clearSharing)
+    forgot = null
     sync = SyncState()
     store(shop, SyncState().noting(Shop(), shop), rows)
     team = new
@@ -171,6 +186,7 @@ private suspend fun enterTeam(new: Team) {
 private suspend fun leaveTeam() {
     sharer.stop()
     db.run(clearSharing)
+    forgot = null
     sync = SyncState()
     team = null
 }

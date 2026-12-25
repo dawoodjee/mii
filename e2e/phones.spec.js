@@ -314,6 +314,7 @@ test('a new phone gets everything back with the recovery code after all phones a
 
 test('test data deleted on the server disappears from an open report, and comes back', async ({ phones: { till, waiter }, request }) => {
   base.skip(!process.env.ERP_KEY, 'needs ERP_KEY and ERP_SECRET of an administrator');
+  test.slow();
   const headers = { Authorization: `token ${process.env.ERP_KEY}:${process.env.ERP_SECRET}`, Host: 'test.localhost' };
   const admin = async (method, data) => {
     const answer = await request.post(`${process.env.MII_SERVER}/api/method/mii.manage.${method}`, { headers, data });
@@ -332,9 +333,26 @@ test('test data deleted on the server disappears from an open report, and comes 
     found = await admin('find_sales', { team: name, person: 'Mary' });
     if (found.sales.length === 1 && found.people.length === 2 && Date.now() - found.sales[0].at < 30000) { team = name; break; }
   }
-  const deletion = await admin('delete', { team, sales: { [found.sales[0].id]: found.sales[0].rev }, confirm: 'Mii Restaurant' });
+  const deletion = await admin('delete', { team, picks: { sale: { [found.sales[0].id]: found.sales[0].rev } }, confirm: 'Mii Restaurant' });
   await expect(till.locator('.cards')).toContainText('K151 sale', { timeout: 15000 });
   await expect(till.locator('main')).not.toContainText('Mary');
   await admin('put_back', { deletion });
   await expect(till.locator('.cards')).toContainText('K60.50', { timeout: 15000 });
+  // The users go from both phones, once: whoever adds themselves again stays.
+  await admin('delete', { team, users: 1, confirm: 'Mii Restaurant' });
+  for (const page of [till, waiter]) await expect(page.locator('main')).toContainText('Add yourself', { timeout: 15000 });
+  await till.getByLabel('Name').fill('Ruth');
+  for (const digit of '4321') await button(till, digit).click();
+  await button(till, 'Start').click();
+  await expect(till.locator('.cards')).toContainText('K60.50');
+  await till.waitForTimeout(6000);
+  await till.reload();
+  await expect(till.locator('main')).toContainText('Ruth');
+  // Everything else goes too, down to an empty menu.
+  const { upto } = await admin('shop_data', { team });
+  const all = { sale: 'all', item: 'all', customer: 'all', method: 'all', stock: 'all' };
+  await admin('delete', { team, picks: all, upto, confirm: 'Mii Restaurant' });
+  for (const digit of '4321') await button(till, digit).click();
+  await button(till, 'Sell').click();
+  await expect(till.locator('main, .sell').first()).toContainText('Add your menu', { timeout: 15000 });
 });

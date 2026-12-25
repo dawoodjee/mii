@@ -5,6 +5,7 @@ get the deletion like any other change, so it disappears from them too.
 """
 
 import json
+from collections import Counter
 
 import frappe
 from frappe.utils import cint
@@ -19,7 +20,7 @@ USED_BY_SALES = {
 	"customer": lambda sale: {sale["customer"]},
 	"method": lambda sale: {sale["method"]},
 }
-WORDS = {"sale": "sale", "item": "item", "customer": "customer", "method": "payment method", "opening": "stock count", "move": "stock correction"}
+WORDS = {"sale": "sale", "item": "item", "customer": "customer", "method": "payment method", "opening": "stock count", "move": "stock movement"}
 
 
 def _allowed():
@@ -79,56 +80,96 @@ def find_sales(team, start=None, end=None, person=None, status=None):
 	return {"sales": found[:MAX_LISTED], "count": len(found), "people": sorted(people)}
 
 
-def _chosen(team, sales, kinds):
-	"""The records to delete, sales first. A sale that a phone changed since it was shown is left alone.
+@frappe.whitelist(methods=["POST"])
+def shop_data(team):
+	"""What there is to choose from, apart from the sales. [upto] is the last revision, so nothing newer is deleted unseen."""
+	_allowed()
+	upto = frappe.db.get_value("Mii Team", team, "seq")
+	docs = _docs(team, "sale", *USED_BY_SALES)
+	used = {kind: Counter(id for r in docs["sale"].values() for id in uses(r.doc)) for kind, uses in USED_BY_SALES.items()}
+	picks = {
+		kind: sorted(({"id": id, "name": _name(r), "sales": used[kind][id]} for id, r in docs[kind].items() if id != WALK_IN), key=lambda x: x["name"].lower())
+		for kind in USED_BY_SALES
+	}  # fmt: skip
+	phones = frappe.get_all("Mii Phone", {"team": team, "removed": 0}, ["name as id", "phone_name as name", "last_seen as seen"], order_by="creation")
+	return {**picks, "sales": len(docs["sale"]), "phones": phones, "upto": upto}
 
-	Items, customers and payment methods only go when none of the sales that stay needs them.
+
+def _chosen(team, picks, upto, with_sales):
+	"""The records to delete, sales first, and the picked ones that stay because a sale that stays needs them.
+
+	[picks] has ids by kind, or "all". For sales it has the revision that was shown with each id, so a sale that a phone
+	changed since is left alone. [with_sales] deletes every sale that has a picked record too.
 	"""
 	docs = _docs(team, *WORDS)
-	chosen = [r for id, r in docs["sale"].items() if sales.get(id) == r.rev]
-	gone = {r.record_id for r in chosen}
-	staying = [r.doc for id, r in docs["sale"].items() if id not in gone]
+	shown = lambda r: r.rev <= upto  # noqa: E731
+	wanted = picks.get("sale") or {}
+	sales = {id: r for id, r in docs["sale"].items() if (shown(r) if wanted == "all" else wanted.get(id) == r.rev)}
+	picked = {}
 	for kind, uses in USED_BY_SALES.items():
-		if kind in kinds:
-			needed = {WALK_IN}.union(*(uses(s) for s in staying))
-			chosen += [r for id, r in docs[kind].items() if id not in needed]
+		ids = picks.get(kind) or []
+		picked[kind] = {id: r for id, r in docs[kind].items() if id != WALK_IN and shown(r) and (ids == "all" or id in ids)}
+		if with_sales:
+			sales |= {id: r for id, r in docs["sale"].items() if shown(r) and uses(r.doc) & picked[kind].keys()}
+	chosen, kept = list(sales.values()), []
+	staying = [r.doc for id, r in docs["sale"].items() if id not in sales]
+	for kind, uses in USED_BY_SALES.items():
+		needed = set().union(*(uses(s) for s in staying))
+		for id, r in picked[kind].items():
+			(kept if id in needed else chosen).append(r)
 	items = {r.record_id for r in chosen if r.kind == "item"}
 	for kind in ("opening", "move"):
-		chosen += [r for r in docs[kind].values() if "stock" in kinds or r.doc["code"] in items]
-	return chosen
+		chosen += [r for r in docs[kind].values() if (picks.get("stock") and shown(r)) or r.doc["code"] in items]
+	return chosen, kept
 
 
-def _in_words(chosen):
+def _in_words(chosen, users=0, phones=0):
 	counts = {kind: sum(r.kind == kind for r in chosen) for kind in WORDS}
 	parts = [f"{n} {WORDS[kind]}{'' if n == 1 else 's'}" for kind, n in counts.items() if n]
 	total = sum(_total(r.doc) for r in chosen if r.kind == "sale")
+	if users:
+		parts.append(f"all users on {users} phone{'' if users == 1 else 's'}")
+	if phones:
+		parts.append(f"{phones} phone{'' if phones == 1 else 's'} cut off")
 	return ", ".join(parts) + (f" (sales of K{total / 100:,.2f})" if counts["sale"] else "")
 
 
-def _names(chosen):
-	"""What the items, customers and payment methods are called, because these can be new ones that nobody bought yet."""
-	return [
-		r.doc.get("name") or " ".join(filter(None, [r.doc.get("network"), r.doc.get("number")])) or "Cash"
-		for r in chosen if r.kind in USED_BY_SALES
-	]  # fmt: skip
+def _name(r):
+	return r.doc.get("name") or " ".join(filter(None, [r.doc.get("network"), r.doc.get("number")])) or "Cash"
 
 
-def _selection(sales, kinds):
-	sales, kinds = frappe.parse_json(sales) or {}, frappe.parse_json(kinds) or []
-	if not isinstance(sales, dict) or not isinstance(kinds, list):
+def _names(records):
+	return [_name(r) for r in records if r.kind in USED_BY_SALES]
+
+
+def _selection(picks, phones):
+	picks, phones = frappe.parse_json(picks) or {}, frappe.parse_json(phones) or []
+	if not isinstance(picks, dict) or not isinstance(phones, list) or not all(isinstance(p, str) for p in phones):
 		frappe.throw("Choose what to delete")
-	return sales, set(kinds)
+	return picks, phones
+
+
+def _phones(team, phones):
+	"""Those of these phones that are part of the shop, and all the others that are."""
+	there = frappe.get_all("Mii Phone", {"team": team, "removed": 0}, pluck="name")
+	return [p for p in there if p in phones], [p for p in there if p not in phones]
 
 
 @frappe.whitelist(methods=["POST"])
-def preview(team, sales=None, kinds=None):
+def preview(team, picks=None, upto=0, with_sales=0, users=0, phones=None):
 	"""What [delete] would delete, in words."""
 	_allowed()
-	sales, kinds = _selection(sales, kinds)
-	chosen = _chosen(team, sales, kinds)
+	picks, phones = _selection(picks, phones)
+	chosen, kept = _chosen(team, picks, cint(upto), cint(with_sales))
+	sales = [r for r in chosen if r.kind == "sale"]
+	wanted = picks.get("sale") or {}
+	gone, stay = _phones(team, phones)
+	users = len(stay) if cint(users) else 0
 	return {
-		"what": _in_words(chosen), "names": _names(chosen), "count": len(chosen), "changed": len(sales) - sum(r.kind == "sale" for r in chosen),
-		"erpnext": bool(frappe.db.exists("Mii ERPNext", team)),
+		"what": _in_words(chosen, users, len(gone)), "count": len(chosen) + users + len(gone), "names": _names(chosen), "kept": _names(kept),
+		"more_sales": 0 if wanted == "all" else sum(r.record_id not in wanted for r in sales),
+		"changed": 0 if wanted == "all" else len(set(wanted) - {r.record_id for r in sales}),
+		"copy": len(chosen), "users": users, "phones": len(gone), "erpnext": bool(sales and frappe.db.exists("Mii ERPNext", team)),
 	}  # fmt: skip
 
 
@@ -139,16 +180,25 @@ def _confirmed(team, confirm):
 
 
 @frappe.whitelist(methods=["POST"])
-def delete(team, sales=None, kinds=None, confirm=None):
-	"""Deletes the chosen sales and the chosen kinds of other records, here and on every phone."""
+def delete(team, picks=None, upto=0, with_sales=0, users=0, phones=None, confirm=None):
+	"""Deletes what was picked, here and on every phone.
+
+	Users and their PINs are only on the phones. [users] tells every phone that stays to forget its own.
+	"""
 	_allowed()
 	_confirmed(team, confirm)
-	sales, kinds = _selection(sales, kinds)
+	picks, phones = _selection(picks, phones)
 	seq, size = api.lock(team)
-	chosen = _chosen(team, sales, kinds)
-	if not chosen:
+	chosen, _ = _chosen(team, picks, cint(upto), cint(with_sales))
+	gone, stay = _phones(team, phones)
+	users = stay if cint(users) else []
+	if not chosen and not gone and not users:
 		frappe.throw("There is nothing to delete")
-	deletion = _note(team, _in_words(chosen))
+	deletion = _note(team, _in_words(chosen, len(users), len(gone)), status="Can be put back" if chosen else "Gone for good")
+	for p in gone:
+		frappe.db.set_value("Mii Phone", p, "removed", 1)
+	for p in users:
+		frappe.db.set_value("Mii Phone", p, "forget_users", deletion)
 	for r in chosen:
 		seq += 1
 		# Phones with an older version of the app don't know "deleted". They hide an item or method that is not in use.

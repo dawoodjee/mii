@@ -33,6 +33,16 @@ class TestManage(IntegrationTestCase):
 	def find(self, **how):
 		return {s["id"]: s["rev"] for s in manage.find_sales(self.team, **how)["sales"]}
 
+	def delete(self, sales=None, confirm="Test shop", **how):
+		return manage.delete(self.team, *self.how(sales, how), confirm=confirm)
+
+	def preview(self, sales=None, **how):
+		return manage.preview(self.team, *self.how(sales, how))
+
+	def how(self, sales, how):
+		more = [how.pop(name, 0) for name in ("with_sales", "users", "phones")]
+		return ({"sale": sales or {}, **how}, manage.shop_data(self.team)["upto"], *more)
+
 	def test_sales_are_found_by_period_person_and_status(self):
 		self.assertEqual(list(self.find()), ["test2", "test1", "real"])
 		self.assertEqual(list(self.find(person="Tester", status="Paid")), ["test1"])
@@ -43,11 +53,12 @@ class TestManage(IntegrationTestCase):
 	def test_only_the_chosen_goes_and_can_be_put_back(self):
 		before, cursor = self.docs(), self.sync()["cursor"]
 		chosen = self.find(person="Tester")
-		kinds = ["item", "customer", "method"]
-		self.assertEqual(manage.preview(self.team, chosen, kinds)["what"], "2 sales, 1 item, 1 customer, 1 stock count (sales of K60.00)")
-		self.assertEqual(manage.preview(self.team, chosen, kinds)["names"], ["Bread", "John"])
+		kinds = {"item": "all", "customer": ["john", "walk-in"], "method": ["cash"]}
+		plan = self.preview(chosen, **kinds)
+		self.assertEqual(plan["what"], "2 sales, 1 item, 1 customer, 1 stock count (sales of K60.00)")
+		self.assertEqual((plan["names"], plan["kept"], plan["more_sales"]), (["Bread", "John"], ["Coke", "Cash"], 0))
 		self.assertEqual(self.docs(), before)
-		deletion = manage.delete(self.team, chosen, kinds, "Test shop")
+		deletion = self.delete(chosen, **kinds)
 		news = {r["id"]: r["doc"] for r in self.sync(cursor)["records"]}
 		self.assertEqual(set(news), {"test1", "test2", "Bread", "john", "o2", back := f"B-test2-{deletion}-0"})
 		self.assertEqual(news.pop(back), {"code": "Coke", "qty": 2, "at": 6000})
@@ -75,11 +86,11 @@ class TestManage(IntegrationTestCase):
 		)  # fmt: skip
 		self.assertEqual((self.stock("Tea"), self.stock("Pie")), (8, 8))
 		chosen = self.find(person="Mary")
-		deletion = manage.delete(self.team, chosen, None, "Test shop")
+		deletion = self.delete(chosen)
 		self.assertEqual((self.stock("Tea"), self.stock("Pie")), (10, 8))  # the pies were counted after the sale
 		manage.put_back(deletion)
 		self.assertEqual((self.stock("Tea"), self.stock("Pie")), (8, 8))
-		manage.delete(self.team, self.find(person="Mary"), None, "Test shop")
+		self.delete(self.find(person="Mary"))
 		self.assertEqual(self.stock("Tea"), 10)
 		# A phone sold more on it meanwhile, so the sale comes back and takes its items again.
 		rev = next(r["rev"] for r in self.sync()["records"] if r["id"] == "tea")
@@ -88,14 +99,49 @@ class TestManage(IntegrationTestCase):
 		self.assertEqual(self.stock("Tea"), 8)
 		self.assertEqual(sum(r["kind"] == "move" for r in self.sync(cursor)["records"]), 1)
 		# With all stock records gone there is nothing to give back to.
-		manage.delete(self.team, self.find(), ["stock"], "Test shop")
+		self.delete(self.find(), stock="all")
 		self.assertFalse([r for r in self.sync()["records"] if r["kind"] in ("opening", "move") and not r["doc"].get("deleted")])
+
+	def test_an_item_goes_with_the_sales_that_have_it_if_asked(self):
+		data = manage.shop_data(self.team)
+		self.assertEqual([(i["name"], i["sales"]) for i in data["item"]], [("Bread", 1), ("Coke", 2)])
+		self.assertEqual(([c["name"] for c in data["customer"]], data["sales"], len(data["phones"])), (["John"], 3, 1))
+		self.assertEqual((self.preview(item=["Coke"])["count"], self.preview(item=["Coke"])["kept"]), (0, ["Coke"]))
+		plan = self.preview(item=["Coke"], with_sales=1)
+		self.assertEqual((plan["what"], plan["more_sales"], plan["kept"]), ("2 sales, 1 item, 1 stock count (sales of K60.00)", 2, []))
+		self.delete(item=["Coke"], with_sales=1)
+		self.assertEqual(list(self.find()), ["test1"])
+
+	def test_everything_goes_except_what_came_after_the_page_was_opened(self):
+		upto = manage.shop_data(self.team)["upto"]
+		everything = {kind: "all" for kind in ("sale", "item", "customer", "method", "stock")}
+		self.sync(0, sale("new", owner="Mary"), change("m9", kind="move", code="Coke", qty=-2, at=1000))
+		self.assertEqual(manage.preview(self.team, everything, upto)["kept"], ["Coke", "Cash"])
+		before = self.docs()
+		deletion = manage.delete(self.team, everything, upto, confirm="Test shop")
+		left = {id for id, doc in self.docs().items() if not doc.get("deleted")}
+		self.assertEqual(left, {"walk-in", "Coke", "cash", "new", "m9"})
+		manage.put_back(deletion)
+		self.assertEqual(self.docs(), before)
+
+	def test_users_go_from_the_phones_that_stay_and_a_phone_can_be_cut_off(self):
+		b = api.join(code=as_phone(self.a, api.invite)["code"], phone="Waiter")["token"]
+		waiter = next(p["id"] for p in manage.shop_data(self.team)["phones"] if p["name"] == "Waiter")
+		self.assertIsNone(self.sync()["forget_users"])
+		self.assertEqual(self.preview(users=1, phones=[waiter])["what"], "all users on 1 phone, 1 phone cut off")
+		deletion = self.delete(users=1, phones=[waiter, "not a phone"])
+		self.assertEqual(self.sync()["forget_users"], deletion)
+		self.assertEqual(as_phone(b, api.sync)["error"], "removed")
+		self.assertRaises(frappe.ValidationError, manage.put_back, deletion)
+		c = api.join(code=as_phone(self.a, api.invite)["code"], phone="New")["token"]
+		self.assertIsNone(as_phone(c, api.sync)["forget_users"])
+		self.assertRaises(frappe.ValidationError, self.delete)
 
 	def test_what_a_phone_changed_meanwhile_is_left_alone(self):
 		chosen = self.find(person="Tester")
 		self.sync(0, sale("test1", chosen["test1"], owner="Tester", customer="walk-in"))
-		self.assertEqual(manage.preview(self.team, chosen)["changed"], 1)
-		deletion = manage.delete(self.team, chosen, None, "Test shop")
+		self.assertEqual(self.preview(chosen)["changed"], 1)
+		deletion = self.delete(chosen)
 		self.assertEqual(sorted(self.find()), ["real", "test1"])
 		# Made again on a phone after the deletion: putting back does not overwrite it.
 		rev = next(r["rev"] for r in self.sync()["records"] if r["id"] == "test2")
@@ -105,15 +151,15 @@ class TestManage(IntegrationTestCase):
 
 	def test_it_needs_the_shops_name_and_a_system_manager(self):
 		chosen = self.find()
-		self.assertRaises(frappe.ValidationError, manage.delete, self.team, chosen, None, "Another")
+		self.assertRaises(frappe.ValidationError, self.delete, chosen, "Another")
 		frappe.set_user("Guest")
-		for method, args in ((manage.find_sales, [self.team]), (manage.delete, [self.team, chosen, None, "Test shop"]), (manage.join_code, [self.team]), (manage.delete_shop, [self.team, "Test shop"]), (manage.put_back, ["x"]), (manage.delete_for_good, ["x", "Test shop"]), (manage.preview, [self.team])):  # fmt: skip
+		for method, args in ((manage.find_sales, [self.team]), (manage.shop_data, [self.team]), (manage.delete, [self.team, {"sale": chosen}]), (manage.join_code, [self.team]), (manage.delete_shop, [self.team, "Test shop"]), (manage.put_back, ["x"]), (manage.delete_for_good, ["x", "Test shop"]), (manage.preview, [self.team])):  # fmt: skip
 			self.assertRaises(frappe.PermissionError, method, *args)
 		frappe.set_user("Administrator")
 		self.assertEqual(self.find(), chosen)
 
 	def test_for_good_keeps_no_copy(self):
-		deletion = manage.delete(self.team, self.find(person="Tester"), ["stock"], "Test shop")
+		deletion = self.delete(self.find(person="Tester"), stock="all")
 		manage.delete_for_good(deletion, "Test shop")
 		self.assertFalse(frappe.db.sql("select 1 from `tabMii Record` where team = %s and `before` is not null", self.team))
 		self.assertRaises(frappe.ValidationError, manage.put_back, deletion)

@@ -76,7 +76,8 @@ suspend fun erpRetry(team: Team) = erpnext(team, "retry_erpnext")
 
 suspend fun erpDisconnect(team: Team) = erpnext(team, "disconnect_erpnext")
 
-class Answer(val accepted: Map<Key, String>, val records: List<Remote>, val cursor: String, val more: Boolean)
+/** [forgetUsers] names the last time someone removed the users of this phone on the server, if ever. */
+class Answer(val accepted: Map<Key, String>, val records: List<Remote>, val cursor: String, val more: Boolean, val forgetUsers: String?)
 
 suspend fun exchange(team: Team, cursor: String, out: List<Outgoing>): Answer {
     val changes = out.map { mapOf("kind" to it.key.kind, "id" to it.key.id, "rev" to (it.rev ?: "0"), "change" to it.change, "doc" to it.doc) }
@@ -85,7 +86,7 @@ suspend fun exchange(team: Team, cursor: String, out: List<Outgoing>): Answer {
     return Answer(
         (answer.accepted as Array<dynamic>).associate { key(it) to "${it.rev}" },
         (answer.records as Array<dynamic>).map { Remote(key(it), "${it.rev}", docFrom(it.doc), it.yours as String?) },
-        "${answer.cursor}", answer.more as Boolean,
+        "${answer.cursor}", answer.more as Boolean, answer.forget_users as String?,
     )
 }
 

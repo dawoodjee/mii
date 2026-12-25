@@ -61,7 +61,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 12:00:00.000000",
+ "modified": "2026-12-25 17:30:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Team",
@@ -79,5 +79,6 @@
  "sort_order": "DESC",
  "states": [],
  "title_field": "team_name",
- "show_title_field_in_link": 1
+ "show_title_field_in_link": 1,
+ "search_fields": "team_name"
 }
