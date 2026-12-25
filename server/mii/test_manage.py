@@ -57,7 +57,10 @@ class TestManage(IntegrationTestCase):
 		frappe.delete_doc("Mii Record", at("john"))
 		self.assertEqual(frappe.get_all("Mii Record", {"team": self.team, "gone": 1}, pluck="what", order_by="rev"), ["K30.00, Paid, Tester: 2 Bread", "John"])
 		first, second = frappe.get_all("Mii Deletion", {"team": self.team}, pluck="name", order_by="creation")
+		copies = lambda: frappe.db.count("Deleted Document", {"deleted_doctype": "Mii Record", "deleted_name": at("test1")})  # noqa: E731
+		self.assertEqual(copies(), 1)
 		manage.put_back(first)
+		self.assertEqual(copies(), 0)
 		manage.put_back(second)
 		after = self.docs()
 		self.assertEqual({id: after[id] for id in before}, before)

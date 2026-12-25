@@ -261,6 +261,12 @@ def _open_deletion(name):
 	return d
 
 
+def _drop_copies(names):
+	"""Frappe keeps its own copy of a record that was deleted from the list. The one in the record's row is enough."""
+	if names:
+		frappe.db.delete("Deleted Document", {"deleted_doctype": "Mii Record", "deleted_name": ["in", names]})
+
+
 @frappe.whitelist(methods=["POST"])
 def put_back(deletion):
 	"""Undoes a deletion, here and on every phone. What a phone has made again since then stays as it is."""
@@ -277,6 +283,7 @@ def put_back(deletion):
 		frappe.db.sql("update `tabMii Record` set rev = %s, data = %s, `before` = null, deletion = null, gone = 0 where name = %s", (seq, r.before, r.name))
 		if r.kind == "sale":
 			seq = api.take_again(team, r.record_id, seq)
+	_drop_copies([r.name for r in rows])
 	d.db_set("status", "Put back")
 	_done(team, seq, size)
 	return len(rows)
@@ -290,9 +297,7 @@ def delete_for_good(deletion, confirm=None):
 	_confirmed(team, confirm)
 	api.lock(team)
 	d = _open_deletion(deletion)
-	names = frappe.get_all("Mii Record", {"deletion": deletion}, pluck="name")
-	if names: # Frappe keeps its own copy of what was deleted from the list
-		frappe.db.delete("Deleted Document", {"deleted_doctype": "Mii Record", "deleted_name": ["in", names]})
+	_drop_copies(frappe.get_all("Mii Record", {"team": team} if d.whole_shop else {"deletion": deletion}, pluck="name"))
 	frappe.db.sql("update `tabMii Record` set `before` = null, deletion = null where deletion = %s", deletion)
 	d.db_set("status", "Gone for good")
 	if d.whole_shop:
