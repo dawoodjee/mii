@@ -327,13 +327,12 @@ test('test data deleted on the server disappears from an open report, and comes 
   await payCash(waiter);
   await button(till, 'Report').click();
   await expect(till.locator('.cards')).toContainText('K60.50', { timeout: 15000 });
-  const teams = await (await request.get(`${process.env.MII_SERVER}/api/resource/Mii Team?limit_page_length=20&order_by=creation desc`, { headers })).json();
-  let team, found;
-  for (const { name } of teams.data) {
-    found = await admin('find_sales', { team: name, person: 'Mary' });
-    if (found.sales.length === 1 && found.people.length === 2 && Date.now() - found.sales[0].at < 30000) { team = name; break; }
-  }
-  const deletion = await admin('delete', { team, picks: { sale: { [found.sales[0].id]: found.sales[0].rev } }, confirm: 'Mii Restaurant' });
+  // An administrator deletes one sale in Frappe's own list.
+  const rest = async (path) => (await (await request.get(`${process.env.MII_SERVER}/api/resource/${path}`, { headers })).json()).data;
+  const [sale] = await rest(`Mii Record?fields=["name","team"]&filters=[["what","=","K45.50, Paid, Mary: 1 Nshima"]]&order_by=creation desc&limit=1`);
+  const { team } = sale;
+  expect((await request.delete(`${process.env.MII_SERVER}/api/resource/Mii Record/${sale.name}`, { headers })).status()).toBe(202);
+  const [{ name: deletion }] = await rest(`Mii Deletion?filters=[["team","=","${team}"]]`);
   await expect(till.locator('.cards')).toContainText('K151 sale', { timeout: 15000 });
   await expect(till.locator('main')).not.toContainText('Mary');
   await admin('put_back', { deletion });

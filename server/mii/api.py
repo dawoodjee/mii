@@ -7,12 +7,13 @@ request. Only a hash of the token is kept here.
 import hashlib
 import json
 import secrets
+from datetime import UTC, datetime
 from functools import wraps
 from zoneinfo import available_timezones
 
 import frappe
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, now_datetime
+from frappe.utils import cint, convert_utc_to_system_timezone, now_datetime
 
 from mii import erpnext
 
@@ -347,6 +348,29 @@ def _records(where, **values):
 	return {r.name: r for r in rows}
 
 
+def about(kind, data):
+	"""What the list of records shows of one. A phone may send anything, so what does not fit is left empty."""
+	doc = json.loads(data)
+	what, at = "", None
+	try:
+		if kind == "sale":
+			what = ", ".join(f"{line['qty']} {line['name']}" for line in doc["lines"])
+			status = "Open" if doc["closedAt"] is None else "Unpaid" if doc["method"] == erpnext.UNPAID and doc["settledAt"] is None else "Paid"
+			what = f"K{sum(line['rate'] * line['qty'] for line in doc['lines']) / 100:,.2f}, {status}, {doc['owner']}: {what}"
+			at = convert_utc_to_system_timezone(datetime.fromtimestamp((doc["closedAt"] or doc["openedAt"]) / 1000, UTC)).replace(tzinfo=None)
+		else:
+			what = str(doc.get("name") or " ".join(filter(None, [doc.get("network"), doc.get("number")])) or doc.get("type") or doc.get("code") or "")
+	except (KeyError, TypeError, ValueError, OverflowError, OSError):
+		pass
+	return {"what": what[:140], "at": at, "gone": int(bool(doc.get("deleted") or (kind == "sale" and not doc.get("lines"))))}
+
+
+def describe(name, kind, data):
+	"""Keeps what the list shows in step with the record. [data] is what a deleted one held."""
+	a = about(kind, data)
+	frappe.db.sql("update `tabMii Record` set what = %s, at = %s, gone = %s where name = %s", (a["what"], a["at"], a["gone"], name))
+
+
 def _save(team, r, new):
 	at = now_datetime()
 	if new:
@@ -360,3 +384,4 @@ def _save(team, r, new):
 			"update `tabMii Record` set modified = %s, rev = %s, data = %s, applied = %s, deletion = null, `before` = null where name = %s",
 			(at, r.rev, r.data, r.applied, r.name),
 		)
+	describe(r.name, r.kind, r.data)

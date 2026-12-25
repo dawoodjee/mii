@@ -30,8 +30,8 @@ class TestManage(IntegrationTestCase):
 	def docs(self):
 		return {r["id"]: r["doc"] for r in self.sync()["records"]}
 
-	def find(self, **how):
-		return {s["id"]: s["rev"] for s in manage.find_sales(self.team, **how)["sales"]}
+	def find(self, person=None):
+		return {id: r.rev for id, r in manage._docs(self.team, "sale")["sale"].items() if not person or r.doc["owner"] == person}
 
 	def delete(self, sales=None, confirm="Test shop", **how):
 		return manage.delete(self.team, *self.how(sales, how), confirm=confirm)
@@ -43,12 +43,28 @@ class TestManage(IntegrationTestCase):
 		more = [how.pop(name, 0) for name in ("with_sales", "users", "phones")]
 		return ({"sale": sales or {}, **how}, manage.shop_data(self.team)["upto"], *more)
 
-	def test_sales_are_found_by_period_person_and_status(self):
-		self.assertEqual(list(self.find()), ["test2", "test1", "real"])
-		self.assertEqual(list(self.find(person="Tester", status="Paid")), ["test1"])
-		self.assertEqual(list(self.find(start=5000, end=6000)), ["test1"])
-		self.assertEqual(list(self.find(status="Unpaid")), ["test2"])
-		self.assertEqual(manage.find_sales(self.team)["people"], ["Adam", "Tester"])
+	def test_one_record_deleted_in_the_list_leaves_the_phones_too(self):
+		at = lambda id: frappe.db.get_value("Mii Record", {"team": self.team, "record_id": id})  # noqa: E731
+		self.assertEqual(frappe.db.get_value("Mii Record", at("test2"), "what"), "K30.00, Unpaid, Tester: 2 Coke")
+		before, cursor = self.docs(), self.sync()["cursor"]
+		for id in ("walk-in", "Coke", "john", "o1"):
+			self.assertRaises(frappe.ValidationError, frappe.delete_doc, "Mii Record", at(id))
+		frappe.delete_doc("Mii Record", at("test1"))
+		news = {r["id"]: r["doc"] for r in self.sync(cursor)["records"]}
+		self.assertTrue(news.pop("test1")["deleted"])
+		self.assertEqual([d["qty"] for d in news.values()], [2]) # its stock
+		self.assertRaises(frappe.ValidationError, frappe.delete_doc, "Mii Record", at("test1"))
+		frappe.delete_doc("Mii Record", at("john"))
+		self.assertEqual(frappe.get_all("Mii Record", {"team": self.team, "gone": 1}, pluck="what", order_by="rev"), ["K30.00, Paid, Tester: 2 Bread", "John"])
+		first, second = frappe.get_all("Mii Deletion", {"team": self.team}, pluck="name", order_by="creation")
+		manage.put_back(first)
+		manage.put_back(second)
+		after = self.docs()
+		self.assertEqual({id: after[id] for id in before}, before)
+		self.assertFalse(frappe.db.exists("Mii Record", {"team": self.team, "gone": 1}))
+		frappe.delete_doc("Mii Record", at("test1"))
+		manage.delete_for_good(frappe.get_last_doc("Mii Deletion", {"status": "Can be put back"}).name, "Test shop")
+		self.assertFalse(frappe.db.exists("Deleted Document", {"deleted_doctype": "Mii Record", "deleted_name": at("test1")}))
 
 	def test_only_the_chosen_goes_and_can_be_put_back(self):
 		before, cursor = self.docs(), self.sync()["cursor"]
@@ -140,7 +156,7 @@ class TestManage(IntegrationTestCase):
 	def test_what_a_phone_changed_meanwhile_is_left_alone(self):
 		chosen = self.find(person="Tester")
 		self.sync(0, sale("test1", chosen["test1"], owner="Tester", customer="walk-in"))
-		self.assertEqual(self.preview(chosen)["changed"], 1)
+		self.assertEqual(self.preview(chosen)["count"], 1)
 		deletion = self.delete(chosen)
 		self.assertEqual(sorted(self.find()), ["real", "test1"])
 		# Made again on a phone after the deletion: putting back does not overwrite it.
@@ -153,7 +169,7 @@ class TestManage(IntegrationTestCase):
 		chosen = self.find()
 		self.assertRaises(frappe.ValidationError, self.delete, chosen, "Another")
 		frappe.set_user("Guest")
-		for method, args in ((manage.find_sales, [self.team]), (manage.shop_data, [self.team]), (manage.delete, [self.team, {"sale": chosen}]), (manage.join_code, [self.team]), (manage.delete_shop, [self.team, "Test shop"]), (manage.put_back, ["x"]), (manage.delete_for_good, ["x", "Test shop"]), (manage.preview, [self.team])):  # fmt: skip
+		for method, args in ((manage.shop_data, [self.team]), (manage.delete, [self.team, {"sale": chosen}]), (manage.join_code, [self.team]), (manage.delete_shop, [self.team, "Test shop"]), (manage.put_back, ["x"]), (manage.delete_for_good, ["x", "Test shop"]), (manage.preview, [self.team])):  # fmt: skip
 			self.assertRaises(frappe.PermissionError, method, *args)
 		frappe.set_user("Administrator")
 		self.assertEqual(self.find(), chosen)

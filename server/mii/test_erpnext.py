@@ -126,7 +126,7 @@ class TestSending(unittest.TestCase):
 		self.assertEqual([i[0] for i in self.invoices("owed")], [2])
 
 		# Test data deleted on the server takes its invoice back, and does not remove or make items there.
-		sale = {s["id"]: s["rev"] for s in manage.find_sales(self.team, status="Paid")["sales"]}
+		sale = {id: r.rev for id, r in manage._docs(self.team, "sale")["sale"].items() if r.doc["method"] != erpnext.UNPAID or r.doc["settledAt"]}
 		manage.delete(
 			self.team, {"sale": sale, "item": "all", "customer": "all", "method": "all"}, manage.shop_data(self.team)["upto"],
 			confirm=frappe.db.get_value("Mii Team", self.team, "team_name"),

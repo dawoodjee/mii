@@ -5,6 +5,9 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "what",
+  "at",
+  "gone",
   "team",
   "kind",
   "record_id",
@@ -16,19 +19,44 @@
  ],
  "fields": [
   {
+   "fieldname": "what",
+   "fieldtype": "Data",
+   "label": "What",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 7
+  },
+  {
+   "fieldname": "at",
+   "fieldtype": "Datetime",
+   "label": "Time of sale",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "gone",
+   "fieldtype": "Check",
+   "label": "Deleted",
+   "default": "0",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
    "fieldname": "team",
    "fieldtype": "Link",
    "label": "Shop",
    "options": "Mii Team",
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 0,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "kind",
    "fieldtype": "Data",
    "label": "Kind",
    "reqd": 1,
-   "in_list_view": 1,
+   "in_list_view": 0,
    "in_standard_filter": 1
   },
   {
@@ -36,13 +64,13 @@
    "fieldtype": "Data",
    "label": "Id",
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 0
   },
   {
    "fieldname": "rev",
    "fieldtype": "Int",
    "label": "Revision",
-   "in_list_view": 1,
+   "in_list_view": 0,
    "read_only": 1
   },
   {
@@ -74,7 +102,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 12:00:00.000000",
+ "modified": "2026-12-25 18:45:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Record",
@@ -84,12 +112,13 @@
   {
    "role": "System Manager",
    "read": 1,
-   "report": 1
+   "report": 1,
+   "delete": 1
   }
  ],
  "row_format": "Dynamic",
- "sort_field": "creation",
+ "sort_field": "at",
  "sort_order": "DESC",
  "states": [],
- "title_field": "record_id"
+ "title_field": "what"
 }

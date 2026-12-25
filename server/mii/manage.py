@@ -12,7 +12,6 @@ from frappe.utils import cint
 
 from mii import api, erpnext
 
-MAX_LISTED = 500
 WALK_IN = "walk-in"
 # The kinds that sales point to, and the field of a sale that does.
 USED_BY_SALES = {
@@ -44,12 +43,6 @@ def _total(sale):
 	return sum(line["rate"] * line["qty"] for line in sale["lines"])
 
 
-def _status(sale):
-	if sale["closedAt"] is None:
-		return "Open"
-	return "Unpaid" if sale["method"] == erpnext.UNPAID and sale["settledAt"] is None else "Paid"
-
-
 @frappe.whitelist(methods=["POST"])
 def join_code(team):
 	"""Lets a new phone into a shop whose phones are all lost."""
@@ -57,27 +50,6 @@ def join_code(team):
 	if frappe.db.get_value("Mii Team", team, "removed"):
 		frappe.throw("This shop is deleted. Put it back first.")
 	return api.new_code(frappe.get_doc("Mii Team", team).name)
-
-
-@frappe.whitelist(methods=["POST"])
-def find_sales(team, start=None, end=None, person=None, status=None):
-	"""The sales that fit, newest first. [start] and [end] are milliseconds, as the phones write them."""
-	_allowed()
-	docs = _docs(team, "sale", "customer")
-	found, people = [], set()
-	for id, r in docs["sale"].items():
-		s = r.doc
-		people.add(s["owner"])
-		at = s["closedAt"] or s["openedAt"]
-		if (start and at < cint(start)) or (end and at >= cint(end)) or (person and s["owner"] != person) or (status and _status(s) != status):
-			continue
-		customer = docs["customer"].get(s["customer"])
-		found.append({
-			"id": id, "rev": r.rev, "at": at, "person": s["owner"], "customer": customer.doc["name"] if customer else "",
-			"items": ", ".join(f"{line['qty']} {line['name']}" for line in s["lines"]), "total": _total(s), "status": _status(s),
-		})  # fmt: skip
-	found.sort(key=lambda s: -s["at"])
-	return {"sales": found[:MAX_LISTED], "count": len(found), "people": sorted(people)}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -168,7 +140,6 @@ def preview(team, picks=None, upto=0, with_sales=0, users=0, phones=None):
 	return {
 		"what": _in_words(chosen, users, len(gone)), "count": len(chosen) + users + len(gone), "names": _names(chosen), "kept": _names(kept),
 		"more_sales": 0 if wanted == "all" else sum(r.record_id not in wanted for r in sales),
-		"changed": 0 if wanted == "all" else len(set(wanted) - {r.record_id for r in sales}),
 		"copy": len(chosen), "users": users, "phones": len(gone), "erpnext": bool(sales and frappe.db.exists("Mii ERPNext", team)),
 	}  # fmt: skip
 
@@ -188,10 +159,14 @@ def delete(team, picks=None, upto=0, with_sales=0, users=0, phones=None, confirm
 	_allowed()
 	_confirmed(team, confirm)
 	picks, phones = _selection(picks, phones)
+	return _delete(team, picks, cint(upto), cint(with_sales), cint(users), phones)
+
+
+def _delete(team, picks, upto, with_sales=0, users=0, phones=()):
 	seq, size = api.lock(team)
-	chosen, _ = _chosen(team, picks, cint(upto), cint(with_sales))
+	chosen, _ = _chosen(team, picks, upto, with_sales)
 	gone, stay = _phones(team, phones)
-	users = stay if cint(users) else []
+	users = stay if users else []
 	if not chosen and not gone and not users:
 		frappe.throw("There is nothing to delete")
 	deletion = _note(team, _in_words(chosen, len(users), len(gone)), status="Can be put back" if chosen else "Gone for good")
@@ -206,11 +181,35 @@ def delete(team, picks=None, upto=0, with_sales=0, users=0, phones=None, confirm
 		data = json.dumps(gone, separators=(",", ":"), ensure_ascii=False)
 		size += len(data) - len(r.data)
 		frappe.db.sql(
-			"update `tabMii Record` set rev = %s, data = %s, `before` = %s, deletion = %s where name = %s", (seq, data, r.data, deletion, r.name)
+			"update `tabMii Record` set rev = %s, data = %s, `before` = %s, deletion = %s, gone = 1 where name = %s", (seq, data, r.data, deletion, r.name)
 		)
 	seq, size = _give_back(team, deletion, chosen, seq, size)
 	_done(team, seq, size)
 	return deletion
+
+
+def _only(r):
+	return {"sale": {r.record_id: r.rev}} if r.kind == "sale" else {r.kind: [r.record_id]}
+
+
+def check_one(r):
+	"""Whether one record may be deleted from the list of records."""
+	_allowed()
+	if r.gone:
+		frappe.throw("This is already deleted. The phones still have to hear about it.")
+	if r.kind in ("opening", "move"):
+		frappe.throw("Stock can only be deleted as a whole, or with its item, in Mii Settings.")
+	if r.record_id == WALK_IN:
+		frappe.throw("Every shop needs its walk-in customer.")
+	chosen, kept = _chosen(r.team, _only(r), r.rev, 0)
+	if kept or not chosen:
+		frappe.throw(f"A sale needs this {WORDS[r.kind]}. Delete the sale first, or use Mii Settings.")
+
+
+def delete_one(r):
+	"""Goes on after Frappe has deleted a record: the phones only follow a record that is there and says that it is deleted."""
+	api._save(r.team, r, new=True)
+	_delete(r.team, _only(r), r.rev)
 
 
 def _give_back(team, deletion, chosen, seq, size):
@@ -275,7 +274,7 @@ def put_back(deletion):
 	for r in rows:
 		seq += 1
 		size += len(r.before) - len(r.data)
-		frappe.db.sql("update `tabMii Record` set rev = %s, data = %s, `before` = null, deletion = null where name = %s", (seq, r.before, r.name))
+		frappe.db.sql("update `tabMii Record` set rev = %s, data = %s, `before` = null, deletion = null, gone = 0 where name = %s", (seq, r.before, r.name))
 		if r.kind == "sale":
 			seq = api.take_again(team, r.record_id, seq)
 	d.db_set("status", "Put back")
@@ -291,6 +290,9 @@ def delete_for_good(deletion, confirm=None):
 	_confirmed(team, confirm)
 	api.lock(team)
 	d = _open_deletion(deletion)
+	names = frappe.get_all("Mii Record", {"deletion": deletion}, pluck="name")
+	if names: # Frappe keeps its own copy of what was deleted from the list
+		frappe.db.delete("Deleted Document", {"deleted_doctype": "Mii Record", "deleted_name": ["in", names]})
 	frappe.db.sql("update `tabMii Record` set `before` = null, deletion = null where deletion = %s", deletion)
 	d.db_set("status", "Gone for good")
 	if d.whole_shop:

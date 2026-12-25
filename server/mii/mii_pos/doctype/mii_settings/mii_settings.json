@@ -9,15 +9,6 @@
   "note",
   "sales_section",
   "all_sales",
-  "filter_section",
-  "start",
-  "c1",
-  "end",
-  "c2",
-  "person",
-  "c3",
-  "status",
-  "list_section",
   "sales",
   "items_section",
   "items",
@@ -58,50 +49,7 @@
   {
    "fieldname": "all_sales",
    "fieldtype": "Check",
-   "label": "All sales of this shop"
-  },
-  {
-   "fieldname": "filter_section",
-   "fieldtype": "Section Break",
-   "depends_on": "eval:doc.team && !doc.all_sales"
-  },
-  {
-   "fieldname": "start",
-   "fieldtype": "Date",
-   "label": "From"
-  },
-  {
-   "fieldname": "c1",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "end",
-   "fieldtype": "Date",
-   "label": "To"
-  },
-  {
-   "fieldname": "c2",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "person",
-   "fieldtype": "Select",
-   "label": "Sold by"
-  },
-  {
-   "fieldname": "c3",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "status",
-   "fieldtype": "Select",
-   "label": "Status",
-   "options": "\nPaid\nUnpaid\nOpen"
-  },
-  {
-   "fieldname": "list_section",
-   "fieldtype": "Section Break",
-   "depends_on": "eval:doc.team && !doc.all_sales"
+   "label": "All sales"
   },
   {
    "fieldname": "sales",
@@ -180,7 +128,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-25 17:30:00.000000",
+ "modified": "2026-12-25 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Settings",
