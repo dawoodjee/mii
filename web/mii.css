@@ -1,8 +1,8 @@
-/* The moss theme of the Notes app. */
+/* The light moss greens of the logo. */
 :root {
   color-scheme: light;
-  --page: #fafbf6; --side: #f1f2ed; --on: #d9deca; --pill: #e5e6e1; --strong: #56603c;
-  --ink: #2b2d26; --quiet: #6b6e62; --line: #e3e5dc;
+  --page: #fafcf7; --side: #f1f6ec; --on: #d6eac9; --pill: #e6ebe1; --strong: #3d7a43;
+  --ink: #263024; --quiet: #5a6656; --line: #e0e8da;
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }

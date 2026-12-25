@@ -320,7 +320,7 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);
-  await expect(page.locator('.version')).toHaveText('Mii POS 0.5.1');
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.5.2');
 });
 
 test('the last sale\'s Undo is gone once the next sale starts', async ({ page }) => {

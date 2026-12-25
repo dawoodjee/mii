@@ -1,17 +1,17 @@
 <!-- The landing page: the content of the page at the top of mii.bantoo.app. -->
 <style>
-  body { margin: 0; background: #fafbf6; }
-  .mii { --ink: #2b2d26; --quiet: #6b6e62; --line: #e3e5dc; --strong: #56603c; --side: #f1f2ed;
-    color: var(--ink); background: #fafbf6; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+  body { margin: 0; background: #fafcf7; }
+  .mii { --ink: #263024; --quiet: #5a6656; --line: #e0e8da; --strong: #3d7a43; --side: #f1f6ec;
+    color: var(--ink); background: #fafcf7; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
   .mii * { box-sizing: border-box; margin: 0; }
   .mii .in { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
   .mii h1, .mii h2, .mii h3 { font-weight: 700; }
   .mii h1 { font-size: clamp(36px, 7vw, 60px); line-height: 1.05; letter-spacing: -.025em; text-wrap: balance; }
-  .mii h2 { font-size: clamp(24px, 4vw, 32px); line-height: 1.2; letter-spacing: -.015em; }
+  .mii h2 { font-size: clamp(22px, 4vw, 28px); line-height: 1.2; letter-spacing: -.015em; }
   .mii h3 { font-size: 18px; }
   .mii p { color: var(--quiet); text-wrap: pretty; }
   .mii a.go { display: inline-block; background: var(--strong); color: #fff; font-weight: 600; text-decoration: none; border-radius: 28px; padding: 15px 30px; }
-  .mii a.go:hover { background: #454d30; }
+  .mii a.go:hover { background: #326638; }
   .mii a.go:focus-visible { outline: 2px solid var(--strong); outline-offset: 3px; }
   .mii .hero { display: grid; justify-items: center; text-align: center; gap: 20px; padding-top: 56px; padding-bottom: 56px; }
   .mii .logo { width: 230px; height: auto; }
@@ -24,8 +24,8 @@
   .mii .more { padding-top: 64px; padding-bottom: 64px; display: grid; gap: 28px; }
   .mii .list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 48px; }
   .mii .list div { border-top: 1px solid var(--line); padding: 18px 0; }
-  .mii .start { background: #d9deca; border-radius: 24px; padding: 36px; display: grid; gap: 24px; }
-  .mii .start p { color: #4b4f3f; }
+  .mii .start { background: #e2f0d8; border-radius: 24px; padding: 36px; display: grid; gap: 24px; }
+  .mii .start p { color: #44523f; }
   .mii .phones { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; }
   .mii footer { border-top: 1px solid var(--line); padding: 24px 0 40px; font-size: 14px; }
   @media (max-width: 760px) {
@@ -40,7 +40,7 @@
     <section class="in hero">
       <img class="logo" src="/pos/mii-moss.webp" alt="mii" width="720" height="400">
       <h1>The simple till for your restaurant</h1>
-      <p>Tap what they ordered, choose how they paid, and the sale is done. It all runs on your phone, even with no internet.</p>
+      <p>Tap the order, take the payment, done. Works on your phone, even offline.</p>
       <a class="go" href="/pos">Open Mii POS</a>
     </section>
 
@@ -48,41 +48,38 @@
       <div class="in">
         <figure>
           <img src="/pos/shot-sell.png" alt="The Sell screen with Mary's order of two chicken and chips and two Cokes" width="780" height="1560">
-          <figcaption><h3>Sell</h3><p>Keep a sale open for each table or customer until they are ready to pay.</p></figcaption>
+          <figcaption><h3>Sell</h3><p>Keep a sale open for each table or customer.</p></figcaption>
         </figure>
         <figure>
           <img src="/pos/shot-pay.png" alt="The payment screen, with cash received and the change to give back" width="780" height="1560" loading="lazy">
-          <figcaption><h3>Get paid</h3><p>Cash with the change worked out, mobile money, bank, or unpaid for now.</p></figcaption>
+          <figcaption><h3>Get paid</h3><p>Cash with change, mobile money, bank, or unpaid for now.</p></figcaption>
         </figure>
         <figure>
           <img src="/pos/shot-report.png" alt="The Report screen with today's sales, by payment method" width="780" height="1560" loading="lazy">
-          <figcaption><h3>See the day</h3><p>Paid and unpaid next to each other, for each person who sells, and what is left in stock.</p></figcaption>
+          <figcaption><h3>See the day</h3><p>Paid and unpaid for each person who sells, and your stock.</p></figcaption>
         </figure>
       </div>
     </section>
 
     <section class="in more">
-      <h2>What it does for you</h2>
       <div class="list">
-        <div><h3>Works offline</h3><p>After the first visit it opens and sells with no connection.</p></div>
-        <div><h3>Reports for WhatsApp</h3><p>Send a PDF of a day, a week or all your sales, laid out for a phone screen.</p></div>
-        <div><h3>Receipts</h3><p>Tap a paid sale to send the customer a receipt.</p></div>
-        <div><h3>Stock that counts itself</h3><p>Enter your opening stock once. Every sale takes from it.</p></div>
-        <div><h3>A PIN for each person</h3><p>Everyone who sells signs in with their own four digits.</p></div>
-        <div><h3>Several phones, one shop</h3><p>Join them with a code. Each phone then sees the others' sales and the same stock.</p></div>
-        <div><h3>Sends sales to ERPNext</h3><p>Connect your own ERPNext and closed sales arrive there as Sales Invoices.</p></div>
+        <div><h3>Several phones, one shop</h3><p>Join with a code and see each other's sales.</p></div>
+        <div><h3>Stock that counts itself</h3><p>Every sale takes from your opening stock.</p></div>
+        <div><h3>Reports and receipts</h3><p>PDFs made for WhatsApp.</p></div>
+        <div><h3>A PIN for each person</h3><p>So you know who sold what.</p></div>
+        <div><h3>Works with ERPNext</h3><p>Closed sales arrive as Sales Invoices.</p></div>
+        <div><h3>Safe copies</h3><p>Share the shop to keep sales on the server too, or save a backup each day.</p></div>
       </div>
 
       <div class="start">
-        <h2>Put it on your phone</h2>
+        <h2>Put it on your phone first</h2>
         <div class="phones">
-          <div><h3>iPhone</h3><p>Open Mii POS in Safari, tap Share, then Add to Home Screen. On newer iPhones, Share is in the page menu and you may need to tap View More.</p></div>
-          <div><h3>Android</h3><p>Open Mii POS in Chrome, tap the menu, then Add to Home screen.</p></div>
+          <div><h3>iPhone</h3><p>In Safari, tap Share, then Add to Home Screen. Share may be in the page menu, under View More.</p></div>
+          <div><h3>Android</h3><p>In Chrome, tap the menu, then Add to Home screen.</p></div>
         </div>
-        <p>Do this before you add your menu, and always open it from the new icon. On an iPhone, the icon starts empty even if you already used Mii POS in Safari. Your sales are kept on that one phone only, so save a backup every day from More.</p>
-        <div><a class="go" href="/pos">Open Mii POS</a></div>
+        <p>Then always open Mii from its icon. On an iPhone the icon starts empty, even if you used Mii in Safari.</p>
       </div>
     </section>
   </main>
-  <footer><div class="in"><p>Mii POS is new and still being improved. It does not make tax invoices.</p></div></footer>
+  <footer><div class="in"><p>Mii POS is new and still improving. It does not make tax invoices.</p></div></footer>
 </div>
