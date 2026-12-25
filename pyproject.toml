@@ -2,6 +2,7 @@
 name = "mii"
 description = "A till on your phone that works offline and shares its sales with ERPNext."
 authors = [{ name = "Adam Dawoodjee" }]
+license = { file = "license.txt" }
 readme = "README.md"
 requires-python = ">=3.14"
 dynamic = ["version"]

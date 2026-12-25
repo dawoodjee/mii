@@ -2,6 +2,7 @@
   "name": "mii-pos",
   "version": "0.7.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "build": "gradle compileProductionExecutableKotlinJs && node scripts/build.mjs",
