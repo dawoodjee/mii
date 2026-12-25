@@ -6317,6 +6317,24 @@ function note(what) {
     tmp0.j3(what, value);
   }
 }
+function device() {
+  _init_properties_Main_kt__xi25uv();
+  var tmp0 = listOf(['iPhone', 'iPad', 'Android']);
+  var tmp$ret$0;
+  $l$block: {
+    // Inline function 'kotlin.collections.firstOrNull' call
+    var _iterator__ex2g4s = tmp0.g();
+    while (_iterator__ex2g4s.h()) {
+      var element = _iterator__ex2g4s.i();
+      if (contains_0(window.navigator.userAgent, element)) {
+        tmp$ret$0 = element;
+        break $l$block;
+      }
+    }
+    tmp$ret$0 = null;
+  }
+  return tmp$ret$0;
+}
 function use() {
   _init_properties_Main_kt__xi25uv();
   if (!get_rules().mb_1.rb_1) {
@@ -6338,22 +6356,7 @@ function use() {
   set_counting(result);
   if (get_counting().j())
     return null;
-  var agent = window.navigator.userAgent;
-  var tmp0 = listOf(['iPhone', 'iPad', 'Android']);
-  var tmp$ret$3;
-  $l$block: {
-    // Inline function 'kotlin.collections.firstOrNull' call
-    var _iterator__ex2g4s_0 = tmp0.g();
-    while (_iterator__ex2g4s_0.h()) {
-      var element = _iterator__ex2g4s_0.i();
-      if (contains_0(agent, element)) {
-        tmp$ret$3 = element;
-        break $l$block;
-      }
-    }
-    tmp$ret$3 = null;
-  }
-  var tmp0_elvis_lhs = tmp$ret$3;
+  var tmp0_elvis_lhs = device();
   return mapOf([to('device', tmp0_elvis_lhs == null ? 'Other' : tmp0_elvis_lhs), to('version', '0.8.0'), to('counts', get_counting())]);
 }
 function setRules(new_0, $completion) {
@@ -7512,7 +7515,7 @@ function followKeyboard$fit(view) {
   }
   if (tmp_7) {
     // Inline function 'kotlin.js.asDynamic' call
-    document.activeElement.scrollIntoView({block: 'center'});
+    document.activeElement.scrollIntoView({block: 'start'});
   }
 }
 function followKeyboard$lambda$lambda($view) {
@@ -7533,7 +7536,7 @@ function followKeyboard$lambda($view) {
     }
     if (tmp_0) {
       // Inline function 'kotlin.js.asDynamic' call
-      field.scrollIntoView({block: 'center'});
+      field.scrollIntoView({block: 'start'});
       tmp = Unit_instance;
     }
     var tmp_1 = window;
@@ -13086,7 +13089,16 @@ function sharing$slambda$lambda($p, $team) {
 }
 function sharing$slambda$lambda_0($p) {
   return function ($this$el) {
-    el($this$el, 'b', VOID, $p.xq_1);
+    // Inline function 'kotlin.text.ifBlank' call
+    var this_0 = $p.xq_1;
+    var tmp;
+    if (isBlank(this_0)) {
+      tmp = 'No name';
+    } else {
+      tmp = this_0;
+    }
+    var tmp$ret$0 = tmp;
+    el($this$el, 'b', VOID, tmp$ret$0);
     el($this$el, 'small', VOID, $p.yq_1 ? 'This phone' : seenText($p.zq_1));
     return Unit_instance;
   };
@@ -14022,7 +14034,10 @@ function connectErpNext$lambda($team, $show) {
     el($this$sheet, 'p', 'note', 'In ERPNext: your user, Settings, API Access, Generate Keys. The user must be allowed to make items, customers, invoices and payments.');
     var url = field($this$sheet, 'ERPNext address', VOID, 'url', 'https://shop.example.com');
     var key = field($this$sheet, 'API key');
-    var secret = field($this$sheet, 'API secret');
+    // Inline function 'kotlin.apply' call
+    var this_0 = field($this$sheet, 'API secret');
+    this_0.className = 'secret';
+    var secret = this_0;
     var choice = new Choice($this$sheet);
     submit($this$sheet, 'Connect', connectErpNext$lambda$slambda_0($team, url, key, secret, choice, close, $show, null));
     url.focus();
@@ -14261,7 +14276,16 @@ protoOf(startSharing$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 3;
           this.b7_1 = 1;
-          suspendResult = startTeam(this.r1g_1.value, this.s1g_1.value, this);
+          var tmp_0 = this.r1g_1.value;
+          var this_0 = this.s1g_1.value;
+          var tmp_1;
+          if (isBlank(this_0)) {
+            tmp_1 = 'Phone';
+          } else {
+            tmp_1 = this_0;
+          }
+
+          suspendResult = startTeam(tmp_0, tmp_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -14319,7 +14343,8 @@ function startSharing$lambda($why) {
     }
     el($this$sheet, 'p', 'note', 'Items and sales are copied to ' + window.location.host + '. Other phones can join.');
     var name = field($this$sheet, 'Shop name');
-    var phone = field($this$sheet, 'Name of this phone', VOID, VOID, 'Till');
+    var tmp0_elvis_lhs = device();
+    var phone = field($this$sheet, 'Name of this phone', tmp0_elvis_lhs == null ? '' : tmp0_elvis_lhs, VOID, 'For example, Till');
     submit($this$sheet, 'Start sharing', startSharing$lambda$slambda_0(name, phone, close, null));
     if (!($why == null)) {
       button($this$sheet, 'Not today', 'link wide', VOID, startSharing$lambda$lambda(close));
@@ -14333,7 +14358,8 @@ function joinSharing$lambda($this$sheet, close) {
   _init_properties_Main_kt__xi25uv();
   el($this$sheet, 'p', 'note', 'From the other phone: More, Add a phone. Or your recovery code.');
   var code = field($this$sheet, 'Code', VOID, VOID, '8 digits or your recovery code');
-  var phone = field($this$sheet, 'Name of this phone', VOID, VOID, 'Waiter');
+  var tmp0_elvis_lhs = device();
+  var phone = field($this$sheet, 'Name of this phone', tmp0_elvis_lhs == null ? '' : tmp0_elvis_lhs, VOID, 'For example, Waiter');
   var tmp;
   // Inline function 'kotlin.collections.isNotEmpty' call
   if (!get_shop().uc_1.j()) {
@@ -14374,16 +14400,24 @@ protoOf(joinSharing$lambda$slambda).j7 = function () {
           this.c7_1 = 3;
           this.b7_1 = 1;
           var tmp_0 = this.c1h_1.value;
-          var tmp_1 = this.d1h_1.value;
-          var this_0 = get_currency();
-          var tmp_2;
-          if (!get_shop().vc_1.j()) {
-            tmp_2 = this_0;
+          var this_0 = this.d1h_1.value;
+          var tmp_1;
+          if (isBlank(this_0)) {
+            tmp_1 = 'Phone';
           } else {
-            tmp_2 = null;
+            tmp_1 = this_0;
           }
 
-          suspendResult = joinTeam(tmp_0, tmp_1, tmp_2, this);
+          var tmp_2 = tmp_1;
+          var this_1 = get_currency();
+          var tmp_3;
+          if (!get_shop().vc_1.j()) {
+            tmp_3 = this_1;
+          } else {
+            tmp_3 = null;
+          }
+
+          suspendResult = joinTeam(tmp_0, tmp_2, tmp_3, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }

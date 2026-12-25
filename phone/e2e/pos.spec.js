@@ -593,6 +593,33 @@ test('the next field is always in sight above Save while typing', async ({ page 
   }
 });
 
+for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844, 440]]) {
+  test(`the arrows above the keyboard reach every field of a new item on a ${phone}`, async ({ page }) => {
+    // An iPhone keeps the page as tall as it was and only tells how much the keyboard leaves.
+    await page.addInitScript((free) => {
+      let keyboard = false;
+      const view = Object.assign(new EventTarget(), { scale: 1, offsetTop: 0 });
+      Object.defineProperty(view, 'height', { get: () => (keyboard ? free : window.innerHeight) });
+      Object.defineProperty(window, 'visualViewport', { value: view });
+      window.showKeyboard = () => { keyboard = true; view.dispatchEvent(new Event('resize')); };
+    }, free);
+    await page.setViewportSize({ width: 375, height });
+    await start(page);
+    await button(page, 'Add item').first().click();
+    await page.evaluate(() => window.showKeyboard());
+    const fields = page.getByRole('dialog').locator('input:enabled');
+    expect(await fields.count()).toBe(6);
+    for (const [from, to] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 0]]) {
+      await fields.nth(from).focus();
+      const reachable = await fields.nth(to).evaluate((next) => {
+        const r = next.getBoundingClientRect();
+        return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === next;
+      });
+      expect(reachable, `from field ${from + 1} to ${to + 1}`).toBe(true);
+    }
+  });
+}
+
 test('typing a category replaces the one of the item before', async ({ page }) => {
   await start(page);
   await button(page, 'Add item').click();

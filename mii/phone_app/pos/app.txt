@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" style="background: #fafcf7">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/pos/mii.css">
 </head>
 <body>
-<div id="app"></div>
+<div id="app"><main class="center"><img src="/pos/mii-moss.webp" alt="Mii POS" width="144" height="80" style="margin: auto"></main></div>
 <script type="module" src="/pos/kotlin/mii.js"></script>
 </body>
 </html>

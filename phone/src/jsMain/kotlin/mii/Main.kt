@@ -60,15 +60,16 @@ private fun followKeyboard() {
         val below = document.documentElement!!.clientHeight - (view.offsetTop as Double) - (view.height as Double)
         style.setProperty("--view-bottom", "${maxOf(0.0, below)}px")
         if (document.documentElement!!.classList.toggle("typing", typing) && document.activeElement is HTMLInputElement) {
-            document.activeElement.asDynamic().scrollIntoView(js("({ block: 'center' })"))
+            document.activeElement.asDynamic().scrollIntoView(js("({ block: 'start' })"))
         }
     }
-    // Keeps the field being filled in at the middle of its panel. The keyboard's Next arrow only goes to a field that is in
+    // Keeps the field being filled in near the top of its panel, just below the one before it (scroll-margin in mii.css),
+    // so that the next one is not behind Save. The keyboard's Next arrow only goes to a field that is in
     // sight at the moment this one is entered, so this can't wait. Without it the arrow did nothing, and the next number
     // was typed behind the last one.
     document.addEventListener("focusin", { e ->
         val field = e.target
-        if (field is HTMLInputElement && field.closest(".panel") != null) field.asDynamic().scrollIntoView(js("({ block: 'center' })"))
+        if (field is HTMLInputElement && field.closest(".panel") != null) field.asDynamic().scrollIntoView(js("({ block: 'start' })"))
         window.setTimeout({ fit() }, 400) // the bar above the keyboard can come after the last message about its size
     }, true)
     view.addEventListener("resize") { fit() }
@@ -141,12 +142,13 @@ private fun note(what: String) {
     if (team != null && rules.plan.counts) counts[what] = (counts[what] ?: 0) + 1
 }
 
+private fun device() = listOf("iPhone", "iPad", "Android").firstOrNull { it in window.navigator.userAgent }
+
 private fun use(): Map<String, Any?>? {
     if (!rules.plan.counts) { counts.clear(); counting = emptyMap(); return null }
     counting = counts.filterValues { it > 0 }
     if (counting.isEmpty()) return null
-    val agent = window.navigator.userAgent
-    return mapOf("device" to (listOf("iPhone", "iPad", "Android").firstOrNull { it in agent } ?: "Other"), "version" to APP_VERSION, "counts" to counting)
+    return mapOf("device" to (device() ?: "Other"), "version" to APP_VERSION, "counts" to counting)
 }
 
 private suspend fun setRules(new: Rules) {
@@ -1211,7 +1213,7 @@ private fun Element.sharing() {
     launch({}) {
         for (p in teamPhones(team)) list.button("", "item") { if (p.me) stopSharing() else cutOff(team, p) }.apply {
             el("span", "name") {
-                el("b", text = p.name)
+                el("b", text = p.name.ifBlank { "No name" })
                 el("small", text = if (p.me) "This phone" else seenText(p.seen))
             }
         }
@@ -1354,7 +1356,7 @@ private fun connectErpNext(team: Team, show: (ErpNext) -> Unit) = sheet("Connect
     el("p", "note", "In ERPNext: your user, Settings, API Access, Generate Keys. The user must be allowed to make items, customers, invoices and payments.")
     val url = field("ERPNext address", mode = "url", hint = "https://shop.example.com")
     val key = field("API key")
-    val secret = field("API secret")
+    val secret = field("API secret").apply { className = "secret" } // a password field would make iPhones offer to save it
     val choice = Choice(this)
     submit("Connect") {
         val erp = erpConnect(team, url.value, key.value, secret.value, choice.picked)
@@ -1409,18 +1411,18 @@ private fun startSharing(title: String = "Share this shop", why: String? = null)
     if (why != null) el("p", text = why)
     el("p", "note", "Items and sales are copied to ${window.location.host}. Other phones can join.")
     val name = field("Shop name")
-    val phone = field("Name of this phone", hint = "Till")
-    submit("Start sharing") { enterTeam(startTeam(name.value, phone.value)); close(); render(); recovery() }
+    val phone = field("Name of this phone", device() ?: "", hint = "For example, Till")
+    submit("Start sharing") { enterTeam(startTeam(name.value, phone.value.ifBlank { "Phone" })); close(); render(); recovery() }
     if (why != null) button("Not today", "link wide") { close() } else name.focus()
 }
 
 private fun joinSharing() = sheet("Join a shop") { close ->
     el("p", "note", "From the other phone: More, Add a phone. Or your recovery code.")
     val code = field("Code", hint = "8 digits or your recovery code")
-    val phone = field("Name of this phone", hint = "Waiter")
+    val phone = field("Name of this phone", device() ?: "", hint = "For example, Waiter")
     if (shop.items.isNotEmpty() || shop.sales.isNotEmpty())
         el("p", "note", "This phone's ${items(shop.items.size)} and ${sales(shop.sales.size)} are added to the shop. Count your stock again after joining.")
-    submit("Join") { enterTeam(joinTeam(code.value, phone.value, currency.takeIf { shop.sales.isNotEmpty() })); close(); render(); toast("Joined ${team!!.shop}") }
+    submit("Join") { enterTeam(joinTeam(code.value, phone.value.ifBlank { "Phone" }, currency.takeIf { shop.sales.isNotEmpty() })); close(); render(); toast("Joined ${team!!.shop}") }
     code.focus()
 }
 

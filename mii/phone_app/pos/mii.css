@@ -106,7 +106,7 @@ td { font-size: min(15px, 3.8vw); }
 .photo { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; } .photo > span { flex: 0 0 100%; }
 /* Save stays in sight above the keyboard. */
 .panel > [type=submit] { position: sticky; bottom: 0; z-index: 1; } .typing .panel > [type=submit] { bottom: 10px; box-shadow: 0 10px 0 var(--page); }
-.two { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; } .panel input { scroll-margin-bottom: 72px; }
+.two { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; } .panel input { scroll-margin: 80px 0 72px; } .pills + .field input { scroll-margin-top: 136px; } .secret { -webkit-text-security: disc; }
 .list + .link { margin-top: 8px; }
 .preview { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; }
 .dots { display: flex; gap: 14px; justify-content: center; padding: 8px; }
@@ -134,7 +134,7 @@ body:has(.cart) .toast, .sheet ~ .toast { top: calc(12px + env(safe-area-inset-t
 }
 /* A phone on its side. */
 @media (max-height: 480px) {
-  .typing .panel { padding-top: 8px; gap: 8px; } .typing .panel > .row { display: none; }
+  .panel input, .pills + .field input { scroll-margin-top: 24px; } .typing .panel { padding-top: 8px; gap: 8px; } .typing .panel > .row { display: none; }
   .center { padding: 12px 24px; gap: 8px; }
   .key, form .key { height: 44px; } .keys, form .keys { gap: 6px 12px; } .dots { padding: 4px; }
 }
