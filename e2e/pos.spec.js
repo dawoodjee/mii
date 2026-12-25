@@ -431,7 +431,7 @@ test('an iPhone is told to add the icon first, and a backup restores before anyo
 
 test('a full menu with photos and long names shows every name and price', async ({ page }) => {
   await start(page);
-  const photo = 'data:image/png;base64,' + (await readFile('web/mii-soft-192.png')).toString('base64');
+  const photo = 'data:image/png;base64,' + (await readFile('web/mii-moss-192.png')).toString('base64');
   const item = Array.from({ length: 30 }, (_, i) => [`I${i}`, i % 3 ? `Village chicken and chips ${i}` : `Coke ${i}`, 'Food', 'Nos', 8500, i % 2 ? photo : '', 0]);
   const tables = { customer: [['walk-in', 'Walk-in', 0]], item, sale: [], sale_item: [], stock_opening: [], stock_move: [], pay_method: [] };
   await button(page, 'More').click();

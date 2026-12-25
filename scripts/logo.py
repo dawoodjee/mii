@@ -1,4 +1,4 @@
-"""Draws the logo: "mii" in soft, frosted green, with all three letters the same height.
+"""Draws the logo: "mii" in glossy moss green, with all letters the same height and the same fade, pale above and green below.
 
 Each letter is a round tube along a few lines. The distance to those lines gives its height at every point, the height
 gives which way the surface faces, and that gives the light. Run: python3 scripts/logo.py   (needs numpy, scipy, Pillow)
@@ -8,10 +8,14 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
-R = 30  # half the thickness of a letter
-WIDTH, HEIGHT = 424, 192
+R = 33  # half the thickness of a letter
+ARCH = 46  # the radius of the two arches of the m
+GAP, DOT = 20, 8  # between letters, and between an i and its dot
+WIDTH, HEIGHT = 2 * R + 4 * ARCH + 2 * (2 * R + GAP), 192
 
-LIGHT, MID, DEEP = (np.array(c) / 255 for c in ((172, 240, 190), (62, 208, 140), (0, 184, 120)))
+CREAM, TINT, MID, DEEP = (np.array(c, float) for c in ((236, 242, 212), (178, 218, 158), (118, 184, 104), (78, 152, 82)))
+FADE = [(0, TINT), (0.10, (CREAM + TINT) / 2), (0.20, CREAM), (0.28, CREAM), (0.46, TINT), (0.66, MID), (0.88, DEEP), (1, DEEP)]
+PAPER, SHADE = np.array((251.0, 250, 248)), np.array((120.0, 134, 124))
 
 
 def segment(x, y, x1, y1, x2, y2):
@@ -31,14 +35,14 @@ def blend(a, b, k=9):
 
 
 def letters(x, y, join=np.minimum):
-    foot, r = HEIGHT - R, 47
-    a, b, c = R, R + 2 * r, R + 4 * r
-    left = np.minimum(arch(x, y, a + r, R + r, r), segment(x, y, a, R + r, a, foot))
-    right = np.minimum(arch(x, y, b + r, R + r, r), segment(x, y, c, R + r, c, foot))
-    m = join(np.minimum(left, segment(x, y, b, R + r, b, foot)), right)
-    d = m
-    for i in (WIDTH - R - 86, WIDTH - R):
-        d = np.minimum(d, np.minimum(np.hypot(x - i, y - R), segment(x, y, i, 2 * R + 11 + R, i, foot)))
+    """How far each point is from the middle line of the nearest letter."""
+    top, foot = R + ARCH, HEIGHT - R
+    a, b, c = R, R + 2 * ARCH, R + 4 * ARCH
+    left = np.minimum(arch(x, y, a + ARCH, top, ARCH), segment(x, y, a, top, a, foot))
+    right = np.minimum(arch(x, y, b + ARCH, top, ARCH), segment(x, y, c, top, c, foot))
+    d = join(np.minimum(left, segment(x, y, b, top, b, foot)), right)
+    for i in (WIDTH - 3 * R - GAP, WIDTH - R):
+        d = np.minimum(d, np.minimum(np.hypot(x - i, y - R), segment(x, y, i, 3 * R + DOT, i, foot)))
     return d
 
 
@@ -46,54 +50,49 @@ def mix(a, b, t):
     return a + (b - a) * t[..., None]
 
 
-def render(size, across, background=(252, 251, 249), over=3):
-    """The logo in a picture of [size], [across] of its width. No background gives a transparent one."""
+def render(size, across, clear=False, over=2):
+    """The logo in a picture of [size], [across] of its width, on paper or on a [clear] background."""
     w, h = size[0] * over, size[1] * over
     scale = w * across / WIDTH
     py, px = np.mgrid[0:h, 0:w].astype(np.float32)
     x, y = (px + 0.5 - w / 2) / scale + WIDTH / 2, (py + 0.5 - h / 2) / scale + HEIGHT / 2
-    d = letters(x, y)
-    inside = np.clip((R - d) * scale + 0.5, 0, 1)
+    noise = np.random.default_rng(2)
 
     q = np.clip(letters(x, y, blend) / R, 0, 1)
-    z = R * (1 - q**2.4) ** (1 / 2.4)
-    z = gaussian_filter(z, 2.2 * scale)
-    grain = gaussian_filter(np.random.default_rng(1).standard_normal(z.shape).astype(np.float32), 0.8 * scale)
-    z = z + grain / grain.std() * 0.035
+    z = gaussian_filter(R * (1 - q**2.3) ** (1 / 2.3), 2.4 * scale)
     gy, gx = np.gradient(z, 1 / scale)
     n = 1 / np.sqrt(1 + gx**2 + gy**2)
     nx, ny = -gx * n, -gy * n
 
-    # Light passes through at the upper left, and the colour deepens to the lower right.
-    t = np.clip(0.60 * y / HEIGHT + 0.50 * x / WIDTH, 0, 1)
-    color = np.where((t < 0.42)[..., None], mix(LIGHT, MID, np.clip(t / 0.42, 0, 1)), mix(MID, DEEP, np.clip((t - 0.42) / 0.33, 0, 1)))
-    diffuse = np.clip(-0.42 * nx - 0.55 * ny + 0.72 * n, 0, 1)
-    color = color * (0.90 + 0.15 * diffuse)[..., None]
-    # Thin edges let the light through, most of all on the side away from it.
-    edge = (1 - n) ** 1.6
-    away = np.clip(0.5 + 0.6 * (nx + ny), 0.15, 1)
-    color = mix(color, np.array([0.60, 0.95, 0.74]), np.clip(1.5 * edge * away, 0, 0.85))
-    shine = np.clip(-0.40 * nx - 0.50 * ny + 0.77 * n, 0, 1) ** 16
-    color = np.clip(color + 0.14 * shine[..., None], 0, 1)
+    color = np.stack([np.interp(y / HEIGHT, [at for at, _ in FADE], [c[i] for _, c in FADE]) for i in range(3)], -1)
+    pale = np.clip((color.mean(-1) - 110) / 110, 0, 1)
+    color = color * (0.80 + 0.24 * np.clip(-0.40 * nx - 0.52 * ny + 0.76 * n, 0, 1))[..., None]
+    # At the rim the pale part turns green, and the green part glows on the side where the light leaves it.
+    rim = np.clip(1.25 * (1 - n) ** 1.25, 0, 0.75)
+    color = mix(color, TINT * 0.97, rim * pale)
+    color = mix(color, MID * 0.55 + np.array((190, 255, 215)) * 0.45, rim * np.clip(0.45 + 0.7 * (nx + ny), 0.1, 1) * (1 - pale))
+    shine = np.clip(-0.46 * nx - 0.56 * ny + 0.69 * n, 0, 1)
+    grain = gaussian_filter(noise.standard_normal(z.shape).astype(np.float32), 1.1 * scale)
+    color = mix(color, 255.0, np.clip(shine**38 * 0.42 * (1 + grain / grain.std() * 0.10), 0, 1) + shine**9 * 0.07)
 
-    def shadow(dx, dy, blur, strength):
-        body = np.clip((R - letters(x - dx, y - dy)) * scale + 0.5, 0, 1)
-        return gaussian_filter(body, blur * scale) * strength
+    def body(dx=0, dy=0):
+        return np.clip((R - letters(x - dx, y - dy)) * scale + 0.5, 0, 1)
 
-    near, far = shadow(4, 6, 6, 0.40), shadow(9, 13, 13, 0.20)
-    if background:
-        ground = np.ones((h, w, 3)) * np.array(background) / 255
-        ground = mix(ground, np.array([0.45, 0.52, 0.47]), far)
-        ground = mix(ground, np.array([0.38, 0.78, 0.56]), near)
-        out = mix(ground, color, inside)
-    else:
+    far = gaussian_filter(body(14, 16), 15 * scale) * 0.22
+    near = gaussian_filter(body(6, 8), 7 * scale) * 0.40 * (0.35 + 0.65 * np.clip((y - 60) / 90, 0, 1))
+    inside = body()
+    glow = MID * 0.8 + 40
+    if clear:
         alpha = 1 - (1 - inside) * (1 - near) * (1 - far)
-        under = mix(np.ones((h, w, 3)) * np.array([0.45, 0.52, 0.47]), np.array([0.38, 0.78, 0.56]), near / np.maximum(near + far, 1e-6))
-        out = np.dstack([mix(under, color, inside), alpha])
-    return Image.fromarray((np.clip(out, 0, 1) * 255).round().astype(np.uint8)).resize(size, Image.LANCZOS)
+        under = mix(np.ones((h, w, 3)) * SHADE, glow, near / np.maximum(near + far, 1e-6))
+        out = np.dstack([mix(under, color, inside), alpha * 255])
+    else:
+        out = mix(mix(mix(np.ones((h, w, 3)) * PAPER, SHADE, far), glow, near), color, inside)
+    out += noise.uniform(-0.5, 0.5, (h, w, 1))  # keeps the soft shadow free of visible steps
+    return Image.fromarray(np.clip(out.round(), 0, 255).astype(np.uint8)).resize(size, Image.LANCZOS)
 
 
 if __name__ == "__main__":
     for size in (512, 192):
-        render((size, size), 0.74).save(f"web/mii-soft-{size}.png")
-    render((720, 400), 0.80, background=None).save("web/mii-logo.webp", quality=90)
+        render((size, size), 0.76).save(f"web/mii-moss-{size}.png")
+    render((720, 400), 0.80, clear=True).save("web/mii-moss.webp", quality=90)
