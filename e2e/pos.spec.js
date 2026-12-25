@@ -375,7 +375,7 @@ test('a new version opens by itself on the PIN screen, and waits while someone i
   await tile(page, 'Nshima').or(tile(page, 'Coke')).first().click();
   await expect(page.locator('.toast')).toHaveCount(0);
   await button(page, 'More').click();
-  await expect(page.locator('.remind')).toContainText('A new version is ready');
+  await expect(page.locator('.remind')).toContainText('New version ready');
   expect(await isOld()).toBe(true);
   await button(page, 'Lock').click();
   await expect.poll(() => isOld().catch(() => true)).toBe(false);
@@ -654,7 +654,7 @@ test('once a day it offers to keep the sales safe, until the shop is shared', as
   await addMethods(page);
   await sellCoke(page);
   await relock();
-  await expect(page.getByRole('dialog', { name: 'Keep your sales safe' })).toContainText('only on this phone');
+  await expect(page.getByRole('dialog', { name: 'Keep your sales safe' })).toContainText('your sales are gone');
   await page.screenshot({ path: 'test-results/safety.png' });
   await button(page, 'Not today').click();
   await relock();
@@ -668,6 +668,6 @@ test('once a day it offers to keep the sales safe, until the shop is shared', as
 test('looks for a new version when asked', async ({ page }) => {
   await menu(page);
   await button(page, 'More').click();
-  await button(page, 'Look for a new version').click();
-  await expect(page.getByRole('status')).toContainText('You have the newest version');
+  await button(page, 'Check for updates').click();
+  await expect(page.getByRole('status')).toContainText('Up to date');
 });

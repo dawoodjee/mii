@@ -51,6 +51,7 @@ async function share(page) {
   await expect(page.locator('.code')).toHaveText(/^(\w{4} ){3}\w{4}$/);
   recoveryOf.set(page, await page.locator('.code').textContent());
   await button(page, 'Close').click();
+  await expect(page.locator('main')).toContainText('Recovery code made just now.');
   await button(page, 'Add a phone').click();
   return code(page);
 }
@@ -249,7 +250,7 @@ test('when both phones take the money for one sale, it counts once and the secon
   await payCash(till);
   await sent;
   await waiter.context().setOffline(false);
-  await expect(waiter.locator('.toast')).toContainText('recorded as Cash by another phone', { timeout: 20000 });
+  await expect(waiter.locator('.toast')).toContainText('as Cash. Paid twice?', { timeout: 20000 });
   await button(waiter, 'Report').click();
   await expect(waiter.locator('main')).toContainText('K15');
   await expect(waiter.locator('main')).not.toContainText('K30');
@@ -272,7 +273,7 @@ test('sales that the server has need no backup, and a sale still waiting does', 
   await payCash(till);
   await tomorrow();
   await button(till, 'Report').click();
-  await expect(till.locator('main')).toContainText('Some earlier sales are only on this phone.');
+  await expect(till.locator('main')).toContainText('Some sales are only on this phone.');
   await till.context().setOffline(false);
   await expect(async () => {
     await button(till, 'Sell').click();

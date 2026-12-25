@@ -20,10 +20,10 @@ private suspend fun ask(method: String, token: String? = null, body: Map<String,
     val response = try {
         (window.asDynamic().fetch("/api/method/mii.api.$method", how) as Promise<dynamic>).await()
     } catch (e: Throwable) {
-        throw Refused("offline", "No connection. Try again when you are online.")
+        throw Refused("offline", "No connection.")
     }
-    if (response.status == 429) throw Refused("busy", "Too many tries. Wait an hour and try again.")
-    if (!(response.ok as Boolean)) throw Refused("server", "The server has a problem. Try again later.")
+    if (response.status == 429) throw Refused("busy", "Too many tries. Wait an hour.")
+    if (!(response.ok as Boolean)) throw Refused("server", "Server problem. Try again later.")
     val answer = (response.json() as Promise<dynamic>).await().message
     if (answer.error != null) throw Refused(answer.error as String, answer.message as String)
     return answer

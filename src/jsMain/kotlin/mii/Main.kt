@@ -139,7 +139,7 @@ private suspend fun share(): Boolean {
     val answer = try {
         exchange(team, sync.cursor, out)
     } catch (e: Refused) {
-        if (e.reason == "removed") acted { leaveTeam(); render(); toast("This phone no longer shares ${team.shop}. Its sales stay here.") }
+        if (e.reason == "removed") acted { leaveTeam(); render(); toast("No longer sharing ${team.shop}. Sales stay here.") }
         throw e
     }
     acted {
@@ -150,7 +150,7 @@ private suspend fun share(): Boolean {
         if (changedRecords(old, next).isNotEmpty()) refresh()
         old.paidDifferentlyIn(next).firstOrNull()?.let { s ->
             val name = next.customers[s.customerId]?.name
-            toast("The ${formatMoney(s.total)} sale to $name is recorded as ${next.methodLabel(s)} by another phone. Check it was not paid twice.", "OK")
+            toast("Another phone recorded ${formatMoney(s.total)} for $name as ${next.methodLabel(s)}. Paid twice?", "OK")
         }
     }
     return answer.more || (out.isNotEmpty() && waiting(shop, sync).isNotEmpty())
@@ -198,7 +198,7 @@ private fun fatal(e: Throwable) {
     root.el("main", "center") {
         el("h1", text = "Mii POS can't open")
         el("p", text = if ("Access Handle" in (e.message ?: "") || "createSyncAccessHandle" in (e.message ?: "")) {
-            "It is already open in another tab or window. Close that one, then try again."
+            "It is open in another tab. Close that one first."
         } else {
             e.message ?: "Unknown problem"
         })
@@ -353,7 +353,7 @@ private fun editUser(who: User): Unit = sheet(who.name) { close ->
     submit("Save") { setPin(who, pin.value); close(); render(); toast("New PIN saved for ${who.name}") }
     if (who.id != user?.id) button("Remove ${who.name}", "link wide") {
         sheet("Remove ${who.name}?") { done ->
-            el("p", text = "${who.name} can no longer open the app. Their sales stay.")
+            el("p", text = "Their sales stay.")
             submit("Remove") {
                 db.run(listOf(Sql("user", "DELETE FROM user WHERE id = ?", listOf(who.id))))
                 users = users - who
@@ -370,8 +370,8 @@ private val inIphoneBrowser: Boolean get() = window.navigator.asDynamic().standa
 private fun firstUser() {
     root.el("main", "center") {
         el("h1", text = "Mii POS")
-        if (inIphoneBrowser) el("p", "tip", "First tap Share, then Add to Home Screen, and open Mii POS from there. What you add here in the browser does not move with it.")
-        el("p", text = if (shop.items.isEmpty()) "Add yourself to start selling." else "Your items and sales are here. Add yourself to continue.")
+        if (inIphoneBrowser) el("p", "tip", "First tap Share, then Add to Home Screen. Open Mii from the icon: what you add here does not move there.")
+        el("p", text = if (shop.items.isEmpty()) "Add yourself to start selling." else "Your items and sales are here. Add yourself.")
         el("form", "stack") {
             onsubmit = { it.preventDefault() }
             val name = field("Name")
@@ -500,7 +500,7 @@ private fun sell() {
                 button("Add item", "pill strong") { tab = Tab.Items; render(); editItem(null) }
                 if (team == null) {
                     el("p")
-                    el("p", text = "Does another phone already sell for this shop?")
+                    el("p", text = "Already have a shop?")
                     button("Join with a code") { joinSharing() }
                 }
             }
@@ -539,8 +539,10 @@ private fun sell() {
                 el("strong", text = formatMoney(sale.total)) { id = "total" }
             }
             el("div", "row") {
-                button("Later", "pill wide") { later(sale) }
-                button("Pay", "pill strong wide") { pay(sale) }
+                // After the taps before it are saved, so that the panel has the whole sale and nothing closes it again.
+                fun whole(then: (Sale) -> Unit) = act { shop.openSale(sale.customerId)?.let(then) }
+                button("Later", "pill wide") { whole(::later) }
+                button("Pay", "pill strong wide") { whole(::pay) }
             }
         }
     }
@@ -635,7 +637,7 @@ private fun askMethod(
         for (m in shop.activeMethods) methodRow(m) { changeFor(m)?.let { close(); then(m, it) } }
         if (unpaid != null) button("", "item") { close(); unpaid() }.el("span", "name") {
             el("b", text = "Unpaid")
-            el("small", text = "Close the sale. The money is still owed.")
+            el("small", text = "Still owed")
         }
     }
     button("Add payment method", "link wide") { editMethod(null) { askMethod(sale, unpaid, title, then) } }
@@ -694,7 +696,7 @@ private fun finish(shown: Sale, methodId: String, change: Money = 0) = act {
     // Another phone may have added to the sale, or closed it, while the payment was being chosen.
     if (current == null || !current.isOpen || current.lines != shown.lines) {
         render()
-        return@act toast("Another phone changed this sale. Check it and try again.")
+        return@act toast("Another phone changed this sale. Check it.")
     }
     save(shop.pay(current.id, methodId, Date.now().toLong()))
     customerId = WALK_IN
@@ -750,7 +752,7 @@ private fun Element.itemRows(rows: List<Item>, right: (Item) -> String, open: (I
 private fun items() {
     header("Items") { button("+", "pill", "Add item") { editItem(null) } }
     page("items") {
-        if (shop.items.isEmpty()) el("p", "empty", "No items yet. Tap + to add your menu.")
+        if (shop.items.isEmpty()) el("p", "empty", "No items yet. Tap + to add one.")
         itemRows(shop.activeItems, { formatMoney(it.price) }, ::editItem)
         val hidden = shop.items.values.filter { it.disabled }
         if (hidden.isNotEmpty()) {
@@ -763,13 +765,13 @@ private fun items() {
 private fun priceText(m: Money) = formatMoney(m).removePrefix("K")
 
 private fun price(input: HTMLInputElement, what: String): Money =
-    requireNotNull(parseMoney(input.value)) { "Enter the $what, like 25 or 25.50" }
+    requireNotNull(parseMoney(input.value)) { "Enter the $what, like 25.50" }
 
 /** An order price is worth knowing, but nobody should have to look one up to count the stock. */
 private fun orderPrice(input: HTMLInputElement): Money = if (input.value.isBlank()) 0 else price(input, "order price")
 
 private fun count(text: String): Int =
-    requireNotNull(text.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter the quantity as a whole number" }
+    requireNotNull(text.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter a whole number" }
 
 private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { close ->
     var image = item?.image ?: ""
@@ -818,7 +820,7 @@ private fun stock() {
         itemRows(shop.activeItems, { left(lines.getValue(it.code).balance) }) { item ->
             sheet(item.name) { close ->
                 val last = shop.lastOpening(item.code)
-                el("p", "note", "Count what you have now. Selling starts from this number.")
+                el("p", "note", "Count what you have now.")
                 val qty = field("Quantity (${item.uom})", mode = "numeric")
                 val order = field("Order price (optional)", last?.takeIf { it.orderPrice > 0 }?.let { priceText(it.orderPrice) } ?: "", "decimal")
                 val selling = field("Selling price", priceText(item.price), "decimal")
@@ -858,7 +860,7 @@ private fun report() {
             }
         }
         if (isToday && shop.needsBackup(lastBackup, today, sync::hasSale)) el("div", "row remind") {
-            el("span", text = if (team == null) "Earlier sales are not in a backup yet." else "Some earlier sales are only on this phone.")
+            el("span", text = if (team == null) "Earlier sales have no backup." else "Some sales are only on this phone.")
             button("Save backup", "pill") { act { backup() } }
         }
         val sold = shop.sold(day, startOfDay(day, 1))
@@ -873,7 +875,7 @@ private fun report() {
                 el("small", text = sales(list.size))
             }
         }
-        if (isToday && open.isNotEmpty()) el("p", "note", "Still open: ${sales(open.size)}, ${formatMoney(open.sumOf { it.total })}. They count once they are closed.")
+        if (isToday && open.isNotEmpty()) el("p", "note", "Still open: ${sales(open.size)}, ${formatMoney(open.sumOf { it.total })}, not counted.")
         val people = sold.byPerson()
         if (people.isNotEmpty()) {
             el("h2", text = "Sales people")
@@ -905,7 +907,7 @@ private fun report() {
                     amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal).className = "sum"
                 }
             }
-            el("p", "note", "Tap a paid sale to correct it or send a receipt, and an unpaid one when the money comes in.")
+            el("p", "note", "Tap a sale to correct it, send a receipt or mark it paid.")
         }
         if (earlier.isNotEmpty()) {
             el("h2", text = "Owed from earlier days")
@@ -925,7 +927,7 @@ private fun report() {
                     el("td", text = "${line.balance}")
                 }
             }
-            el("p", "note", "Sold counts from the last opening stock and includes open sales. Items you have not counted start at 0.")
+            el("p", "note", "Sold since the last count, open sales included.")
         }
     }
 }
@@ -972,7 +974,7 @@ private fun more() {
     header("More") { button("Lock", "pill") { lockNow() } }
     page("more") {
         if (updateReady) el("div", "row remind") {
-            el("span", text = "A new version is ready.")
+            el("span", text = "New version ready")
             button("Update now", "pill") { reload() }
         }
         el("h2", text = "Payment methods")
@@ -985,7 +987,7 @@ private fun more() {
         button("Add payment method") { editMethod(null) {} }
         el("h2", text = "Users")
         el("div", "list") { for (u in users) button("", "item") { editUser(u) }.apply { el("b", text = u.name) } }
-        el("p", "note", "Forgot a PIN? Another user can set a new one here, so add a second user.")
+        el("p", "note", "Add a second user: only they can reset a forgotten PIN.")
         button("Add user") {
             sheet("New user") { close ->
                 val name = field("Name")
@@ -996,18 +998,18 @@ private fun more() {
         }
         sharing()
         el("h2", text = "Backup")
-        el("p", "note", if (team == null) "Everything is kept on this phone only. Save a backup at the end of each day." else "What you share is saved on the server, which is as good as a backup.")
+        el("p", "note", if (team == null) "Only on this phone. Save a backup every day." else "Shared sales are saved on the server.")
         if (team == null || lastBackup > 0) el("p", "note", if (lastBackup == 0L) "No backup saved yet." else localDateTime(lastBackup).let { (date, time) -> "Last backup: $date ${time.take(5)}" })
         el("div", "pills wrap") {
             button("Save backup") { act { backup() } }
             if (team == null) restoreButton("pill")
         }
-        if (inIphoneBrowser) el("p", "note", "The Home Screen app starts empty, because an iPhone keeps it apart from Safari. To move there, save a backup here and restore it there.")
+        if (inIphoneBrowser) el("p", "note", "The Home Screen app starts empty. To move there, save a backup here and restore it there.")
         el("p", "note version", "Mii POS $APP_VERSION")
-        if (!updateReady && worker != null) button("Look for a new version", "link") {
-            launch({ toast("No connection. Try again when you are online.") }) {
+        if (!updateReady && worker != null) button("Check for updates", "link updates") {
+            launch({ toast("No connection.") }) {
                 findUpdate()
-                if (worker.installing == null && worker.waiting == null && !updateReady) toast("You have the newest version") else toast("Getting the new version")
+                if (worker.installing == null && worker.waiting == null && !updateReady) toast("Up to date") else toast("Updating")
             }
         }
     }
@@ -1017,7 +1019,7 @@ private fun Element.sharing() {
     el("h2", text = "Phones")
     val team = team
     if (team == null) {
-        el("p", "note", "Your sales are only on this phone. Share the shop to keep a copy on the server, and to sell from more than one phone.")
+        el("p", "note", "Keep a copy on the server and sell from more phones.")
         el("div", "pills wrap") {
             button("Share this shop") { startSharing() }
             button("Join with a code") { joinSharing() }
@@ -1056,7 +1058,7 @@ private fun Element.sharing() {
     launch({}) {
         val age = recoveryAge(team)
         safety.hidden = false
-        safety.el("span", text = if (age == null) "Lost all your phones? Only a recovery code brings the shop back." else "Recovery code made ${agoText(age)}.")
+        safety.el("span", text = if (age == null) "If you lose this phone, a recovery code brings your shop back." else "Recovery code made ${agoText(age)}.")
         safety.button(if (age == null) "Get the code" else "Make a new one", "pill") { if (age == null) recovery() else renewRecovery() }
     }
     el("h2", text = "ERPNext")
@@ -1067,7 +1069,7 @@ private fun Element.sharing() {
 
 private fun Element.erpNext(team: Team, erp: ErpNext, show: (ErpNext) -> Unit) {
     if (!erp.connected) {
-        el("p", "note", "Send your items, customers and paid sales to your own ERPNext as Sales Invoices.")
+        el("p", "note", "Send your sales to your own ERPNext.")
         button("Connect ERPNext") { connectErpNext(team, show) }
         return
     }
@@ -1075,9 +1077,9 @@ private fun Element.erpNext(team: Team, erp: ErpNext, show: (ErpNext) -> Unit) {
     el("p", "note", erp.url.substringAfter("//"))
     val sending = erp.waiting - erp.failed.size
     el("p", "note", when {
-        erp.problem != null -> "${erp.problem} It tries again by itself."
+        erp.problem != null -> "${erp.problem} It will retry."
         sending > 0 -> "Sending. $sending waiting."
-        erp.failed.isNotEmpty() -> "ERPNext refused ${erp.failed.size}. Fix the cause there, then try again."
+        erp.failed.isNotEmpty() -> "ERPNext refused ${erp.failed.size}. Fix it there, then try again."
         else -> "Up to date."
     }).setAttribute("role", "status")
     if (erp.failed.isNotEmpty()) el("div", "list") {
@@ -1095,7 +1097,7 @@ private fun Element.erpNext(team: Team, erp: ErpNext, show: (ErpNext) -> Unit) {
         }
         button("Disconnect") {
             sheet("Disconnect ERPNext?") { close ->
-                el("p", text = "New sales are no longer sent. What ERPNext already has stays there.")
+                el("p", text = "New sales are no longer sent.")
                 submit("Disconnect") { show(erpDisconnect(team)); close() }
             }
         }
@@ -1110,7 +1112,7 @@ private fun recordName(r: ErpRefusal): String = when (r.kind) {
 } ?: "A ${r.kind}"
 
 private fun connectErpNext(team: Team, show: (ErpNext) -> Unit) = sheet("Connect ERPNext") { close ->
-    el("p", "note", "In ERPNext, open your user, then Settings, API Access and Generate Keys. The user needs to be allowed to make items, customers, invoices and payments.")
+    el("p", "note", "In ERPNext: your user, Settings, API Access, Generate Keys. The user must be allowed to make items, customers, invoices and payments.")
     val url = field("ERPNext address", mode = "url", hint = "https://shop.example.com")
     val key = field("API key")
     val secret = field("API secret")
@@ -1143,7 +1145,7 @@ private fun agoText(seconds: Int) = when {
 private fun recovery(): Unit = sheet("Recovery code") { close ->
     val team = team ?: return@sheet
     val place = el("p", "code long", "…")
-    el("p", "note", "Keep it outside this phone, such as in a WhatsApp message to yourself. On a new phone, add yourself, tap Join with a code and enter it: all your items and sales come back. Anyone who has it can see your sales.")
+    el("p", "note", "Lost your phone? Enter this on a new one under Join with a code. Keep it private: it opens your shop.")
     var text = ""
     submit("Send it to myself") {
         if (text.isNotEmpty() && sendText("mii-recovery-code.txt", "Recovery code of ${team.shop} for Mii POS (mii.bantoo.app/pos): $text")) close()
@@ -1151,11 +1153,12 @@ private fun recovery(): Unit = sheet("Recovery code") { close ->
     launch({ place.textContent = ""; toast(it.message ?: "That did not work") }) {
         text = recoveryCode(team).chunked(4).joinToString(" ")
         place.textContent = text
+        stale = true // the page behind still offers to make a code
     }
 }
 
 private fun renewRecovery() = sheet("Make a new code?") { _ ->
-    el("p", text = "The recovery code you have now stops working.")
+    el("p", text = "The old code stops working.")
     submit("Make a new code") { recovery() }
 }
 
@@ -1164,12 +1167,12 @@ private fun offerSafety() {
     val today = localDateTime(Date.now().toLong()).first
     if (team != null || window.navigator.onLine != true || shop.sales.values.none { !it.isOpen } || window.localStorage["mii-safety"] == today) return
     window.localStorage["mii-safety"] = today
-    startSharing("Keep your sales safe", "Your sales are only on this phone. If it is lost or the Mii icon is deleted, they are gone.")
+    startSharing("Keep your sales safe", "If this phone is lost or the icon deleted, your sales are gone.")
 }
 
 private fun startSharing(title: String = "Share this shop", why: String? = null) = sheet(title) { close ->
     if (why != null) el("p", text = why)
-    el("p", "note", "Your items and sales are copied to mii.bantoo.app. Your other phones can then join and see them.")
+    el("p", "note", "Items and sales are copied to mii.bantoo.app. Other phones can join.")
     val name = field("Shop name")
     val phone = field("Name of this phone", hint = "Till")
     submit("Start sharing") { enterTeam(startTeam(name.value, phone.value)); close(); render(); recovery() }
@@ -1177,18 +1180,18 @@ private fun startSharing(title: String = "Share this shop", why: String? = null)
 }
 
 private fun joinSharing() = sheet("Join a shop") { close ->
-    el("p", "note", "On a phone that already shares the shop, tap More, then Add a phone. Lost all your phones? Enter your recovery code.")
+    el("p", "note", "From the other phone: More, Add a phone. Or your recovery code.")
     val code = field("Code", hint = "8 digits or your recovery code")
     val phone = field("Name of this phone", hint = "Waiter")
     if (shop.items.isNotEmpty() || shop.sales.isNotEmpty())
-        el("p", "note", "This phone's ${items(shop.items.size)} and ${sales(shop.sales.size)} are added to the shop. Where both have the same item, the last count and price are kept, so count those again after joining.")
+        el("p", "note", "This phone's ${items(shop.items.size)} and ${sales(shop.sales.size)} are added to the shop. Count your stock again after joining.")
     submit("Join") { enterTeam(joinTeam(code.value, phone.value)); close(); render(); toast("Joined ${team!!.shop}") }
     code.focus()
 }
 
 private fun invite() = sheet("Add a phone") { close ->
     val code = el("p", "code", "…")
-    el("p", "note", "On the other phone, open Mii POS, tap More, then Join with a code. The code works once, for 10 minutes. Users and PINs are not shared, so add yourself there first.")
+    el("p", "note", "On the other phone: add yourself, then More, Join with a code. Works once, for 10 minutes.")
     launch({ code.textContent = ""; toast(it.message ?: "That did not work") }) {
         code.textContent = inviteCode(team ?: return@launch).chunked(4).joinToString(" ")
         val before = teamPhones(team ?: return@launch).map { it.id }.toSet()
@@ -1206,8 +1209,8 @@ private fun invite() = sheet("Add a phone") { close ->
 
 private fun stopSharing() = sheet("Stop sharing?") { close ->
     val n = waiting(shop, sync).size
-    el("p", text = "This phone keeps its items and sales, but no longer sends or gets new ones.")
-    if (n > 0) el("p", text = if (n == 1) "1 change has not been sent yet. The other phones will not get it." else "$n changes have not been sent yet. The other phones will not get them.")
+    el("p", text = "This phone keeps what it has, but gets nothing new.")
+    if (n > 0) el("p", text = if (n == 1) "1 change was not sent yet." else "$n changes were not sent yet.")
     submit("Stop sharing") {
         val old = team
         leaveTeam()
@@ -1218,13 +1221,13 @@ private fun stopSharing() = sheet("Stop sharing?") { close ->
 }
 
 private fun cutOff(team: Team, phone: TeamPhone) = sheet(phone.name) { close ->
-    el("p", text = "Remove this phone if it is lost or no longer used. It keeps the sales it already has, but gets no new ones.")
+    el("p", text = "It keeps its sales, but gets nothing new.")
     submit("Remove ${phone.name}") { removePhone(team, phone.id); close(); render() }
 }
 
 /** Works at any time and with no internet. On a phone it opens the share sheet, where WhatsApp is one of the choices. */
 private fun pdfReport() = sheet("Sales report") { close ->
-    el("p", "note", "Makes a PDF you can keep or send on WhatsApp.")
+    el("p", "note", "A PDF to keep or send.")
     val today = startOfToday()
     val shown = reportDay
     val choices = listOf("Today" to today, "Last 7 days" to startOfDay(today, -6), "All sales" to 0L)
@@ -1278,7 +1281,7 @@ private suspend fun restore(text: String) {
         throw IllegalArgumentException("That file is not a Mii POS backup")
     }
     sheet("Replace everything?") { close ->
-        el("p", text = "This phone's ${items(shop.items.size)} and ${sales(shop.sales.size)} will be replaced by ${items(next.items.size)} and ${sales(next.sales.size)} from the backup.")
+        el("p", text = "${items(shop.items.size)} and ${sales(shop.sales.size)} here become ${items(next.items.size)} and ${sales(next.sales.size)} from the backup.")
         submit("Replace") { save(next); customerId = WALK_IN; close(); render(); toast("Backup restored") }
     }
 }
