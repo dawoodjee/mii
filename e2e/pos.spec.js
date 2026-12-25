@@ -173,6 +173,22 @@ test('fast taps are all counted', async ({ page }) => {
   await expect(total(page)).toHaveText('K300');
 });
 
+test('a tap is not lost when the item before it is saved under the finger', async ({ page }) => {
+  await menu(page);
+  await tile(page, 'Coke').click();
+  await expect(total(page)).toHaveText('K15');
+  await page.waitForTimeout(100);
+  const pay = await button(page, 'Pay').boundingBox();
+  await page.mouse.move(pay.x + 40, pay.y + 20);
+  await tile(page, 'Nshima').evaluate((e) => e.click());
+  await page.mouse.down();
+  await page.waitForTimeout(400);
+  await page.mouse.up();
+  await expect(page.getByRole('dialog')).toHaveAttribute('aria-label', 'How was K60.50 paid?');
+  await button(page, 'Close').click();
+  await expect(total(page)).toHaveText('K60.50');
+});
+
 test('opens and sells with no internet, and remembers after a restart', async ({ page, context }) => {
   await menu(page);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });

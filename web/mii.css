@@ -52,10 +52,10 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .tile.on { background: var(--on); }
 .tile img { flex: none; width: 100%; height: 72px; object-fit: cover; border-radius: 8px; margin-bottom: 4px; }
 .tile b { font-weight: 600; font-size: 15px; line-height: 1.2; }
-.tile.on b { padding-right: 22px; }
-.tile em { position: absolute; top: 6px; right: 6px; min-width: 24px; height: 24px; border-radius: 12px; background: var(--strong); color: #fff; font: 600 13px/24px inherit; font-style: normal; font-size: 13px; line-height: 24px; text-align: center; padding: 0 6px; }
+.tile.on b { padding-right: 14px; } .tile span { white-space: nowrap; }
+.tile em { position: absolute; top: -6px; right: -4px; min-width: 24px; height: 24px; border-radius: 12px; background: var(--strong); color: #fff; font: 600 13px/24px inherit; font-style: normal; font-size: 13px; line-height: 24px; text-align: center; padding: 0 6px; }
 .few { grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.few .row { grid-column: 1/-1; min-height: 44px; } .few h2 { padding: 0; margin: 0; border: 0; } .few .tile { padding: 8px; min-height: 76px; }
+.few .row { grid-column: 1/-1; min-height: 44px; } .few h2 { padding: 0; margin: 0; border: 0; } .few .tile { padding: 8px 6px; min-height: 76px; }
 .few .tile b { font-size: 14px; } .few .tile span { font-size: 13px; } .few .tile small { display: none; } .few .tile img { height: 52px; }
 .rows { display: block; } .rows .tile { width: 100%; min-height: 56px; flex-direction: row; align-items: center; gap: 10px; background: none; border-radius: 0; border-bottom: 1px solid var(--line); padding: 6px 0; }
 .rows .tile img { width: 44px; height: 44px; margin: 0; } .rows .tile b { flex: 1; padding: 0; } .rows .tile em { position: static; } .rows .tile.on { background: var(--on); }

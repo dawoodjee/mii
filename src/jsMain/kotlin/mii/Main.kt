@@ -220,21 +220,36 @@ private fun toast(text: String, action: String? = null, run: () -> Unit = {}) {
 }
 
 private var stale = false
+/** What waits to be shown was done on this phone, so it need not wait for a scroll to end. */
+private var own = false
+private val fingers = mutableSetOf<Int>()
 private var pressing = false
+private var lifted = 0
 private var scrolledAt = 0.0
 
-/** Shows what came from another phone, but never under a finger, during a scroll or behind a panel that is being filled in. */
+/** Shows what changed, here or on another phone, but never under a finger, during a scroll or behind a panel that is being filled in. */
 private fun refresh() {
     stale = true
     if (user == null || pressing || document.querySelector(".sheet") != null) return
-    val wait = 500 - (Date.now() - scrolledAt)
+    val wait = if (own) 0.0 else 500 - (Date.now() - scrolledAt)
     if (wait > 0) window.setTimeout({ if (stale) refresh() }, wait.toInt()) else render()
 }
 
 private fun watchFingers() {
-    document.addEventListener("pointerdown", { pressing = true }, true)
-    for (end in listOf("pointerup", "pointercancel")) document.addEventListener(end, {
-        window.setTimeout({ pressing = false; if (stale) refresh() }, 60)
+    // A phone drops a tap whose button is replaced under the finger, so the page waits until the click after it is in.
+    fun lift() {
+        window.clearTimeout(lifted)
+        if (fingers.isEmpty()) lifted = window.setTimeout({ pressing = false; if (stale) refresh() }, 60)
+    }
+    document.addEventListener("pointerdown", { e ->
+        window.clearTimeout(lifted)
+        if (e.asDynamic().isPrimary) fingers.clear()
+        fingers += e.asDynamic().pointerId as Int
+        pressing = true
+    }, true)
+    for (end in listOf("pointerup", "pointercancel")) document.addEventListener(end, { e ->
+        fingers -= e.asDynamic().pointerId as Int
+        lift()
     }, true)
     // Listened to on the whole page, because the last finger of a gesture may leave the glass anywhere.
     document.addEventListener("touchstart", { e ->
@@ -273,6 +288,7 @@ private fun lockNow() {
 
 private fun render() {
     stale = false
+    own = false
     if (customerId !in shop.customers) customerId = WALK_IN
     val scroll = mutableMapOf<String, Pair<Double, Double>>()
     val old = document.querySelectorAll("[data-scroll]")
@@ -598,7 +614,7 @@ private fun HTMLElement.on(event: String, action: (org.w3c.dom.events.Event) -> 
 private fun tap(code: String, delta: Int, rate: Money? = null) {
     val to = customerId
     clearToast() // the last sale's Undo must not lie over this sale's buttons
-    act { save(shop.change(to, code, delta, stamp(), rate)); render() }
+    act { save(shop.change(to, code, delta, stamp(), rate)); own = true; refresh() }
 }
 
 private fun Element.methodRow(m: PayMethod, action: () -> Unit) = button("", "item", action = action).apply {
