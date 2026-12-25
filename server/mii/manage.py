@@ -158,8 +158,30 @@ def delete(team, sales=None, kinds=None, confirm=None):
 		frappe.db.sql(
 			"update `tabMii Record` set rev = %s, data = %s, `before` = %s, deletion = %s where name = %s", (seq, data, r.data, deletion, r.name)
 		)
+	seq, size = _give_back(team, deletion, chosen, seq, size)
 	_done(team, seq, size)
 	return deletion
+
+
+def _give_back(team, deletion, chosen, seq, size):
+	"""Puts what the deleted sales took back in stock.
+
+	The time is the sale's own, so a stock count made after the sale stays right. Where the counts and corrections of an
+	item go too, there is nothing to give back to.
+	"""
+	gone = {r.doc["code"] for r in chosen if r.kind in ("opening", "move")} | {r.record_id for r in chosen if r.kind == "item"}
+	for r in chosen:
+		if r.kind != "sale":
+			continue
+		for i, line in enumerate(r.doc["lines"]):
+			if line["code"] in gone:
+				continue
+			seq += 1
+			id = f"{api.returned(r.record_id)}{deletion}-{i}"
+			data = json.dumps({"code": line["code"], "qty": line["qty"], "at": r.doc["openedAt"]}, separators=(",", ":"), ensure_ascii=False)
+			size += len(data)
+			api._save(team, frappe._dict(name=api._record_name(team, "move", id), kind="move", record_id=id, rev=seq, data=data, applied="{}"), new=True)
+	return seq, size
 
 
 @frappe.whitelist(methods=["POST"])
@@ -199,11 +221,13 @@ def put_back(deletion):
 	d = _open_deletion(deletion)
 	if d.whole_shop:
 		frappe.db.set_value("Mii Team", team, "removed", 0)
-	rows = frappe.db.sql("select name, data, `before` from `tabMii Record` where deletion = %s order by rev", deletion, as_dict=True)
+	rows = frappe.db.sql("select name, kind, record_id, data, `before` from `tabMii Record` where deletion = %s order by rev", deletion, as_dict=True)
 	for r in rows:
 		seq += 1
 		size += len(r.before) - len(r.data)
 		frappe.db.sql("update `tabMii Record` set rev = %s, data = %s, `before` = null, deletion = null where name = %s", (seq, r.before, r.name))
+		if r.kind == "sale":
+			seq = api.take_again(team, r.record_id, seq)
 	d.db_set("status", "Put back")
 	_done(team, seq, size)
 	return len(rows)

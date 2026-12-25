@@ -190,6 +190,8 @@ def sync(cursor=0, changes=None, **_):
 		applied[me.name] = c["change"]
 		row = frappe._dict(c, rev=seq, applied=json.dumps(applied))
 		_save(me.team, row, new=not old)
+		if old and c["kind"] == "sale" and json.loads(old.data).get("deleted"):
+			seq = take_again(me.team, c["record_id"], seq) # sold on this phone after all
 		have[c["name"]] = row
 		accepted[c["name"]] = row
 	if size > MAX_TEAM:
@@ -288,6 +290,26 @@ def _forget_erpnext(team):
 def lock(team):
 	"""The team's last revision and its size. Everyone else who wants to change its records waits until this is done."""
 	return frappe.db.sql("select seq, size from `tabMii Team` where name = %s for update", team)[0]
+
+
+def returned(sale):
+	"""How the ids begin of the records that put a deleted sale's items back in stock."""
+	return f"B-{sale}-"
+
+
+def take_again(team, sale, seq):
+	"""The deleted sale is there again, so what it took leaves the stock again. Returns the last revision."""
+	start = returned(sale)
+	rows = frappe.db.sql(
+		"select name, data from `tabMii Record` where team = %s and kind = 'move' and left(record_id, %s) = %s", (team, len(start), start), as_dict=True
+	)
+	for r in rows:
+		doc = json.loads(r.data)
+		if doc["qty"]:
+			seq += 1
+			data = json.dumps(doc | {"qty": 0}, separators=(",", ":"), ensure_ascii=False)
+			frappe.db.sql("update `tabMii Record` set rev = %s, data = %s where name = %s", (seq, data, r.name))
+	return seq
 
 
 def _begin():

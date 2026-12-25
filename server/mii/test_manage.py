@@ -49,13 +49,47 @@ class TestManage(IntegrationTestCase):
 		self.assertEqual(self.docs(), before)
 		deletion = manage.delete(self.team, chosen, kinds, "Test shop")
 		news = {r["id"]: r["doc"] for r in self.sync(cursor)["records"]}
-		self.assertEqual(set(news), {"test1", "test2", "Bread", "john", "o2"})
+		self.assertEqual(set(news), {"test1", "test2", "Bread", "john", "o2", back := f"B-test2-{deletion}-0"})
+		self.assertEqual(news.pop(back), {"code": "Coke", "qty": 2, "at": 6000})
 		self.assertTrue(all(d["deleted"] for d in news.values()))
 		self.assertEqual((news["test1"]["lines"], news["Bread"]["disabled"]), ([], True))
 		self.assertEqual(list(self.find()), ["real"])
 		manage.put_back(deletion)
-		self.assertEqual(self.docs(), before)
+		after = self.docs()
+		self.assertEqual(after.pop(back)["qty"], 0)
+		self.assertEqual(after, before)
 		self.assertRaises(frappe.ValidationError, manage.put_back, deletion)
+
+	def stock(self, code):
+		"""What a phone works out: the last count, and what moved since."""
+		docs = {kind: [r["doc"] for r in self.sync()["records"] if r["kind"] == kind and r["doc"]["code"] == code] for kind in ("opening", "move")}
+		count = max(docs["opening"], key=lambda d: d["at"])
+		return count["qty"] + sum(d["qty"] for d in docs["move"] if d["at"] >= count["at"])
+
+	def test_the_stock_of_a_deleted_sale_comes_back(self):
+		self.sync(
+			0, change("c1", kind="opening", code="Tea", qty=10, at=1), change("c2", kind="opening", code="Pie", qty=8, at=9000),
+			change("Tea", name="Tea", disabled=False), change("Pie", name="Pie", disabled=False),
+			sale("tea", owner="Mary", code="Tea"), change("m1", kind="move", code="Tea", qty=-2, at=1000),
+			sale("pie", owner="Mary", code="Pie"), change("m2", kind="move", code="Pie", qty=-2, at=1000),
+		)  # fmt: skip
+		self.assertEqual((self.stock("Tea"), self.stock("Pie")), (8, 8))
+		chosen = self.find(person="Mary")
+		deletion = manage.delete(self.team, chosen, None, "Test shop")
+		self.assertEqual((self.stock("Tea"), self.stock("Pie")), (10, 8))  # the pies were counted after the sale
+		manage.put_back(deletion)
+		self.assertEqual((self.stock("Tea"), self.stock("Pie")), (8, 8))
+		manage.delete(self.team, self.find(person="Mary"), None, "Test shop")
+		self.assertEqual(self.stock("Tea"), 10)
+		# A phone sold more on it meanwhile, so the sale comes back and takes its items again.
+		rev = next(r["rev"] for r in self.sync()["records"] if r["id"] == "tea")
+		cursor = self.sync()["cursor"]
+		self.sync(0, sale("tea", rev, owner="Mary", code="Tea"))
+		self.assertEqual(self.stock("Tea"), 8)
+		self.assertEqual(sum(r["kind"] == "move" for r in self.sync(cursor)["records"]), 1)
+		# With all stock records gone there is nothing to give back to.
+		manage.delete(self.team, self.find(), ["stock"], "Test shop")
+		self.assertFalse([r for r in self.sync()["records"] if r["kind"] in ("opening", "move") and not r["doc"].get("deleted")])
 
 	def test_what_a_phone_changed_meanwhile_is_left_alone(self):
 		chosen = self.find(person="Tester")
