@@ -1,6 +1,6 @@
 // Serves dist/ at http://localhost:4173 the way the Frappe server does: site/index.html is the page at
 // the top, site/opener.html is the page at /pos, and .html addresses do not work.
-// With MII_SERVER=http://localhost:8000 it passes /api on to a Frappe site there called test.localhost (see server/README.md).
+// With MII_SERVER=http://localhost:8000 it passes /api on to a Frappe site there called test.localhost (see README.md at the top).
 // With MII_SERVER=stand-in it answers /api itself, from memory.
 import { createServer, request } from 'node:http';
 import { readFile } from 'node:fs/promises';

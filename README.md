@@ -1,32 +1,59 @@
 # Mii POS
 
-A simple till for shops and restaurants, written in Kotlin. It runs in the browser, installs on Android and iOS, works with no
-internet, and keeps its data in SQLite on the phone.
+A till on your phone for shops and restaurants. It opens from an icon on the Home Screen, keeps selling with no internet,
+and shares sales between phones through your own Frappe site. ERPNext is welcome, but not needed.
 
-- `src/commonMain`: the rules (sales, stock, storage, ERPNext format). No browser code, so native apps can reuse it.
-- `src/jsMain`: the screens.
-- `web`: page, styles, SQLite worker and offline worker.
-- `server`: the Frappe app, which lets phones share a shop and can serve the phone app on any Frappe site.
-- `site`: what the website needs around the app. `index.html` is the landing page and `opener.html` is the page at `/pos`.
-- `scripts`: `logo.py` draws the logo and the icons and `shots.mjs` takes the landing page's screenshots.
-- `e2e`: full sales in a phone-sized browser, including one with no internet.
+- Tap items, take cash, mobile money or card, or let a customer pay later.
+- See the day's sales by person and payment method, and send the report or a receipt as a PDF.
+- Use the items, prices, customers and stock that your ERPNext already has.
+- Several phones can serve the same table. What they sold offline is joined when they are back online.
 
-## Commands
+## Install
 
-You need Java 17 or later, Node 20 or later, and Gradle 8.14.
+Mii needs Frappe 16 and a site with HTTPS, because browsers only let an app work offline on a safe address.
 
-    npm install
-    npx playwright install chromium
-    npm run build     # makes dist/
-    npm start         # http://localhost:4173/pos
-    npm test          # rules, then browser tests on the built app
+    bench get-app https://github.com/dawoodjee/mii
+    bench --site <site> install-app mii
 
-## Putting it online
+Then open `/pos` of that site on a phone, add it to the Home Screen, and start selling. More > Share this shop lets other
+phones join. Mii Settings in the Desk is for connecting ERPNext and for deleting test data.
 
-The app lives at `/pos` on https://mii.bantoo.app. Upload the contents of `dist/` to the top of the site, and put the
-contents of `site/index.html` in the home page and `site/opener.html` in the page at `/pos`. Upload `sw.js` last: it is what tells phones that there is a new version.
+## With ERPNext
+
+A shop can use an ERPNext it already has. Sales arrive there as Sales Invoices and Payment Entries. If the shop wants, two
+things come back to the phones:
+
+- **Items and prices**: everything with a price in one selling price list, with the customers and the payment methods that
+  have an account for the company. ERPNext then decides; the phones can only change a photo or hide an item.
+- **Stock** of one warehouse. Every sale from then on is taken out of it, and the phones show what is left.
+
+On the same site: Mii Settings, choose the shop, ERPNext. It works with the rights of the user who connects it, without an
+API key. On another site: on a phone, More, ERPNext, with an API key. ERPNext is asked for news every five minutes, after
+"Check now", and for the items of each sale. The shop's currency becomes the company's, unless the shop already has sales in
+another one.
 
 ## Limits
 
-- Until a shop is shared (More > Share this shop), its data is only on that phone. Save a backup every day.
+- Sales taxes, barcodes and shifts are not there yet. If a default tax in ERPNext changes the total of a sale, that sale is
+  held back and the phone says so.
+- Amounts have two decimals, and quantities are whole numbers.
 - The PIN tells users apart. It does not encrypt anything.
+
+## How it is made
+
+`phone` has the phone app, written in Kotlin; see its [README](phone/README.md). Its built files are in `mii/phone_app`, so
+that a bench can install Mii without Java. The rest is the Frappe app:
+
+- `mii/api.py`: everything a phone can ask for. A phone proves itself with its own token, so one lost phone can be cut off.
+- `mii/mii_pos/doctype`: `Mii Team` (a shop), `Mii Phone` and `Mii Record` (the latest version of each sale, item and so on).
+- `mii/pages.py`: serves the phone app at `/pos`.
+- `mii/manage.py`: for a System Manager, let a new phone in (on the page of a `Mii Team`), and delete data (on `Mii Settings`, or a
+  single sale from the list of `Mii Record`). Deleted records stay in their row until the `Mii Deletion` is put back or deleted for good.
+- `mii/test_*.py`: run with `bench --site <site> run-tests --app mii`.
+
+The phones do the joining of changes (see `phone/src/commonMain/kotlin/mii/Sync.kt`). The server only makes sure that a change
+started from the latest version, and refuses it otherwise.
+
+## Licence
+
+[GPL-3.0](license.txt), like ERPNext.

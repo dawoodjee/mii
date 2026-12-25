@@ -1,5 +1,5 @@
 // A small stand-in for the server app, kept in memory, to try several phones without a Frappe site:
-// `MII_SERVER=stand-in node scripts/serve.mjs`. The real rules are in server/mii/api.py.
+// `MII_SERVER=stand-in node scripts/serve.mjs`. The real rules are in mii/api.py.
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 
 const teams = new Map(), phones = new Map(), codes = new Map();

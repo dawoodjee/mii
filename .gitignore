@@ -5,4 +5,4 @@ node_modules/
 test-results/
 playwright-report/
 dist/
-server/mii/phone_app/
+__pycache__/

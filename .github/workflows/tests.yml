@@ -1,0 +1,77 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: phone
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.14.3 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: phone/package-lock.json }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: gradle jvmTest
+      - run: npm run build
+      - name: Several phones, with a stand-in for the server
+        run: npx playwright test --reporter=line
+        env: { MII_SERVER: stand-in }
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env: { MARIADB_ROOT_PASSWORD: root }
+        ports: ["3306:3306"]
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+      redis-cache:
+        image: redis:7-alpine
+        ports: ["13000:6379"]
+      redis-queue:
+        image: redis:7-alpine
+        ports: ["11000:6379"]
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: app }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: |
+          pip install frappe-bench
+          npm install -g yarn
+      - name: Make a site with ERPNext and Mii
+        run: |
+          bench init --skip-redis-config-generation --skip-assets --frappe-branch version-16 --python "$(which python)" bench
+          cd bench
+          bench set-config -g db_host 127.0.0.1
+          bench set-config -g redis_cache redis://127.0.0.1:13000
+          bench set-config -g redis_queue redis://127.0.0.1:11000
+          bench set-config -g redis_socketio redis://127.0.0.1:13000
+          bench get-app --skip-assets --branch version-16 erpnext
+          bench get-app --skip-assets "$GITHUB_WORKSPACE/app"
+          bench new-site test.localhost --db-root-password root --admin-password admin --mariadb-user-host-login-scope='%' --install-app erpnext --install-app mii
+          bench --site test.localhost set-config allow_tests true
+          bench --site test.localhost set-config mii_test_erpnext http://127.0.0.1:8000
+          bench --site test.localhost execute mii.test_erpnext.make_company
+      - name: Run the tests
+        run: |
+          cd bench
+          bench --site test.localhost serve --port 8000 &
+          sleep 8
+          bench --site test.localhost run-tests --app mii --lightmode

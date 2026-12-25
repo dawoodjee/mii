@@ -1,9 +1,9 @@
 app_name = "mii"
 app_title = "Mii POS"
 app_publisher = "Adam Dawoodjee"
-app_description = "Lets the phones of one shop share their sales in Mii POS."
+app_description = "A till on your phone that works offline and shares its sales with ERPNext."
 app_email = "hello@example.com"
-app_license = "Proprietary"
+app_license = "gpl-3.0"
 
 scheduler_events = {"cron": {"*/5 * * * *": ["mii.erpnext.send_all"]}}
 

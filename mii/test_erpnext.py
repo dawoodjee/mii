@@ -416,3 +416,18 @@ class TestSharing(TestSending):
 		self.assertEqual(frappe.db.get_value("Sales Invoice", {"remarks": ("like", f"Mii POS dollar{self.tag} %")}, ["currency", "grand_total", "docstatus"]), ("USD", 4.5, 1))
 		code = self.phone(api.invite)["code"]
 		self.assertEqual(api.join(code=code, phone="Second", currency="ZMW")["error"], "currency")
+
+
+def make_company():
+	"""For the automatic tests: gives a new site the company they need."""
+	from erpnext.setup.setup_wizard.setup_wizard import setup_complete
+
+	today = frappe.utils.getdate()
+	setup_complete(
+		frappe._dict(
+			company_name="Mii Restaurant", company_abbr="MR", currency="ZMW", country="Zambia", timezone="Africa/Lusaka", language="English",
+			chart_of_accounts="Standard", fy_start_date=f"{today.year}-01-01", fy_end_date=f"{today.year}-12-31", setup_demo=0,
+		)
+	)  # fmt: skip
+	frappe.db.set_single_value("System Settings", {"time_zone": "Africa/Lusaka", "language": "en", "country": "Zambia", "setup_complete": 1})
+	frappe.db.commit()

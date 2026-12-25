@@ -30,7 +30,7 @@ const names = files.map((f) => '/' + relative('dist', f).replaceAll('\\', '/'));
 writeFileSync('dist/sw.js', readFileSync('dist/sw.js', 'utf8')
   .replace('__VERSION__', hash.digest('hex').slice(0, 12)).replace('__FILES__', JSON.stringify(names)));
 // The same files again inside the Frappe app, for people who install it on their own site.
-const inFrappe = 'server/mii/phone_app';
+const inFrappe = '../mii/phone_app';
 rmSync(inFrappe, { recursive: true, force: true });
 cpSync('dist', inFrappe, { recursive: true });
 writeFileSync(join(inFrappe, 'opener.html'), '<!doctype html>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width">\n<title>Mii POS</title>\n' + readFileSync('site/opener.html', 'utf8'));
