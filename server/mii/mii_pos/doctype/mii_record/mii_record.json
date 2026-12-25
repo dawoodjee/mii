@@ -10,7 +10,9 @@
   "record_id",
   "rev",
   "data",
-  "applied"
+  "applied",
+  "deletion",
+  "before"
  ],
  "fields": [
   {
@@ -54,12 +56,25 @@
    "fieldtype": "Long Text",
    "label": "Last change by phone",
    "read_only": 1
+  },
+  {
+   "fieldname": "deletion",
+   "fieldtype": "Data",
+   "label": "Deleted by",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "before",
+   "fieldtype": "Long Text",
+   "label": "Data before it was deleted",
+   "read_only": 1
   }
  ],
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-24 22:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Record",
@@ -69,8 +84,7 @@
   {
    "role": "System Manager",
    "read": 1,
-   "report": 1,
-   "delete": 1
+   "report": 1
   }
  ],
  "row_format": "Dynamic",

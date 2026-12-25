@@ -266,4 +266,54 @@ class SyncTest {
             try { check(a, b) } catch (e: AssertionError) { throw AssertionError("seed $seed: ${e.message}", e) }
         }
     }
+
+    /** What the server does when test data is deleted there. */
+    private fun Server.delete(key: Key) {
+        val old = latest.getValue(key).doc
+        latest[key] = Remote(key, "${++seq}", old + ("deleted" to true) + if (key.kind == "sale") mapOf("lines" to emptyList<Doc>()) else emptyMap())
+    }
+
+    @Test
+    fun deletedTestDataLeavesEveryPhone() {
+        val server = Server()
+        val a = Phone("a", server, menu)
+        val b = Phone("b", server, Shop())
+        a.act { it.change(WALK_IN, "COKE", 1, a.stamp) }
+        val test = a.shop.openSale(WALK_IN)!!.id
+        a.act { it.pay(test, "c", 100) }
+        a.sync(); b.sync()
+        for (key in listOf(Key("sale", test), Key("item", "COKE"), Key("item", "NSH"), Key("method", "c"), Key("customer", "m"))) server.delete(key)
+        a.sync(); b.sync()
+        for (phone in listOf(a, b)) {
+            assertEquals(emptyMap(), phone.shop.sales)
+            assertEquals(emptyMap(), phone.shop.items)
+            assertEquals(setOf(WALK_IN), phone.shop.customers.keys)
+            assertEquals(setOf("a"), phone.shop.methods.keys)
+            assertEquals(emptyList(), waiting(phone.shop, phone.state))
+        }
+        // A phone that left with the old data and joins again does not bring it back.
+        val again = Phone("c", server, menu)
+        again.sync(); again.sync()
+        assertEquals(emptyMap(), again.shop.items)
+    }
+
+    @Test
+    fun aSaleThatWasPaidMeanwhileSurvivesADeletionWithWhatItNeeds() {
+        val server = Server()
+        val a = Phone("a", server, menu)
+        val b = Phone("b", server, Shop())
+        a.act { it.change("m", "COKE", 2, a.stamp) }
+        val sale = a.shop.openSale("m")!!.id
+        a.sync(); b.sync()
+        b.act { it.pay(sale, "c", 200) }
+        for (key in listOf(Key("item", "COKE"), Key("item", "NSH"), Key("customer", "m"), Key("method", "c"), Key("sale", sale))) server.delete(key)
+        repeat(2) { b.sync(); a.sync() }
+        for (phone in listOf(a, b)) {
+            assertEquals(3000L, phone.shop.sales.getValue(sale).total)
+            assertEquals(200L, phone.shop.sales.getValue(sale).paidAt)
+            assertEquals(setOf("COKE"), phone.shop.items.keys)
+            assertEquals("Mary", phone.shop.customers["m"]?.name)
+            assertTrue("c" in phone.shop.methods)
+        }
+    }
 }

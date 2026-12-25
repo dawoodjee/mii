@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import frappe
 
-from mii import api, erpnext
+from mii import api, erpnext, manage
 from mii.test_api import as_phone
 
 AT = 1798000000000
@@ -124,6 +124,12 @@ class TestSending(unittest.TestCase):
 		self.sale("owed", customer="m", closedAt=None, method=None)
 		self.assertEqual(self.send()["waiting"], 0)
 		self.assertEqual([i[0] for i in self.invoices("owed")], [2])
+
+		# Test data deleted on the server takes its invoice back, and does not remove or make items there.
+		sale = {s["id"]: s["rev"] for s in manage.find_sales(self.team, status="Paid")["sales"]}
+		manage.delete(self.team, sale, ["item", "customer", "method"], frappe.db.get_value("Mii Team", self.team, "team_name"))
+		self.assertEqual(self.send()["waiting"], 0)
+		self.assertEqual([i[0] for i in self.invoices("paid")], [2, 2])
 
 	def test_what_failed_is_told_and_goes_once_it_is_fixed(self):
 		self.set_bank(None)

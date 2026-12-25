@@ -177,6 +177,9 @@ class Books:
 		return t.strftime("%Y-%m-%d"), t.strftime("%H:%M:%S")
 
 	def send(self, kind, id):
+		# What was deleted here on purpose is not made again there. A sale takes its invoice back instead.
+		if kind != "sale" and self.record(kind, id).get("deleted"):
+			return ""
 		return getattr(self, kind)(id)
 
 	def customer(self, id):
@@ -304,7 +307,7 @@ def _mark(id, contents=None):
 
 def soon(team):
 	"""Sends what is new after this request, in the background. Does nothing for a shop without ERPNext."""
-	if frappe.db.exists("Mii ERPNext", team):
+	if frappe.db.exists("Mii ERPNext", team) and not frappe.db.get_value("Mii Team", team, "removed"):
 		frappe.enqueue("mii.erpnext.send", team=team, job_id=f"mii-erpnext-{team}", deduplicate=True, enqueue_after_commit=True, timeout=600)
 
 

@@ -7,7 +7,10 @@
  "field_order": [
   "team_name",
   "seq",
-  "size"
+  "size",
+  "recovery_hash",
+  "recovery_made",
+  "removed"
  ],
  "fields": [
   {
@@ -30,12 +33,35 @@
    "label": "Size in characters",
    "default": "0",
    "read_only": 1
+  },
+  {
+   "fieldname": "recovery_hash",
+   "fieldtype": "Data",
+   "label": "Recovery code hash",
+   "hidden": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "recovery_made",
+   "fieldtype": "Datetime",
+   "label": "Recovery code made",
+   "read_only": 1
+  },
+  {
+   "fieldname": "removed",
+   "fieldtype": "Check",
+   "label": "Deleted",
+   "default": "0",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
   }
  ],
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-24 22:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Team",
@@ -45,13 +71,13 @@
   {
    "role": "System Manager",
    "read": 1,
-   "report": 1,
-   "delete": 1
+   "report": 1
   }
  ],
  "row_format": "Dynamic",
  "sort_field": "creation",
  "sort_order": "DESC",
  "states": [],
- "title_field": "team_name"
+ "title_field": "team_name",
+ "show_title_field_in_link": 1
 }

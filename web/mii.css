@@ -79,7 +79,7 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .tip { background: var(--on); border-radius: 14px; padding: 12px 14px; font-size: 14px; text-align: left; }
 .remind { background: var(--on); border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; } .remind .pill { flex: none; }
 .change { font-size: 20px; font-weight: 600; }
-.code { font-size: 40px; font-weight: 600; text-align: center; letter-spacing: .04em; font-variant-numeric: tabular-nums; min-height: 54px; user-select: all; }
+.code { font-size: 40px; font-weight: 600; text-align: center; letter-spacing: .04em; font-variant-numeric: tabular-nums; min-height: 54px; user-select: all; } .code.long { font-size: min(27px, 6.6vw); }
 .erp .note { margin: 4px 0 12px; }
 .version { padding-top: 24px; text-align: center; }
 .cards { display: flex; gap: 8px; } .cards div { flex: 1; min-width: 0; background: var(--side); border-radius: 14px; padding: 12px 8px; }

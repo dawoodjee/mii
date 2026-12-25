@@ -72,6 +72,20 @@ fun docFrom(o: dynamic): Doc = (js("Object.keys(o)") as Array<String>).associate
 
 fun toJson(value: Any?): String = JSON.stringify(plain(value))
 
+/** Shares a short text, for a chat, or downloads it as a file. False if the person closed the share sheet. */
+suspend fun sendText(name: String, text: String): Boolean {
+    val nav = window.navigator.asDynamic()
+    if (nav.share == undefined) return saveFile(name, "text/plain", text)
+    val share: dynamic = js("({})")
+    share.text = text
+    return try {
+        (nav.share(share) as Promise<Any?>).await()
+        true
+    } catch (e: Throwable) {
+        if (e.asDynamic().name == "AbortError") false else saveFile(name, "text/plain", text)
+    }
+}
+
 /** Opens the share sheet where there is one (phones), otherwise downloads the file. False if the person closed the share sheet. */
 suspend fun saveFile(name: String, type: String, content: Any): Boolean {
     val file: dynamic = js("new File([content], name, { type: type })")

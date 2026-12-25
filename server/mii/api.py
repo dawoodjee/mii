@@ -22,6 +22,8 @@ PAGE = 100  # with a photo on every item this is 3 MB, which a slow connection c
 MAX_RECORD = 300_000  # characters; an item's photo is about 30,000
 MAX_TEAM = 200_000_000
 CODE_SECONDS = 600
+RECOVERY_LETTERS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # without the ones that look alike
+RECOVERY_LENGTH = 16
 
 
 class Refused(Exception):
@@ -72,7 +74,7 @@ def _me():
 	phone = token and frappe.db.get_value(
 		"Mii Phone", {"token_hash": _hash(token), "removed": 0}, ["name", "team", "phone_name"], as_dict=True
 	)
-	if not phone:
+	if not phone or frappe.db.get_value("Mii Team", phone.team, "removed"):
 		raise Refused("removed", "This phone is no longer part of the shop")
 	return phone
 
@@ -92,10 +94,26 @@ def start(shop=None, phone=None, **_):
 @answers
 def invite(**_):
 	"""A code that lets one more phone in. It works once, for ten minutes."""
-	me = _me()
+	return new_code(_me().team)
+
+
+def new_code(team):
 	code = f"{secrets.randbelow(10**8):08d}"
-	frappe.cache.set_value(f"mii-invite:{code}", me.team, expires_in_sec=CODE_SECONDS)
+	frappe.cache.set_value(f"mii-invite:{code}", team, expires_in_sec=CODE_SECONDS)
 	return {"code": code, "seconds": CODE_SECONDS}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def recovery(**_):
+	"""A code to keep in a safe place. It brings the shop back on a new phone when all its phones are lost.
+
+	It does not expire and works more than once. A new one replaces the old one, and only its hash is kept here.
+	"""
+	team = _me().team
+	code = "".join(secrets.choice(RECOVERY_LETTERS) for _ in range(RECOVERY_LENGTH))
+	frappe.db.set_value("Mii Team", team, {"recovery_hash": _hash(code), "recovery_made": now_datetime()})
+	return {"code": code}
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -103,11 +121,14 @@ def invite(**_):
 @answers
 def join(code=None, phone=None, **_):
 	phone = _name(phone, "a name for this phone")
-	key = "mii-invite:" + "".join(c for c in str(code or "") if c.isdigit())
-	team = frappe.cache.get_value(key, expires=True)
-	if not team:
+	code = "".join(c for c in str(code or "").upper() if c.isalnum())
+	if len(code) == RECOVERY_LENGTH:
+		team = frappe.db.get_value("Mii Team", {"recovery_hash": _hash(code), "removed": 0})
+	else:
+		team = frappe.cache.get_value(f"mii-invite:{code}", expires=True)
+		frappe.cache.delete_value(f"mii-invite:{code}")
+	if not team or frappe.db.get_value("Mii Team", team, "removed"):
 		raise Refused("code", "That code is wrong or too old. Ask for a new one.")
-	frappe.cache.delete_value(key)
 	me, token = _add_phone(team, phone)
 	return {"token": token, "phone": me, "shop": frappe.db.get_value("Mii Team", team, "team_name")}
 
@@ -119,7 +140,8 @@ def phones(**_):
 	rows = frappe.get_all(
 		"Mii Phone", {"team": me.team, "removed": 0}, ["name", "phone_name", "last_seen"], order_by="creation"
 	)
-	return {"phones": [{"id": r.name, "name": r.phone_name, "me": r.name == me.name, "seen": _seconds_ago(r.last_seen)} for r in rows]}
+	made = frappe.db.get_value("Mii Team", me.team, "recovery_made")
+	return {"recovery": _seconds_ago(made), "phones": [{"id": r.name, "name": r.phone_name, "me": r.name == me.name, "seen": _seconds_ago(r.last_seen)} for r in rows]}
 
 
 def _seconds_ago(at):
@@ -154,7 +176,7 @@ def sync(cursor=0, changes=None, **_):
 	# The transaction has to begin with the lock: it reads the data as it was at its first ordinary read, and a read
 	# from before the lock would not see what the phone ahead in the queue has just written.
 	_begin()
-	seq, size = frappe.db.sql("select seq, size from `tabMii Team` where name = %s for update", me.team)[0]
+	seq, size = lock(me.team)
 	accepted, refused, start_seq = {}, [], seq
 	have = _records("name in %(names)s", names=[c["name"] for c in changes]) if changes else {}
 	for c in changes:
@@ -263,6 +285,11 @@ def _forget_erpnext(team):
 		frappe.delete_doc("Mii ERPNext", team, ignore_permissions=True, force=True)
 
 
+def lock(team):
+	"""The team's last revision and its size. Everyone else who wants to change its records waits until this is done."""
+	return frappe.db.sql("select seq, size from `tabMii Team` where name = %s for update", team)[0]
+
+
 def _begin():
 	if not frappe.in_test:
 		frappe.db.commit()
@@ -307,6 +334,6 @@ def _save(team, r, new):
 		)
 	else:
 		frappe.db.sql(
-			"update `tabMii Record` set modified = %s, rev = %s, data = %s, applied = %s where name = %s",
+			"update `tabMii Record` set modified = %s, rev = %s, data = %s, applied = %s, deletion = null, `before` = null where name = %s",
 			(at, r.rev, r.data, r.applied, r.name),
 		)

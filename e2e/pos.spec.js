@@ -320,7 +320,7 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);
-  await expect(page.locator('.version')).toHaveText('Mii POS 0.5.2');
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.6.0');
 });
 
 test('the last sale\'s Undo is gone once the next sale starts', async ({ page }) => {
@@ -592,6 +592,7 @@ test('the report puts paid and unpaid next to each other, with a sub-total for e
   await button(page, 'Lock').click();
   await button(page, 'Mary').click();
   await unlock(page, '5678');
+  await button(page, 'Not today').click();
   await sellAs('Nshima');
   await page.getByRole('dialog').getByRole('button', { name: /^Unpaid/ }).click();
   await page.getByLabel('Name').fill('John');
@@ -641,4 +642,32 @@ test('large amounts and long names fit in the report on small and large phones',
     }
     await page.setViewportSize({ width: 390, height: 844 });
   }
+});
+
+test('once a day it offers to keep the sales safe, until the shop is shared', async ({ page }) => {
+  const relock = async () => { await button(page, 'More').click(); await button(page, 'Lock').click(); await unlock(page); };
+  await page.clock.setFixedTime(new Date('2026-12-25T20:00:00'));
+  await menu(page);
+  await relock();
+  await expect(button(page, 'Lock')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await addMethods(page);
+  await sellCoke(page);
+  await relock();
+  await expect(page.getByRole('dialog', { name: 'Keep your sales safe' })).toContainText('only on this phone');
+  await page.screenshot({ path: 'test-results/safety.png' });
+  await button(page, 'Not today').click();
+  await relock();
+  await expect(button(page, 'Lock')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.clock.setFixedTime(new Date('2026-12-26T08:00:00'));
+  await relock();
+  await expect(page.getByRole('dialog', { name: 'Keep your sales safe' })).toBeVisible();
+});
+
+test('looks for a new version when asked', async ({ page }) => {
+  await menu(page);
+  await button(page, 'More').click();
+  await button(page, 'Look for a new version').click();
+  await expect(page.getByRole('status')).toContainText('You have the newest version');
 });

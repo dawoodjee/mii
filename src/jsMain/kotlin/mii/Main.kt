@@ -27,13 +27,19 @@ private var lastCategory = ""
 private var toastTimer = 0
 
 private var updateReady = false
+private var worker: dynamic = null
+
+/** Looks for a new version. The browser only does this when the page is opened, and a phone can keep a page open for days. */
+private suspend fun findUpdate() {
+    if (worker != null) (worker.update() as Promise<Any?>).await()
+}
 
 /** Opens a new version at once on the PIN screen, where nothing is in progress. Otherwise it waits for a tap or for Lock. */
 private fun newVersion() {
     updateReady = true
     if (user == null && users.isNotEmpty()) return reload()
     if (tab == Tab.More && document.querySelector(".sheet") == null) render()
-    toast("New version ready", "Open it") { reload() }
+    toast("New version ready", "Update now") { reload() }
 }
 
 /** Waits for anything still being saved. */
@@ -76,7 +82,9 @@ fun main() = launch(::fatal) {
     watchClock()
     val offline = window.navigator.asDynamic().serviceWorker
     if (offline != null) {
-        offline.register("/sw.js", js("({ scope: '/pos' })"))
+        (offline.register("/sw.js", js("({ scope: '/pos' })")) as Promise<Any?>).then { worker = it }
+        document.addEventListener("visibilitychange", { if (document.asDynamic().visibilityState == "visible") launch({}) { findUpdate() } })
+        window.setInterval({ launch({}) { findUpdate() } }, 60 * 60_000)
         if (offline.controller != null) offline.oncontrollerchange = { newVersion() }
     }
     val version = db.run(listOf(Sql("schema", "PRAGMA user_version")))[0][0][0] as Int
@@ -265,6 +273,7 @@ private fun lockNow() {
 
 private fun render() {
     stale = false
+    if (customerId !in shop.customers) customerId = WALK_IN
     val scroll = mutableMapOf<String, Pair<Double, Double>>()
     val old = document.querySelectorAll("[data-scroll]")
     for (i in 0 until old.length) (old.item(i) as HTMLElement).let { scroll[it.dataset["scroll"]!!] = it.scrollLeft to it.scrollTop }
@@ -386,8 +395,10 @@ private fun lock() {
         if (who == null) return@el
         keypad("PIN") { entered, pad ->
             if (entered.length == 4) act {
-                if (hashPin(entered, who.salt) == who.pinHash) user = who else { toast("Wrong PIN"); pad.clear() }
+                val right = hashPin(entered, who.salt) == who.pinHash
+                if (right) user = who else { toast("Wrong PIN"); pad.clear() }
                 render()
+                if (right) offerSafety()
             }
         }
     }
@@ -962,7 +973,7 @@ private fun more() {
     page("more") {
         if (updateReady) el("div", "row remind") {
             el("span", text = "A new version is ready.")
-            button("Open it", "pill") { reload() }
+            button("Update now", "pill") { reload() }
         }
         el("h2", text = "Payment methods")
         el("div", "list") {
@@ -985,7 +996,7 @@ private fun more() {
         }
         sharing()
         el("h2", text = "Backup")
-        el("p", "note", if (team == null) "Everything is kept on this phone only. Save a backup at the end of each day." else "What you share is saved on the server, which is as good as a backup. If this phone is lost, another connected phone can let a new one in, so connect at least two.")
+        el("p", "note", if (team == null) "Everything is kept on this phone only. Save a backup at the end of each day." else "What you share is saved on the server, which is as good as a backup.")
         if (team == null || lastBackup > 0) el("p", "note", if (lastBackup == 0L) "No backup saved yet." else localDateTime(lastBackup).let { (date, time) -> "Last backup: $date ${time.take(5)}" })
         el("div", "pills wrap") {
             button("Save backup") { act { backup() } }
@@ -993,6 +1004,12 @@ private fun more() {
         }
         if (inIphoneBrowser) el("p", "note", "The Home Screen app starts empty, because an iPhone keeps it apart from Safari. To move there, save a backup here and restore it there.")
         el("p", "note version", "Mii POS $APP_VERSION")
+        if (!updateReady && worker != null) button("Look for a new version", "link") {
+            launch({ toast("No connection. Try again when you are online.") }) {
+                findUpdate()
+                if (worker.installing == null && worker.waiting == null && !updateReady) toast("You have the newest version") else toast("Getting the new version")
+            }
+        }
     }
 }
 
@@ -1000,7 +1017,7 @@ private fun Element.sharing() {
     el("h2", text = "Phones")
     val team = team
     if (team == null) {
-        el("p", "note", "Sell from more than one phone. They share the menu, sales and stock.")
+        el("p", "note", "Your sales are only on this phone. Share the shop to keep a copy on the server, and to sell from more than one phone.")
         el("div", "pills wrap") {
             button("Share this shop") { startSharing() }
             button("Join with a code") { joinSharing() }
@@ -1034,6 +1051,13 @@ private fun Element.sharing() {
     el("div", "pills wrap") {
         button("Add a phone") { invite() }
         button("Stop sharing") { stopSharing() }
+    }
+    val safety = el("div", "row remind") { hidden = true }
+    launch({}) {
+        val age = recoveryAge(team)
+        safety.hidden = false
+        safety.el("span", text = if (age == null) "Lost all your phones? Only a recovery code brings the shop back." else "Recovery code made ${agoText(age)}.")
+        safety.button(if (age == null) "Get the code" else "Make a new one", "pill") { if (age == null) recovery() else renewRecovery() }
     }
     el("h2", text = "ERPNext")
     val place = el("section", "erp") { setAttribute("aria-label", "ERPNext"); el("p", "note", "Connecting.") }
@@ -1106,25 +1130,55 @@ private fun connectErpNext(team: Team, show: (ErpNext) -> Unit) = sheet("Connect
     url.focus()
 }
 
-private fun seenText(seconds: Int?) = when {
-    seconds == null -> "Not seen yet"
-    seconds < 60 -> "Seen just now"
-    seconds < 3600 -> "Seen ${seconds / 60} min ago"
-    seconds < 86_400 -> "Seen ${seconds / 3600} h ago"
-    else -> "Seen ${seconds / 86_400} days ago"
+private fun seenText(seconds: Int?) = if (seconds == null) "Not seen yet" else "Seen ${agoText(seconds)}"
+
+private fun agoText(seconds: Int) = when {
+    seconds < 60 -> "just now"
+    seconds < 3600 -> "${seconds / 60} min ago"
+    seconds < 86_400 -> "${seconds / 3600} h ago"
+    else -> "${seconds / 86_400} days ago"
 }
 
-private fun startSharing() = sheet("Share this shop") { close ->
-    el("p", "note", "Your items and sales are copied to mii.bantoo.app, so that your other phones can get them.")
+/** The code is shown once: the server keeps no copy that could be read. */
+private fun recovery(): Unit = sheet("Recovery code") { close ->
+    val team = team ?: return@sheet
+    val place = el("p", "code long", "…")
+    el("p", "note", "Keep it outside this phone, such as in a WhatsApp message to yourself. On a new phone, add yourself, tap Join with a code and enter it: all your items and sales come back. Anyone who has it can see your sales.")
+    var text = ""
+    submit("Send it to myself") {
+        if (text.isNotEmpty() && sendText("mii-recovery-code.txt", "Recovery code of ${team.shop} for Mii POS (mii.bantoo.app/pos): $text")) close()
+    }
+    launch({ place.textContent = ""; toast(it.message ?: "That did not work") }) {
+        text = recoveryCode(team).chunked(4).joinToString(" ")
+        place.textContent = text
+    }
+}
+
+private fun renewRecovery() = sheet("Make a new code?") { _ ->
+    el("p", text = "The recovery code you have now stops working.")
+    submit("Make a new code") { recovery() }
+}
+
+/** Once a day, before selling starts, as long as a lost phone or a deleted icon would take the sales with it. */
+private fun offerSafety() {
+    val today = localDateTime(Date.now().toLong()).first
+    if (team != null || window.navigator.onLine != true || shop.sales.values.none { !it.isOpen } || window.localStorage["mii-safety"] == today) return
+    window.localStorage["mii-safety"] = today
+    startSharing("Keep your sales safe", "Your sales are only on this phone. If it is lost or the Mii icon is deleted, they are gone.")
+}
+
+private fun startSharing(title: String = "Share this shop", why: String? = null) = sheet(title) { close ->
+    if (why != null) el("p", text = why)
+    el("p", "note", "Your items and sales are copied to mii.bantoo.app. Your other phones can then join and see them.")
     val name = field("Shop name")
     val phone = field("Name of this phone", hint = "Till")
-    submit("Start sharing") { enterTeam(startTeam(name.value, phone.value)); close(); render(); invite() }
-    name.focus()
+    submit("Start sharing") { enterTeam(startTeam(name.value, phone.value)); close(); render(); recovery() }
+    if (why != null) button("Not today", "link wide") { close() } else name.focus()
 }
 
 private fun joinSharing() = sheet("Join a shop") { close ->
-    el("p", "note", "On a phone that already shares the shop, tap More, then Add a phone.")
-    val code = field("Code", mode = "numeric", hint = "8 digits")
+    el("p", "note", "On a phone that already shares the shop, tap More, then Add a phone. Lost all your phones? Enter your recovery code.")
+    val code = field("Code", hint = "8 digits or your recovery code")
     val phone = field("Name of this phone", hint = "Waiter")
     if (shop.items.isNotEmpty() || shop.sales.isNotEmpty())
         el("p", "note", "This phone's ${items(shop.items.size)} and ${sales(shop.sales.size)} are added to the shop. Where both have the same item, the last count and price are kept, so count those again after joining.")

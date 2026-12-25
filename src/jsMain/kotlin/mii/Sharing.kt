@@ -37,6 +37,12 @@ suspend fun joinTeam(code: String, phone: String): Team = teamFrom(ask("join", b
 
 suspend fun inviteCode(team: Team): String = ask("invite", team.token).code as String
 
+/** A new code that brings the shop back when all its phones are lost. It replaces the one before. */
+suspend fun recoveryCode(team: Team): String = ask("recovery", team.token).code as String
+
+/** How many seconds ago the shop's recovery code was made, or null if there is none. */
+suspend fun recoveryAge(team: Team): Int? = ask("phones", team.token).recovery as Int?
+
 suspend fun removePhone(team: Team, id: String) { ask("remove_phone", team.token, mapOf("phone" to id)) }
 
 suspend fun teamPhones(team: Team): List<TeamPhone> =

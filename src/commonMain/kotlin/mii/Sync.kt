@@ -98,6 +98,9 @@ fun Shop.doc(key: Key): Doc? = when (key.kind) {
     else -> null
 }
 
+/** True for a record that was deleted on the server, where test data can be cleaned up. */
+private val Doc.isDeleted get() = this["deleted"] == true
+
 /** Takes in many records at once. A sale with no lines is one that was removed. Kinds from newer versions are skipped. */
 fun Shop.put(records: List<Pair<Key, Doc>>): Shop {
     if (records.isEmpty()) return this
@@ -109,6 +112,13 @@ fun Shop.put(records: List<Pair<Key, Doc>>): Shop {
     val methods = methods.toMutableMap()
     for ((key, d) in records) {
         val id = key.id
+        if (d.isDeleted) {
+            when (key.kind) {
+                "customer" -> customers; "item" -> items; "sale" -> sales; "opening" -> openings; "move" -> moves; "method" -> methods
+                else -> continue
+            }.remove(id)
+            continue
+        }
         when (key.kind) {
             "customer" -> customers[id] = Customer(id, d["name"].text(), customers[id]?.lastUsed ?: 0)
             "item" -> items[id] = Item(id, d["name"].text(), d["group"].text(), d["uom"].text(), d["price"].long(), d["image"].text(), d["disabled"] == true)
@@ -157,7 +167,8 @@ private data class Received(val shop: Shop, val pending: Map<Key, Pending>)
 private fun receive(shop: Shop, pending: Map<Key, Pending>, incoming: List<Remote>, newId: () -> String): Received {
     val puts = mutableListOf<Pair<Key, Doc>>()
     val left = pending.toMutableMap()
-    for (remote in incoming) {
+    val (deleted, there) = incoming.partition { it.doc.isDeleted }
+    for (remote in there) {
         val mine = pending[remote.key]
         val local = mine?.let { outgoing(shop, it) }
         // What this phone sent is already part of the server's version, so only what came after it still has to be added.
@@ -175,7 +186,26 @@ private fun receive(shop: Shop, pending: Map<Key, Pending>, incoming: List<Remot
             left[key] = Pending(key, null)
         }
     }
-    return Received(shop.put(puts), left)
+    var next = shop.put(puts)
+    // Sales first, because an item only stays when a sale that stays needs it.
+    for (remote in deleted.sortedByDescending { it.key.kind == "sale" }) {
+        val key = remote.key
+        val base = pending[key]?.let { if (it.change != null && it.change == remote.yours) it.sent else it.base }
+        val local = next.doc(key)
+        val stays = local != null && when (key.kind) {
+            "sale" -> base != null && !same(key, local, base) // sold or paid on this phone since: real money, so it comes back
+            "customer" -> next.sales.values.any { it.customerId == key.id }
+            "item" -> next.sales.values.any { sale -> sale.lines.any { it.code == key.id } }
+            "method" -> next.sales.values.any { it.methodId == key.id }
+            else -> false
+        }
+        if (stays) left[key] = Pending(key, remote.doc)
+        else {
+            left.remove(key)
+            next = next.put(listOf(key to remote.doc))
+        }
+    }
+    return Received(next, left)
 }
 
 /** Compares records by meaning: the numbers of a record that came through JSON have another type. */
