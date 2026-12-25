@@ -424,3 +424,45 @@ test('test data deleted on the server disappears from an open report, and comes 
   await button(till, 'Sell').click();
   await expect(till.locator('main, .sell').first()).toContainText('Add your menu', { timeout: 15000 });
 });
+
+test('a shop chooses what may be done with its data, and nothing is counted before', async ({ browser }) => {
+  base.skip(process.env.MII_SERVER !== 'stand-in', 'the stand-in server asks a shop with the name Plans');
+  const page = await open(browser, 'Mary');
+  const uses = [];
+  page.on('request', (r) => { if (r.url().endsWith('mii.api.sync')) uses.push(r.postDataJSON().use ?? null); });
+  await button(page, 'More').click();
+  await button(page, 'Share this shop').click();
+  await page.getByLabel('Shop name').fill('Plans');
+  await page.getByLabel('Name of this phone').fill('Till');
+  await button(page, 'Start sharing').click();
+  await expect(page.locator('.code')).toHaveText(/^(\w{4} ){3}\w{4}$/);
+  await button(page, 'Close').click();
+  const free = dialog(page).getByRole('region', { name: 'Free' });
+  await expect(free).toContainText('names of customers and staff', { timeout: 15000 });
+  await expect(dialog(page).getByRole('region', { name: 'Private' })).toContainText('K100 a month');
+  await button(page, 'Not now').click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator('main')).toContainText('Nothing is analysed until you choose.');
+  await button(page, 'Report').click();
+  await button(page, 'More').click();
+  await expect.poll(() => uses.length).toBeGreaterThan(1);
+  expect(uses.filter(Boolean)).toEqual([]);
+
+  await page.getByRole('button', { name: /^Choose a plan/ }).click();
+  await button(page, 'Agree and use for free').click();
+  await expect(page.locator('main')).toContainText('Tap to see what we do with your data.');
+  await button(page, 'Report').click();
+  await expect.poll(() => uses.filter(Boolean).at(-1)?.counts, { timeout: 15000 }).toEqual({ Report: 1 });
+
+  await button(page, 'More').click();
+  await page.getByRole('button', { name: /^Free/ }).click();
+  await button(page, 'Choose Private').click();
+  await expect(dialog(page)).toContainText('0977 000 000');
+  await button(page, 'OK').click();
+  await expect(page.locator('main')).toContainText('Waiting for your payment. Nothing is analysed.');
+  uses.length = 0;
+  await button(page, 'Report').click();
+  await expect.poll(() => uses.length, { timeout: 15000 }).toBeGreaterThan(0);
+  expect(uses.filter(Boolean)).toEqual([]);
+  await page.context().close();
+});

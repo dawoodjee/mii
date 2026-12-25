@@ -129,6 +129,7 @@ import {
   Continuation1aa2oekvx7jm7 as Continuation,
   throwUninitializedPropertyAccessException14fok093f3k3t as throwUninitializedPropertyAccessException,
   isArray1hxjqtqy632bc as isArray,
+  contains3ue2qo8xhmpf1 as contains_0,
   noWhenBranchMatchedException2a6r7ubxgky5j as noWhenBranchMatchedException,
   singleOrNullrknfaxokm1sl as singleOrNull,
   until1jbpn0z3f8lbg as until,
@@ -138,7 +139,6 @@ import {
   substringAfter35b3qhto7hchb as substringAfter,
   toLongOrNullutqivezb0wx1 as toLongOrNull,
   initMetadataForLambda3af3he42mmnh as initMetadataForLambda,
-  contains3ue2qo8xhmpf1 as contains_0,
   checkCountOverflow1ro2fe1r4xvgf as checkCountOverflow,
   contains2gm06f5aa19ov as contains_1,
   longArrayOf1jqne2a8v34i5 as longArrayOf,
@@ -158,6 +158,7 @@ var hypot = Math.hypot;
 //region block: pre-declaration
 initMetadataForClass(Currency, 'Currency');
 initMetadataForClass(Rules, 'Rules', Rules);
+initMetadataForClass(Plan, 'Plan', Plan);
 initMetadataForCompanion(Companion);
 initMetadataForClass(Pdf, 'Pdf', Pdf);
 initMetadataForClass(sam$kotlin_Comparator$0, 'sam$kotlin_Comparator$0', VOID, VOID, [Comparator, FunctionAdapter]);
@@ -242,6 +243,9 @@ initMetadataForLambda(saleDetails$lambda$lambda$slambda_1, CoroutineImpl, VOID, 
 initMetadataForLambda(more$lambda$lambda$lambda$slambda, CoroutineImpl, VOID, [0]);
 initMetadataForLambda(more$lambda$lambda$lambda$slambda_1, CoroutineImpl, VOID, [0]);
 initMetadataForLambda(more$lambda$lambda$slambda, CoroutineImpl, VOID, [0]);
+initMetadataForLambda(choosePlan$lambda$slambda$lambda$lambda$slambda, CoroutineImpl, VOID, [0]);
+initMetadataForLambda(choosePlan$lambda$slambda, CoroutineImpl, VOID, [0]);
+initMetadataForLambda(howToPay$lambda$slambda, CoroutineImpl, VOID, [0]);
 initMetadataForLambda(chooseCurrency$lambda$lambda$lambda$slambda, CoroutineImpl, VOID, [0]);
 initMetadataForLambda(sharing$slambda, CoroutineImpl, VOID, [0]);
 initMetadataForLambda(sharing$slambda_1, CoroutineImpl, VOID, [0]);
@@ -282,6 +286,8 @@ initMetadataForCoroutine($backupCOROUTINE$, CoroutineImpl);
 initMetadataForClass(Team, 'Team');
 initMetadataForClass(TeamPhone, 'TeamPhone');
 initMetadataForClass(Refused, 'Refused', VOID, Exception);
+initMetadataForClass(Offer, 'Offer');
+initMetadataForClass(Offers, 'Offers');
 initMetadataForClass(ErpRefusal, 'ErpRefusal');
 initMetadataForClass(ErpNext, 'ErpNext');
 initMetadataForClass(Answer, 'Answer');
@@ -291,6 +297,8 @@ initMetadataForCoroutine($askCOROUTINE$, CoroutineImpl);
 initMetadataForCoroutine($startTeamCOROUTINE$, CoroutineImpl);
 initMetadataForCoroutine($joinTeamCOROUTINE$, CoroutineImpl);
 initMetadataForCoroutine($shopCurrencyCOROUTINE$, CoroutineImpl);
+initMetadataForCoroutine($offersCOROUTINE$, CoroutineImpl);
+initMetadataForCoroutine($choosePlanCOROUTINE$, CoroutineImpl);
 initMetadataForCoroutine($inviteCodeCOROUTINE$, CoroutineImpl);
 initMetadataForCoroutine($recoveryCodeCOROUTINE$, CoroutineImpl);
 initMetadataForCoroutine($recoveryAgeCOROUTINE$, CoroutineImpl);
@@ -359,21 +367,24 @@ function usualCurrency(zone) {
   var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.fb_1;
   return tmp1_elvis_lhs == null ? 'ZMW' : tmp1_elvis_lhs;
 }
-function Rules(currency, items, stock) {
+function Rules(currency, items, stock, plan) {
   currency = currency === VOID ? 'ZMW' : currency;
   items = items === VOID ? false : items;
   stock = stock === VOID ? false : stock;
+  plan = plan === VOID ? new Plan() : plan;
   this.jb_1 = currency;
   this.kb_1 = items;
   this.lb_1 = stock;
+  this.mb_1 = plan;
 }
 protoOf(Rules).toString = function () {
-  return 'Rules(currency=' + this.jb_1 + ', items=' + this.kb_1 + ', stock=' + this.lb_1 + ')';
+  return 'Rules(currency=' + this.jb_1 + ', items=' + this.kb_1 + ', stock=' + this.lb_1 + ', plan=' + this.mb_1.toString() + ')';
 };
 protoOf(Rules).hashCode = function () {
   var result = getStringHashCode(this.jb_1);
   result = imul(result, 31) + getBooleanHashCode(this.kb_1) | 0;
   result = imul(result, 31) + getBooleanHashCode(this.lb_1) | 0;
+  result = imul(result, 31) + this.mb_1.hashCode() | 0;
   return result;
 };
 protoOf(Rules).equals = function (other) {
@@ -386,6 +397,48 @@ protoOf(Rules).equals = function (other) {
   if (!(this.kb_1 === other.kb_1))
     return false;
   if (!(this.lb_1 === other.lb_1))
+    return false;
+  if (!this.mb_1.equals(other.mb_1))
+    return false;
+  return true;
+};
+function Plan(name, ask, waiting, until, counts) {
+  name = name === VOID ? null : name;
+  ask = ask === VOID ? false : ask;
+  waiting = waiting === VOID ? false : waiting;
+  until = until === VOID ? null : until;
+  counts = counts === VOID ? false : counts;
+  this.nb_1 = name;
+  this.ob_1 = ask;
+  this.pb_1 = waiting;
+  this.qb_1 = until;
+  this.rb_1 = counts;
+}
+protoOf(Plan).toString = function () {
+  return 'Plan(name=' + this.nb_1 + ', ask=' + this.ob_1 + ', waiting=' + this.pb_1 + ', until=' + this.qb_1 + ', counts=' + this.rb_1 + ')';
+};
+protoOf(Plan).hashCode = function () {
+  var result = this.nb_1 == null ? 0 : getStringHashCode(this.nb_1);
+  result = imul(result, 31) + getBooleanHashCode(this.ob_1) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.pb_1) | 0;
+  result = imul(result, 31) + (this.qb_1 == null ? 0 : getStringHashCode(this.qb_1)) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.rb_1) | 0;
+  return result;
+};
+protoOf(Plan).equals = function (other) {
+  if (this === other)
+    return true;
+  if (!(other instanceof Plan))
+    return false;
+  if (!(this.nb_1 == other.nb_1))
+    return false;
+  if (!(this.ob_1 === other.ob_1))
+    return false;
+  if (!(this.pb_1 === other.pb_1))
+    return false;
+  if (!(this.qb_1 == other.qb_1))
+    return false;
+  if (!(this.rb_1 === other.rb_1))
     return false;
   return true;
 };
@@ -405,7 +458,7 @@ function encode($this, text) {
   while (inductionVariable < charSequenceLength(text)) {
     var item = charSequenceGet(text, inductionVariable);
     inductionVariable = inductionVariable + 1 | 0;
-    var tmp0_safe_receiver = Companion_getInstance().mb_1.p1(new Char(item));
+    var tmp0_safe_receiver = Companion_getInstance().sb_1.p1(new Char(item));
     var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : numberToChar(tmp0_safe_receiver);
     var tmp;
     var tmp_0 = tmp1_elvis_lhs;
@@ -439,16 +492,16 @@ function show($this, x, text, size, bold, quiet) {
   var safe = replace(replace(replace(encode(Companion_getInstance(), text), '\\', '\\\\'), '(', '\\('), ')', '\\)');
   var hundredths = numberToInt(x * 100);
   var left = '' + (hundredths / 100 | 0) + '.' + padStart((hundredths % 100 | 0).toString(), 2, _Char___init__impl__6a9atx(48));
-  last($this.rb_1).p6('BT /' + (bold ? 'B' : 'F') + ' ' + size + ' Tf ' + (quiet ? '0.42 0.43 0.38' : '0.17 0.18 0.15') + ' rg ' + left + ' ' + ($this.sb_1 + (size / 3 | 0) | 0) + ' Td (' + safe + ') Tj ET\n');
+  last($this.xb_1).p6('BT /' + (bold ? 'B' : 'F') + ' ' + size + ' Tf ' + (quiet ? '0.42 0.43 0.38' : '0.17 0.18 0.15') + ' rg ' + left + ' ' + ($this.yb_1 + (size / 3 | 0) | 0) + ' Td (' + safe + ') Tj ET\n');
 }
 function Companion() {
   Companion_instance_0 = this;
-  this.mb_1 = mapOf([to(new Char(_Char___init__impl__6a9atx(8211)), 150), to(new Char(_Char___init__impl__6a9atx(8212)), 151), to(new Char(_Char___init__impl__6a9atx(8216)), 145), to(new Char(_Char___init__impl__6a9atx(8217)), 146), to(new Char(_Char___init__impl__6a9atx(8220)), 147), to(new Char(_Char___init__impl__6a9atx(8221)), 148), to(new Char(_Char___init__impl__6a9atx(8226)), 149), to(new Char(_Char___init__impl__6a9atx(8364)), 128)]);
+  this.sb_1 = mapOf([to(new Char(_Char___init__impl__6a9atx(8211)), 150), to(new Char(_Char___init__impl__6a9atx(8212)), 151), to(new Char(_Char___init__impl__6a9atx(8216)), 145), to(new Char(_Char___init__impl__6a9atx(8217)), 146), to(new Char(_Char___init__impl__6a9atx(8220)), 147), to(new Char(_Char___init__impl__6a9atx(8221)), 148), to(new Char(_Char___init__impl__6a9atx(8226)), 149), to(new Char(_Char___init__impl__6a9atx(8364)), 128)]);
   var tmp = this;
   // Inline function 'kotlin.intArrayOf' call
-  tmp.nb_1 = new Int32Array([278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584]);
+  tmp.tb_1 = new Int32Array([278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584]);
 }
-protoOf(Companion).tb = function (text, size, bold) {
+protoOf(Companion).zb = function (text, size, bold) {
   // Inline function 'kotlin.text.sumOf' call
   var sum = 0;
   var inductionVariable = 0;
@@ -456,7 +509,7 @@ protoOf(Companion).tb = function (text, size, bold) {
     var element = charSequenceGet(text, inductionVariable);
     inductionVariable = inductionVariable + 1 | 0;
     var tmp = sum;
-    var tmp0 = Companion_getInstance().nb_1;
+    var tmp0 = Companion_getInstance().tb_1;
     // Inline function 'kotlin.code' call
     // Inline function 'kotlin.collections.getOrElse' call
     var index = Char__toInt_impl_vasixd(element) - 32 | 0;
@@ -482,33 +535,33 @@ function Pdf$bytes$lambda(it) {
 }
 function Pdf() {
   Companion_getInstance();
-  this.ob_1 = 340;
-  this.pb_1 = 736;
-  this.qb_1 = 20;
-  this.rb_1 = mutableListOf([StringBuilder_init_$Create$()]);
-  this.sb_1 = this.pb_1 - this.qb_1 | 0;
+  this.ub_1 = 340;
+  this.vb_1 = 736;
+  this.wb_1 = 20;
+  this.xb_1 = mutableListOf([StringBuilder_init_$Create$()]);
+  this.yb_1 = this.vb_1 - this.wb_1 | 0;
 }
-protoOf(Pdf).ub = function (space) {
-  if ((this.sb_1 - space | 0) < this.qb_1) {
-    var tmp0 = this.rb_1;
+protoOf(Pdf).ac = function (space) {
+  if ((this.yb_1 - space | 0) < this.wb_1) {
+    var tmp0 = this.xb_1;
     // Inline function 'kotlin.collections.plusAssign' call
     var element = StringBuilder_init_$Create$();
     tmp0.f(element);
-    this.sb_1 = this.pb_1 - this.qb_1 | 0;
+    this.yb_1 = this.vb_1 - this.wb_1 | 0;
   }
 };
-protoOf(Pdf).vb = function (space) {
-  this.sb_1 = this.sb_1 - space | 0;
+protoOf(Pdf).bc = function (space) {
+  this.yb_1 = this.yb_1 - space | 0;
 };
-protoOf(Pdf).wb = function () {
-  last(this.rb_1).p6('0.88 0.89 0.86 RG 1 w ' + this.qb_1 + ' ' + this.sb_1 + ' m ' + (this.ob_1 - this.qb_1 | 0) + ' ' + this.sb_1 + ' l S\n');
+protoOf(Pdf).cc = function () {
+  last(this.xb_1).p6('0.88 0.89 0.86 RG 1 w ' + this.wb_1 + ' ' + this.yb_1 + ' m ' + (this.ub_1 - this.wb_1 | 0) + ' ' + this.yb_1 + ' l S\n');
 };
-protoOf(Pdf).xb = function (left, right, size, bold, quiet) {
+protoOf(Pdf).dc = function (left, right, size, bold, quiet) {
   var height = imul(size, 3) / 2 | 0;
-  this.ub(height);
-  this.sb_1 = this.sb_1 - height | 0;
-  var rightWidth = Companion_getInstance().tb(right, size, bold);
-  var tmp = (this.ob_1 - imul(2, this.qb_1) | 0) - rightWidth;
+  this.ac(height);
+  this.yb_1 = this.yb_1 - height | 0;
+  var rightWidth = Companion_getInstance().zb(right, size, bold);
+  var tmp = (this.ub_1 - imul(2, this.wb_1) | 0) - rightWidth;
   var tmp_0;
   // Inline function 'kotlin.text.isEmpty' call
   if (charSequenceLength(right) === 0) {
@@ -518,13 +571,13 @@ protoOf(Pdf).xb = function (left, right, size, bold, quiet) {
   }
   var room = tmp - tmp_0;
   var text = left;
-  if (Companion_getInstance().tb(text, size, bold) > room) {
+  if (Companion_getInstance().zb(text, size, bold) > room) {
     $l$loop: while (true) {
       var tmp_1;
       // Inline function 'kotlin.text.isNotEmpty' call
       var this_0 = text;
       if (charSequenceLength(this_0) > 0) {
-        tmp_1 = Companion_getInstance().tb(text + '...', size, bold) > room;
+        tmp_1 = Companion_getInstance().zb(text + '...', size, bold) > room;
       } else {
         tmp_1 = false;
       }
@@ -535,40 +588,40 @@ protoOf(Pdf).xb = function (left, right, size, bold, quiet) {
     }
     text = text + '...';
   }
-  show(this, this.qb_1, text, size, bold, quiet);
+  show(this, this.wb_1, text, size, bold, quiet);
   // Inline function 'kotlin.text.isNotEmpty' call
   if (charSequenceLength(right) > 0) {
-    show(this, (this.ob_1 - this.qb_1 | 0) - rightWidth, right, size, bold, quiet);
+    show(this, (this.ub_1 - this.wb_1 | 0) - rightWidth, right, size, bold, quiet);
   }
 };
-protoOf(Pdf).yb = function (left, right, size, bold, quiet, $super) {
+protoOf(Pdf).ec = function (left, right, size, bold, quiet, $super) {
   right = right === VOID ? '' : right;
   size = size === VOID ? 13 : size;
   bold = bold === VOID ? false : bold;
   quiet = quiet === VOID ? false : quiet;
   var tmp;
   if ($super === VOID) {
-    this.xb(left, right, size, bold, quiet);
+    this.dc(left, right, size, bold, quiet);
     tmp = Unit_instance;
   } else {
-    tmp = $super.xb.call(this, left, right, size, bold, quiet);
+    tmp = $super.dc.call(this, left, right, size, bold, quiet);
   }
   return tmp;
 };
-protoOf(Pdf).zb = function (name, amounts, size, bold, quiet) {
+protoOf(Pdf).fc = function (name, amounts, size, bold, quiet) {
   var column = amounts.length > 2 ? 72.0 : 112.0;
   var height = (imul(size, 3) / 2 | 0) + 2 | 0;
-  this.ub(height);
-  this.sb_1 = this.sb_1 - height | 0;
-  var room = (this.ob_1 - imul(2, this.qb_1) | 0) - amounts.length * column;
+  this.ac(height);
+  this.yb_1 = this.yb_1 - height | 0;
+  var room = (this.ub_1 - imul(2, this.wb_1) | 0) - amounts.length * column;
   var text = name;
-  if (Companion_getInstance().tb(text, size, bold) > room) {
+  if (Companion_getInstance().zb(text, size, bold) > room) {
     $l$loop: while (true) {
       var tmp;
       // Inline function 'kotlin.text.isNotEmpty' call
       var this_0 = text;
       if (charSequenceLength(this_0) > 0) {
-        tmp = Companion_getInstance().tb(text + '...', size, bold) > room;
+        tmp = Companion_getInstance().zb(text + '...', size, bold) > room;
       } else {
         tmp = false;
       }
@@ -579,7 +632,7 @@ protoOf(Pdf).zb = function (name, amounts, size, bold, quiet) {
     }
     text = text + '...';
   }
-  show(this, this.qb_1, text, size, bold, quiet);
+  show(this, this.wb_1, text, size, bold, quiet);
   // Inline function 'kotlin.collections.forEachIndexed' call
   var index = 0;
   var inductionVariable = 0;
@@ -589,23 +642,23 @@ protoOf(Pdf).zb = function (name, amounts, size, bold, quiet) {
     inductionVariable = inductionVariable + 1 | 0;
     var _unary__edvuaz = index;
     index = _unary__edvuaz + 1 | 0;
-    show(this, (this.ob_1 - this.qb_1 | 0) - ((amounts.length - 1 | 0) - _unary__edvuaz | 0) * column - Companion_getInstance().tb(item, size, bold), item, size, bold, quiet);
+    show(this, (this.ub_1 - this.wb_1 | 0) - ((amounts.length - 1 | 0) - _unary__edvuaz | 0) * column - Companion_getInstance().zb(item, size, bold), item, size, bold, quiet);
   }
 };
-protoOf(Pdf).ac = function (name, amounts, size, bold, quiet, $super) {
+protoOf(Pdf).gc = function (name, amounts, size, bold, quiet, $super) {
   size = size === VOID ? 11 : size;
   bold = bold === VOID ? false : bold;
   quiet = quiet === VOID ? false : quiet;
   var tmp;
   if ($super === VOID) {
-    this.zb(name, amounts, size, bold, quiet);
+    this.fc(name, amounts, size, bold, quiet);
     tmp = Unit_instance;
   } else {
-    tmp = $super.zb.call(this, name, amounts, size, bold, quiet);
+    tmp = $super.fc.call(this, name, amounts, size, bold, quiet);
   }
   return tmp;
 };
-protoOf(Pdf).bc = function (text, size) {
+protoOf(Pdf).hc = function (text, size) {
   var line = '';
   var _iterator__ex2g4s = split(text, [' ']).g();
   while (_iterator__ex2g4s.h()) {
@@ -620,7 +673,7 @@ protoOf(Pdf).bc = function (text, size) {
     }
     var next = tmp;
     var tmp_0;
-    if (Companion_getInstance().tb(next, size, false) > (this.ob_1 - imul(2, this.qb_1) | 0)) {
+    if (Companion_getInstance().zb(next, size, false) > (this.ub_1 - imul(2, this.wb_1) | 0)) {
       // Inline function 'kotlin.text.isNotEmpty' call
       var this_1 = line;
       tmp_0 = charSequenceLength(this_1) > 0;
@@ -628,7 +681,7 @@ protoOf(Pdf).bc = function (text, size) {
       tmp_0 = false;
     }
     if (tmp_0) {
-      this.yb(line, VOID, size, VOID, true);
+      this.ec(line, VOID, size, VOID, true);
       line = word;
     } else {
       line = next;
@@ -637,32 +690,32 @@ protoOf(Pdf).bc = function (text, size) {
   // Inline function 'kotlin.text.isNotEmpty' call
   var this_2 = line;
   if (charSequenceLength(this_2) > 0) {
-    this.yb(line, VOID, size, VOID, true);
+    this.ec(line, VOID, size, VOID, true);
   }
 };
-protoOf(Pdf).cc = function (text, size, $super) {
+protoOf(Pdf).ic = function (text, size, $super) {
   size = size === VOID ? 11 : size;
   var tmp;
   if ($super === VOID) {
-    this.bc(text, size);
+    this.hc(text, size);
     tmp = Unit_instance;
   } else {
-    tmp = $super.bc.call(this, text, size);
+    tmp = $super.hc.call(this, text, size);
   }
   return tmp;
 };
-protoOf(Pdf).dc = function () {
-  var tmp = this.rb_1.m();
-  var tmp_0 = get_indices(this.rb_1);
+protoOf(Pdf).jc = function () {
+  var tmp = this.xb_1.m();
+  var tmp_0 = get_indices(this.xb_1);
   var objects = mutableListOf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count ' + tmp + ' /Kids [' + joinToString(tmp_0, ' ', VOID, VOID, VOID, VOID, Pdf$bytes$lambda) + '] >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>']);
-  var iterator = this.rb_1.g();
+  var iterator = this.xb_1.g();
   var index = 0;
   while (iterator.h()) {
     var i = index;
     index = index + 1 | 0;
     var page = iterator.i();
     // Inline function 'kotlin.collections.plusAssign' call
-    var element = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + this.ob_1 + ' ' + this.pb_1 + '] /Contents ' + (6 + imul(i, 2) | 0) + ' 0 R ' + '/Resources << /Font << /F 3 0 R /B 4 0 R >> >> >>';
+    var element = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + this.ub_1 + ' ' + this.vb_1 + '] /Contents ' + (6 + imul(i, 2) | 0) + ' 0 R ' + '/Resources << /Font << /F 3 0 R /B 4 0 R >> >> >>';
     objects.f(element);
     // Inline function 'kotlin.collections.plusAssign' call
     var element_0 = '<< /Length ' + page.a() + ' >>\nstream\n' + page.toString() + 'endstream';
@@ -708,66 +761,66 @@ protoOf(Pdf).dc = function () {
 };
 function receipt(shop, sale, dateTime) {
   var pdf = new Pdf();
-  var tmp0_elvis_lhs = sale.mc();
-  var tmp1_elvis_lhs = tmp0_elvis_lhs == null ? sale.jc_1 : tmp0_elvis_lhs;
-  var _destruct__k2r9zo = dateTime(tmp1_elvis_lhs == null ? sale.hc_1 : tmp1_elvis_lhs);
+  var tmp0_elvis_lhs = sale.sc();
+  var tmp1_elvis_lhs = tmp0_elvis_lhs == null ? sale.pc_1 : tmp0_elvis_lhs;
+  var _destruct__k2r9zo = dateTime(tmp1_elvis_lhs == null ? sale.nc_1 : tmp1_elvis_lhs);
   var date = _destruct__k2r9zo.v9();
   var time = _destruct__k2r9zo.w9();
-  pdf.yb('Receipt', VOID, 22, true);
-  pdf.yb(date + ' ' + take(time, 5), VOID, 13, VOID, true);
-  if (!(sale.fc_1 === 'walk-in')) {
-    var tmp2_safe_receiver = shop.nc_1.p1(sale.fc_1);
-    var tmp3_elvis_lhs = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.uc_1;
-    pdf.yb(tmp3_elvis_lhs == null ? 'Customer' : tmp3_elvis_lhs);
+  pdf.ec('Receipt', VOID, 22, true);
+  pdf.ec(date + ' ' + take(time, 5), VOID, 13, VOID, true);
+  if (!(sale.lc_1 === 'walk-in')) {
+    var tmp2_safe_receiver = shop.tc_1.p1(sale.lc_1);
+    var tmp3_elvis_lhs = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.ad_1;
+    pdf.ec(tmp3_elvis_lhs == null ? 'Customer' : tmp3_elvis_lhs);
   }
-  pdf.vb(10);
-  pdf.wb();
-  pdf.vb(4);
-  var _iterator__ex2g4s = sale.gc_1.g();
+  pdf.bc(10);
+  pdf.cc();
+  pdf.bc(4);
+  var _iterator__ex2g4s = sale.mc_1.g();
   while (_iterator__ex2g4s.h()) {
     var l = _iterator__ex2g4s.i();
-    pdf.ub(40);
-    pdf.yb(l.xc_1, formatMoney(l.bd()));
-    pdf.yb('' + l.ad_1 + ' x ' + formatMoney(l.zc_1), VOID, 11, VOID, true);
+    pdf.ac(40);
+    pdf.ec(l.dd_1, formatMoney(l.hd()));
+    pdf.ec('' + l.gd_1 + ' x ' + formatMoney(l.fd_1), VOID, 11, VOID, true);
   }
-  pdf.vb(8);
-  pdf.wb();
-  pdf.vb(4);
-  pdf.yb('Total', formatMoney(sale.cd()), 17, true);
-  pdf.yb(sale.ed() ? 'Not paid yet' : 'Paid by ' + shop.dd(sale));
-  pdf.vb(10);
-  pdf.cc('Made with Mii POS. This is not a tax invoice.');
-  return pdf.dc();
+  pdf.bc(8);
+  pdf.cc();
+  pdf.bc(4);
+  pdf.ec('Total', formatMoney(sale.id()), 17, true);
+  pdf.ec(sale.kd() ? 'Not paid yet' : 'Paid by ' + shop.jd(sale));
+  pdf.bc(10);
+  pdf.ic('Made with Mii POS. This is not a tax invoice.');
+  return pdf.jc();
 }
 function salesReport(shop, period, from, now, until, dateTime) {
   until = until === VOID ? new Long(-1, 2147483647) : until;
-  var sold = shop.fd(from, until);
-  var paid = sold.gd_1;
-  var earlier = minus(shop.id(), toSet(sold.hd_1));
+  var sold = shop.ld(from, until);
+  var paid = sold.md_1;
+  var earlier = minus(shop.od(), toSet(sold.nd_1));
   // Inline function 'kotlin.collections.sortedBy' call
-  var this_0 = shop.jd();
+  var this_0 = shop.pd();
   // Inline function 'kotlin.comparisons.compareBy' call
   var tmp = salesReport$lambda;
   var tmp$ret$1 = new sam$kotlin_Comparator$0(tmp);
   var open = sortedWith(this_0, tmp$ret$1);
   var pdf = new Pdf();
-  pdf.yb('Sales report', VOID, 22, true);
-  pdf.yb(period, VOID, 13);
-  var tmp_0 = 'Made ' + salesReport$moment(dateTime, now.ld_1);
+  pdf.ec('Sales report', VOID, 22, true);
+  pdf.ec(period, VOID, 13);
+  var tmp_0 = 'Made ' + salesReport$moment(dateTime, now.rd_1);
   var tmp_1;
   // Inline function 'kotlin.text.isEmpty' call
-  var this_1 = now.md_1;
+  var this_1 = now.sd_1;
   if (charSequenceLength(this_1) === 0) {
     tmp_1 = '';
   } else {
-    tmp_1 = ' by ' + now.md_1;
+    tmp_1 = ' by ' + now.sd_1;
   }
-  pdf.yb(tmp_0 + tmp_1, VOID, 11, VOID, true);
-  pdf.vb(10);
-  pdf.yb('Paid (' + paid.m() + ')', formatMoney(sold.nd()));
-  pdf.yb('Unpaid (' + sold.hd_1.m() + ')', formatMoney(sold.od()));
-  pdf.yb('Total (' + sold.pd().m() + ')', formatMoney(sold.cd()), 17, true);
-  pdf.vb(4);
+  pdf.ec(tmp_0 + tmp_1, VOID, 11, VOID, true);
+  pdf.bc(10);
+  pdf.ec('Paid (' + paid.m() + ')', formatMoney(sold.td()));
+  pdf.ec('Unpaid (' + sold.nd_1.m() + ')', formatMoney(sold.ud()));
+  pdf.ec('Total (' + sold.vd().m() + ')', formatMoney(sold.id()), 17, true);
+  pdf.bc(4);
   // Inline function 'kotlin.collections.isNotEmpty' call
   if (!earlier.j()) {
     var tmp_2 = 'Owed from other days (' + earlier.m() + ')';
@@ -777,11 +830,11 @@ function salesReport(shop, period, from, now, until, dateTime) {
     while (_iterator__ex2g4s.h()) {
       var element = _iterator__ex2g4s.i();
       var tmp_3 = sum;
-      var tmp$ret$5 = element.cd();
+      var tmp$ret$5 = element.id();
       sum = add(tmp_3, tmp$ret$5);
     }
     var tmp$ret$4 = sum;
-    pdf.yb(tmp_2, formatMoney(tmp$ret$4), 11, VOID, true);
+    pdf.ec(tmp_2, formatMoney(tmp$ret$4), 11, VOID, true);
   }
   // Inline function 'kotlin.collections.isNotEmpty' call
   if (!open.j()) {
@@ -792,38 +845,38 @@ function salesReport(shop, period, from, now, until, dateTime) {
     while (_iterator__ex2g4s_0.h()) {
       var element_0 = _iterator__ex2g4s_0.i();
       var tmp_5 = sum_0;
-      var tmp$ret$8 = element_0.cd();
+      var tmp$ret$8 = element_0.id();
       sum_0 = add(tmp_5, tmp$ret$8);
     }
     var tmp$ret$7 = sum_0;
-    pdf.yb(tmp_4, formatMoney(tmp$ret$7), 11, VOID, true);
+    pdf.ec(tmp_4, formatMoney(tmp$ret$7), 11, VOID, true);
   }
   // Inline function 'kotlin.collections.isNotEmpty' call
-  if (!sold.pd().j()) {
+  if (!sold.vd().j()) {
     salesReport$heading(pdf, 'Sales people');
-    pdf.ac('', ['Paid', 'Unpaid', 'Total'], VOID, VOID, true);
-    var _iterator__ex2g4s_1 = sold.qd().g();
+    pdf.gc('', ['Paid', 'Unpaid', 'Total'], VOID, VOID, true);
+    var _iterator__ex2g4s_1 = sold.wd().g();
     while (_iterator__ex2g4s_1.h()) {
       var _destruct__k2r9zo = _iterator__ex2g4s_1.i();
       var who = _destruct__k2r9zo.v9();
       var part = _destruct__k2r9zo.w9();
-      pdf.ac(who, [formatMoney(part.nd()), formatMoney(part.od()), formatMoney(part.cd())]);
+      pdf.gc(who, [formatMoney(part.td()), formatMoney(part.ud()), formatMoney(part.id())]);
     }
-    pdf.ac('Total', [formatMoney(sold.nd()), formatMoney(sold.od()), formatMoney(sold.cd())], VOID, true);
+    pdf.gc('Total', [formatMoney(sold.td()), formatMoney(sold.ud()), formatMoney(sold.id())], VOID, true);
   }
   // Inline function 'kotlin.collections.isNotEmpty' call
   if (!paid.j()) {
     salesReport$heading(pdf, 'Paid by');
-    var _iterator__ex2g4s_2 = shop.rd(paid).g();
+    var _iterator__ex2g4s_2 = shop.xd(paid).g();
     while (_iterator__ex2g4s_2.h()) {
       var _destruct__k2r9zo_0 = _iterator__ex2g4s_2.i();
       var label = _destruct__k2r9zo_0.v9();
       var sum_1 = _destruct__k2r9zo_0.w9();
-      pdf.yb(label, formatMoney(sum_1));
+      pdf.ec(label, formatMoney(sum_1));
     }
-    pdf.yb('Total', formatMoney(sold.nd()), VOID, true);
+    pdf.ec('Total', formatMoney(sold.td()), VOID, true);
   }
-  var closed = shop.sd(from, until);
+  var closed = shop.yd(from, until);
   // Inline function 'kotlin.collections.isNotEmpty' call
   if (!closed.j()) {
     salesReport$heading(pdf, 'Items sold');
@@ -833,7 +886,7 @@ function salesReport(shop, period, from, now, until, dateTime) {
     var _iterator__ex2g4s_3 = closed.g();
     while (_iterator__ex2g4s_3.h()) {
       var element_1 = _iterator__ex2g4s_3.i();
-      var list = element_1.gc_1;
+      var list = element_1.mc_1;
       addAll(destination, list);
     }
     // Inline function 'kotlin.collections.groupBy' call
@@ -842,7 +895,7 @@ function salesReport(shop, period, from, now, until, dateTime) {
     var _iterator__ex2g4s_4 = destination.g();
     while (_iterator__ex2g4s_4.h()) {
       var element_2 = _iterator__ex2g4s_4.i();
-      var key = element_2.wc_1;
+      var key = element_2.cd_1;
       // Inline function 'kotlin.collections.getOrPut' call
       var value = destination_0.p1(key);
       var tmp_6;
@@ -863,14 +916,14 @@ function salesReport(shop, period, from, now, until, dateTime) {
     var _iterator__ex2g4s_5 = this_2.g();
     while (_iterator__ex2g4s_5.h()) {
       var item = _iterator__ex2g4s_5.i();
-      var tmp_7 = first(item).xc_1;
+      var tmp_7 = first(item).dd_1;
       // Inline function 'kotlin.collections.sumOf' call
       var sum_2 = 0;
       var _iterator__ex2g4s_6 = item.g();
       while (_iterator__ex2g4s_6.h()) {
         var element_3 = _iterator__ex2g4s_6.i();
         var tmp_8 = sum_2;
-        sum_2 = tmp_8 + element_3.ad_1 | 0;
+        sum_2 = tmp_8 + element_3.gd_1 | 0;
       }
       var tmp_9 = sum_2;
       // Inline function 'kotlin.collections.sumOf' call
@@ -879,7 +932,7 @@ function salesReport(shop, period, from, now, until, dateTime) {
       while (_iterator__ex2g4s_7.h()) {
         var element_4 = _iterator__ex2g4s_7.i();
         var tmp_10 = sum_3;
-        var tmp$ret$26 = element_4.bd();
+        var tmp$ret$26 = element_4.hd();
         sum_3 = add(tmp_10, tmp$ret$26);
       }
       var tmp$ret$25 = sum_3;
@@ -897,41 +950,41 @@ function salesReport(shop, period, from, now, until, dateTime) {
       var item_0 = element_5.v9();
       var qty = element_5.w9();
       var amount = element_5.eb();
-      pdf.yb('' + qty + ' x ' + item_0, formatMoney(amount));
+      pdf.ec('' + qty + ' x ' + item_0, formatMoney(amount));
     }
   }
-  var _iterator__ex2g4s_9 = sold.qd().g();
+  var _iterator__ex2g4s_9 = sold.wd().g();
   while (_iterator__ex2g4s_9.h()) {
     var _destruct__k2r9zo_1 = _iterator__ex2g4s_9.i();
     var who_0 = _destruct__k2r9zo_1.v9();
     var part_0 = _destruct__k2r9zo_1.w9();
     var tmp_12 = 'Sold by ' + who_0;
     // Inline function 'kotlin.collections.sortedBy' call
-    var this_3 = part_0.pd();
+    var this_3 = part_0.vd();
     // Inline function 'kotlin.comparisons.compareBy' call
     var tmp_13 = salesReport$lambda_1;
     var tmp$ret$32 = new sam$kotlin_Comparator$0(tmp_13);
     var tmp_14 = sortedWith(this_3, tmp$ret$32);
     salesReport$sales(pdf, shop, tmp_12, tmp_14, salesReport$lambda_2(shop, dateTime));
-    pdf.ac('Sub-total', ['Paid ' + formatMoney(part_0.nd()), 'Unpaid ' + formatMoney(part_0.od())], VOID, true);
+    pdf.gc('Sub-total', ['Paid ' + formatMoney(part_0.td()), 'Unpaid ' + formatMoney(part_0.ud())], VOID, true);
   }
   salesReport$sales(pdf, shop, 'Owed from other days', earlier, salesReport$lambda_3(dateTime));
   salesReport$sales(pdf, shop, 'Still open', open, salesReport$lambda_4(dateTime));
-  pdf.vb(10);
-  pdf.cc('Made with Mii POS. This is not a tax invoice.');
-  return pdf.dc();
+  pdf.bc(10);
+  pdf.ic('Made with Mii POS. This is not a tax invoice.');
+  return pdf.jc();
 }
 function sam$kotlin_Comparator$0(function_0) {
-  this.td_1 = function_0;
+  this.zd_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0).c9 = function (a, b) {
-  return this.td_1(a, b);
+  return this.zd_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0).d2 = function () {
-  return this.td_1;
+  return this.zd_1;
 };
 protoOf(sam$kotlin_Comparator$0).equals = function (other) {
   var tmp;
@@ -952,7 +1005,7 @@ protoOf(sam$kotlin_Comparator$0).hashCode = function () {
   return hashCode(this.d2());
 };
 function salesReport$sales$height(sale) {
-  return 46 + imul(sale.gc_1.m(), 17) | 0;
+  return 46 + imul(sale.mc_1.m(), 17) | 0;
 }
 function salesReport$moment($dateTime, at) {
   // Inline function 'kotlin.let' call
@@ -962,23 +1015,23 @@ function salesReport$moment($dateTime, at) {
   return date + ' ' + take(time, 5);
 }
 function salesReport$name($shop, sale) {
-  var tmp0_safe_receiver = $shop.nc_1.p1(sale.fc_1);
-  var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.uc_1;
+  var tmp0_safe_receiver = $shop.tc_1.p1(sale.lc_1);
+  var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ad_1;
   return tmp1_elvis_lhs == null ? 'Customer' : tmp1_elvis_lhs;
 }
 function salesReport$lambda(a, b) {
   // Inline function 'kotlin.comparisons.compareValuesBy' call
-  var tmp = a.hc_1;
-  var tmp$ret$2 = b.hc_1;
+  var tmp = a.nc_1;
+  var tmp$ret$2 = b.nc_1;
   return compareValues(tmp, tmp$ret$2);
 }
 function salesReport$heading(pdf, text) {
-  pdf.ub(70);
-  pdf.vb(14);
-  pdf.yb(text, VOID, 15, true);
-  pdf.vb(5);
-  pdf.wb();
-  pdf.vb(3);
+  pdf.ac(70);
+  pdf.bc(14);
+  pdf.ec(text, VOID, 15, true);
+  pdf.bc(5);
+  pdf.cc();
+  pdf.bc(3);
 }
 function salesReport$sales(pdf, $shop, title, list, note) {
   if (list.j())
@@ -986,7 +1039,7 @@ function salesReport$sales(pdf, $shop, title, list, note) {
   // Inline function 'kotlin.comparisons.minOf' call
   var b = 50 + salesReport$sales$height(first(list)) | 0;
   var tmp$ret$0 = Math.min(700, b);
-  pdf.ub(tmp$ret$0);
+  pdf.ac(tmp$ret$0);
   salesReport$heading(pdf, title);
   var _iterator__ex2g4s = list.g();
   while (_iterator__ex2g4s.h()) {
@@ -994,15 +1047,15 @@ function salesReport$sales(pdf, $shop, title, list, note) {
     // Inline function 'kotlin.comparisons.minOf' call
     var b_0 = salesReport$sales$height(sale);
     var tmp$ret$1 = Math.min(700, b_0);
-    pdf.ub(tmp$ret$1);
-    pdf.yb(salesReport$name($shop, sale), formatMoney(sale.cd()), VOID, true);
-    pdf.yb(note(sale), VOID, 11, VOID, true);
-    var _iterator__ex2g4s_0 = sale.gc_1.g();
+    pdf.ac(tmp$ret$1);
+    pdf.ec(salesReport$name($shop, sale), formatMoney(sale.id()), VOID, true);
+    pdf.ec(note(sale), VOID, 11, VOID, true);
+    var _iterator__ex2g4s_0 = sale.mc_1.g();
     while (_iterator__ex2g4s_0.h()) {
       var l = _iterator__ex2g4s_0.i();
-      pdf.yb('' + l.ad_1 + ' x ' + l.xc_1, formatMoney(l.bd()), 11);
+      pdf.ec('' + l.gd_1 + ' x ' + l.dd_1, formatMoney(l.hd()), 11);
     }
-    pdf.vb(8);
+    pdf.bc(8);
   }
 }
 function salesReport$lambda_0(a, b) {
@@ -1013,49 +1066,49 @@ function salesReport$lambda_0(a, b) {
 }
 function salesReport$lambda_1(a, b) {
   // Inline function 'kotlin.comparisons.compareValuesBy' call
-  var tmp0_elvis_lhs = a.mc();
-  var tmp = tmp0_elvis_lhs == null ? a.jc_1 : tmp0_elvis_lhs;
-  var tmp0_elvis_lhs_0 = b.mc();
-  var tmp$ret$2 = tmp0_elvis_lhs_0 == null ? b.jc_1 : tmp0_elvis_lhs_0;
+  var tmp0_elvis_lhs = a.sc();
+  var tmp = tmp0_elvis_lhs == null ? a.pc_1 : tmp0_elvis_lhs;
+  var tmp0_elvis_lhs_0 = b.sc();
+  var tmp$ret$2 = tmp0_elvis_lhs_0 == null ? b.pc_1 : tmp0_elvis_lhs_0;
   return compareValues(tmp, tmp$ret$2);
 }
 function salesReport$lambda_2($shop, $dateTime) {
   return function (it) {
-    return it.ed() ? salesReport$moment($dateTime, ensureNotNull(it.jc_1)) + ' \xB7 Unpaid' : salesReport$moment($dateTime, ensureNotNull(it.mc())) + ' \xB7 ' + $shop.ud(it);
+    return it.kd() ? salesReport$moment($dateTime, ensureNotNull(it.pc_1)) + ' \xB7 Unpaid' : salesReport$moment($dateTime, ensureNotNull(it.sc())) + ' \xB7 ' + $shop.ae(it);
   };
 }
 function salesReport$lambda_3($dateTime) {
   return function (it) {
-    return 'Closed ' + salesReport$moment($dateTime, ensureNotNull(it.jc_1));
+    return 'Closed ' + salesReport$moment($dateTime, ensureNotNull(it.pc_1));
   };
 }
 function salesReport$lambda_4($dateTime) {
   return function (it) {
-    return 'Since ' + salesReport$moment($dateTime, it.hc_1);
+    return 'Since ' + salesReport$moment($dateTime, it.nc_1);
   };
 }
 function Customer(id, name, lastUsed) {
   lastUsed = lastUsed === VOID ? new Long(0, 0) : lastUsed;
-  this.tc_1 = id;
-  this.uc_1 = name;
-  this.vc_1 = lastUsed;
+  this.zc_1 = id;
+  this.ad_1 = name;
+  this.bd_1 = lastUsed;
 }
-protoOf(Customer).vd = function (id, name, lastUsed) {
+protoOf(Customer).be = function (id, name, lastUsed) {
   return new Customer(id, name, lastUsed);
 };
-protoOf(Customer).wd = function (id, name, lastUsed, $super) {
-  id = id === VOID ? this.tc_1 : id;
-  name = name === VOID ? this.uc_1 : name;
-  lastUsed = lastUsed === VOID ? this.vc_1 : lastUsed;
-  return $super === VOID ? this.vd(id, name, lastUsed) : $super.vd.call(this, id, name, lastUsed);
+protoOf(Customer).ce = function (id, name, lastUsed, $super) {
+  id = id === VOID ? this.zc_1 : id;
+  name = name === VOID ? this.ad_1 : name;
+  lastUsed = lastUsed === VOID ? this.bd_1 : lastUsed;
+  return $super === VOID ? this.be(id, name, lastUsed) : $super.be.call(this, id, name, lastUsed);
 };
 protoOf(Customer).toString = function () {
-  return 'Customer(id=' + this.tc_1 + ', name=' + this.uc_1 + ', lastUsed=' + this.vc_1.toString() + ')';
+  return 'Customer(id=' + this.zc_1 + ', name=' + this.ad_1 + ', lastUsed=' + this.bd_1.toString() + ')';
 };
 protoOf(Customer).hashCode = function () {
-  var result = getStringHashCode(this.tc_1);
-  result = imul(result, 31) + getStringHashCode(this.uc_1) | 0;
-  result = imul(result, 31) + this.vc_1.hashCode() | 0;
+  var result = getStringHashCode(this.zc_1);
+  result = imul(result, 31) + getStringHashCode(this.ad_1) | 0;
+  result = imul(result, 31) + this.bd_1.hashCode() | 0;
   return result;
 };
 protoOf(Customer).equals = function (other) {
@@ -1063,49 +1116,49 @@ protoOf(Customer).equals = function (other) {
     return true;
   if (!(other instanceof Customer))
     return false;
-  if (!(this.tc_1 === other.tc_1))
+  if (!(this.zc_1 === other.zc_1))
     return false;
-  if (!(this.uc_1 === other.uc_1))
+  if (!(this.ad_1 === other.ad_1))
     return false;
-  if (!equalsLong(this.vc_1, other.vc_1))
+  if (!equalsLong(this.bd_1, other.bd_1))
     return false;
   return true;
 };
 function Item(code, name, group, uom, price, image, disabled) {
   image = image === VOID ? '' : image;
   disabled = disabled === VOID ? false : disabled;
-  this.xd_1 = code;
-  this.yd_1 = name;
-  this.zd_1 = group;
-  this.ae_1 = uom;
-  this.be_1 = price;
-  this.ce_1 = image;
-  this.de_1 = disabled;
+  this.de_1 = code;
+  this.ee_1 = name;
+  this.fe_1 = group;
+  this.ge_1 = uom;
+  this.he_1 = price;
+  this.ie_1 = image;
+  this.je_1 = disabled;
 }
-protoOf(Item).ee = function (code, name, group, uom, price, image, disabled) {
+protoOf(Item).ke = function (code, name, group, uom, price, image, disabled) {
   return new Item(code, name, group, uom, price, image, disabled);
 };
-protoOf(Item).fe = function (code, name, group, uom, price, image, disabled, $super) {
-  code = code === VOID ? this.xd_1 : code;
-  name = name === VOID ? this.yd_1 : name;
-  group = group === VOID ? this.zd_1 : group;
-  uom = uom === VOID ? this.ae_1 : uom;
-  price = price === VOID ? this.be_1 : price;
-  image = image === VOID ? this.ce_1 : image;
-  disabled = disabled === VOID ? this.de_1 : disabled;
-  return $super === VOID ? this.ee(code, name, group, uom, price, image, disabled) : $super.ee.call(this, code, name, group, uom, price, image, disabled);
+protoOf(Item).le = function (code, name, group, uom, price, image, disabled, $super) {
+  code = code === VOID ? this.de_1 : code;
+  name = name === VOID ? this.ee_1 : name;
+  group = group === VOID ? this.fe_1 : group;
+  uom = uom === VOID ? this.ge_1 : uom;
+  price = price === VOID ? this.he_1 : price;
+  image = image === VOID ? this.ie_1 : image;
+  disabled = disabled === VOID ? this.je_1 : disabled;
+  return $super === VOID ? this.ke(code, name, group, uom, price, image, disabled) : $super.ke.call(this, code, name, group, uom, price, image, disabled);
 };
 protoOf(Item).toString = function () {
-  return 'Item(code=' + this.xd_1 + ', name=' + this.yd_1 + ', group=' + this.zd_1 + ', uom=' + this.ae_1 + ', price=' + this.be_1.toString() + ', image=' + this.ce_1 + ', disabled=' + this.de_1 + ')';
+  return 'Item(code=' + this.de_1 + ', name=' + this.ee_1 + ', group=' + this.fe_1 + ', uom=' + this.ge_1 + ', price=' + this.he_1.toString() + ', image=' + this.ie_1 + ', disabled=' + this.je_1 + ')';
 };
 protoOf(Item).hashCode = function () {
-  var result = getStringHashCode(this.xd_1);
-  result = imul(result, 31) + getStringHashCode(this.yd_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.zd_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.ae_1) | 0;
-  result = imul(result, 31) + this.be_1.hashCode() | 0;
-  result = imul(result, 31) + getStringHashCode(this.ce_1) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.de_1) | 0;
+  var result = getStringHashCode(this.de_1);
+  result = imul(result, 31) + getStringHashCode(this.ee_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.fe_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.ge_1) | 0;
+  result = imul(result, 31) + this.he_1.hashCode() | 0;
+  result = imul(result, 31) + getStringHashCode(this.ie_1) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.je_1) | 0;
   return result;
 };
 protoOf(Item).equals = function (other) {
@@ -1113,55 +1166,55 @@ protoOf(Item).equals = function (other) {
     return true;
   if (!(other instanceof Item))
     return false;
-  if (!(this.xd_1 === other.xd_1))
-    return false;
-  if (!(this.yd_1 === other.yd_1))
-    return false;
-  if (!(this.zd_1 === other.zd_1))
-    return false;
-  if (!(this.ae_1 === other.ae_1))
-    return false;
-  if (!equalsLong(this.be_1, other.be_1))
-    return false;
-  if (!(this.ce_1 === other.ce_1))
-    return false;
   if (!(this.de_1 === other.de_1))
+    return false;
+  if (!(this.ee_1 === other.ee_1))
+    return false;
+  if (!(this.fe_1 === other.fe_1))
+    return false;
+  if (!(this.ge_1 === other.ge_1))
+    return false;
+  if (!equalsLong(this.he_1, other.he_1))
+    return false;
+  if (!(this.ie_1 === other.ie_1))
+    return false;
+  if (!(this.je_1 === other.je_1))
     return false;
   return true;
 };
 function Line(code, name, uom, rate, qty) {
-  this.wc_1 = code;
-  this.xc_1 = name;
-  this.yc_1 = uom;
-  this.zc_1 = rate;
-  this.ad_1 = qty;
+  this.cd_1 = code;
+  this.dd_1 = name;
+  this.ed_1 = uom;
+  this.fd_1 = rate;
+  this.gd_1 = qty;
 }
-protoOf(Line).bd = function () {
-  var tmp0 = this.zc_1;
+protoOf(Line).hd = function () {
+  var tmp0 = this.fd_1;
   // Inline function 'kotlin.Long.times' call
-  var other = this.ad_1;
+  var other = this.gd_1;
   return multiply(tmp0, fromInt(other));
 };
-protoOf(Line).ge = function (code, name, uom, rate, qty) {
+protoOf(Line).me = function (code, name, uom, rate, qty) {
   return new Line(code, name, uom, rate, qty);
 };
-protoOf(Line).he = function (code, name, uom, rate, qty, $super) {
-  code = code === VOID ? this.wc_1 : code;
-  name = name === VOID ? this.xc_1 : name;
-  uom = uom === VOID ? this.yc_1 : uom;
-  rate = rate === VOID ? this.zc_1 : rate;
-  qty = qty === VOID ? this.ad_1 : qty;
-  return $super === VOID ? this.ge(code, name, uom, rate, qty) : $super.ge.call(this, code, name, uom, rate, qty);
+protoOf(Line).ne = function (code, name, uom, rate, qty, $super) {
+  code = code === VOID ? this.cd_1 : code;
+  name = name === VOID ? this.dd_1 : name;
+  uom = uom === VOID ? this.ed_1 : uom;
+  rate = rate === VOID ? this.fd_1 : rate;
+  qty = qty === VOID ? this.gd_1 : qty;
+  return $super === VOID ? this.me(code, name, uom, rate, qty) : $super.me.call(this, code, name, uom, rate, qty);
 };
 protoOf(Line).toString = function () {
-  return 'Line(code=' + this.wc_1 + ', name=' + this.xc_1 + ', uom=' + this.yc_1 + ', rate=' + this.zc_1.toString() + ', qty=' + this.ad_1 + ')';
+  return 'Line(code=' + this.cd_1 + ', name=' + this.dd_1 + ', uom=' + this.ed_1 + ', rate=' + this.fd_1.toString() + ', qty=' + this.gd_1 + ')';
 };
 protoOf(Line).hashCode = function () {
-  var result = getStringHashCode(this.wc_1);
-  result = imul(result, 31) + getStringHashCode(this.xc_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.yc_1) | 0;
-  result = imul(result, 31) + this.zc_1.hashCode() | 0;
-  result = imul(result, 31) + this.ad_1 | 0;
+  var result = getStringHashCode(this.cd_1);
+  result = imul(result, 31) + getStringHashCode(this.dd_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.ed_1) | 0;
+  result = imul(result, 31) + this.fd_1.hashCode() | 0;
+  result = imul(result, 31) + this.gd_1 | 0;
   return result;
 };
 protoOf(Line).equals = function (other) {
@@ -1169,15 +1222,15 @@ protoOf(Line).equals = function (other) {
     return true;
   if (!(other instanceof Line))
     return false;
-  if (!(this.wc_1 === other.wc_1))
+  if (!(this.cd_1 === other.cd_1))
     return false;
-  if (!(this.xc_1 === other.xc_1))
+  if (!(this.dd_1 === other.dd_1))
     return false;
-  if (!(this.yc_1 === other.yc_1))
+  if (!(this.ed_1 === other.ed_1))
     return false;
-  if (!equalsLong(this.zc_1, other.zc_1))
+  if (!equalsLong(this.fd_1, other.fd_1))
     return false;
-  if (!(this.ad_1 === other.ad_1))
+  if (!(this.gd_1 === other.gd_1))
     return false;
   return true;
 };
@@ -1218,28 +1271,28 @@ function PayType_initEntries() {
 var $ENTRIES;
 function PayType(name, ordinal, label, erpnext) {
   Enum.call(this, name, ordinal);
-  this.ke_1 = label;
-  this.le_1 = erpnext;
+  this.qe_1 = label;
+  this.re_1 = erpnext;
 }
 function PayMethod(id, type, network, title, number, disabled) {
   network = network === VOID ? '' : network;
   title = title === VOID ? '' : title;
   number = number === VOID ? '' : number;
   disabled = disabled === VOID ? false : disabled;
-  this.me_1 = id;
-  this.ne_1 = type;
-  this.oe_1 = network;
-  this.pe_1 = title;
-  this.qe_1 = number;
-  this.re_1 = disabled;
+  this.se_1 = id;
+  this.te_1 = type;
+  this.ue_1 = network;
+  this.ve_1 = title;
+  this.we_1 = number;
+  this.xe_1 = disabled;
 }
-protoOf(PayMethod).se = function () {
+protoOf(PayMethod).ye = function () {
   var tmp;
-  if (this.ne_1.equals(PayType_CASH_getInstance())) {
-    tmp = this.ne_1.ke_1;
+  if (this.te_1.equals(PayType_CASH_getInstance())) {
+    tmp = this.te_1.qe_1;
   } else {
     // Inline function 'kotlin.collections.filter' call
-    var tmp0 = listOf([this.oe_1, this.qe_1]);
+    var tmp0 = listOf([this.ue_1, this.we_1]);
     // Inline function 'kotlin.collections.filterTo' call
     var destination = ArrayList_init_$Create$_0();
     var _iterator__ex2g4s = tmp0.g();
@@ -1254,28 +1307,28 @@ protoOf(PayMethod).se = function () {
   }
   return tmp;
 };
-protoOf(PayMethod).te = function (id, type, network, title, number, disabled) {
+protoOf(PayMethod).ze = function (id, type, network, title, number, disabled) {
   return new PayMethod(id, type, network, title, number, disabled);
 };
-protoOf(PayMethod).ue = function (id, type, network, title, number, disabled, $super) {
-  id = id === VOID ? this.me_1 : id;
-  type = type === VOID ? this.ne_1 : type;
-  network = network === VOID ? this.oe_1 : network;
-  title = title === VOID ? this.pe_1 : title;
-  number = number === VOID ? this.qe_1 : number;
-  disabled = disabled === VOID ? this.re_1 : disabled;
-  return $super === VOID ? this.te(id, type, network, title, number, disabled) : $super.te.call(this, id, type, network, title, number, disabled);
+protoOf(PayMethod).af = function (id, type, network, title, number, disabled, $super) {
+  id = id === VOID ? this.se_1 : id;
+  type = type === VOID ? this.te_1 : type;
+  network = network === VOID ? this.ue_1 : network;
+  title = title === VOID ? this.ve_1 : title;
+  number = number === VOID ? this.we_1 : number;
+  disabled = disabled === VOID ? this.xe_1 : disabled;
+  return $super === VOID ? this.ze(id, type, network, title, number, disabled) : $super.ze.call(this, id, type, network, title, number, disabled);
 };
 protoOf(PayMethod).toString = function () {
-  return 'PayMethod(id=' + this.me_1 + ', type=' + this.ne_1.toString() + ', network=' + this.oe_1 + ', title=' + this.pe_1 + ', number=' + this.qe_1 + ', disabled=' + this.re_1 + ')';
+  return 'PayMethod(id=' + this.se_1 + ', type=' + this.te_1.toString() + ', network=' + this.ue_1 + ', title=' + this.ve_1 + ', number=' + this.we_1 + ', disabled=' + this.xe_1 + ')';
 };
 protoOf(PayMethod).hashCode = function () {
-  var result = getStringHashCode(this.me_1);
-  result = imul(result, 31) + this.ne_1.hashCode() | 0;
-  result = imul(result, 31) + getStringHashCode(this.oe_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.pe_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.qe_1) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.re_1) | 0;
+  var result = getStringHashCode(this.se_1);
+  result = imul(result, 31) + this.te_1.hashCode() | 0;
+  result = imul(result, 31) + getStringHashCode(this.ue_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.ve_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.we_1) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.xe_1) | 0;
   return result;
 };
 protoOf(PayMethod).equals = function (other) {
@@ -1283,17 +1336,17 @@ protoOf(PayMethod).equals = function (other) {
     return true;
   if (!(other instanceof PayMethod))
     return false;
-  if (!(this.me_1 === other.me_1))
+  if (!(this.se_1 === other.se_1))
     return false;
-  if (!this.ne_1.equals(other.ne_1))
+  if (!this.te_1.equals(other.te_1))
     return false;
-  if (!(this.oe_1 === other.oe_1))
+  if (!(this.ue_1 === other.ue_1))
     return false;
-  if (!(this.pe_1 === other.pe_1))
+  if (!(this.ve_1 === other.ve_1))
     return false;
-  if (!(this.qe_1 === other.qe_1))
+  if (!(this.we_1 === other.we_1))
     return false;
-  if (!(this.re_1 === other.re_1))
+  if (!(this.xe_1 === other.xe_1))
     return false;
   return true;
 };
@@ -1301,70 +1354,70 @@ function Sale(id, customerId, lines, openedAt, owner, closedAt, methodId, settle
   closedAt = closedAt === VOID ? null : closedAt;
   methodId = methodId === VOID ? null : methodId;
   settledAt = settledAt === VOID ? null : settledAt;
-  this.ec_1 = id;
-  this.fc_1 = customerId;
-  this.gc_1 = lines;
-  this.hc_1 = openedAt;
-  this.ic_1 = owner;
-  this.jc_1 = closedAt;
-  this.kc_1 = methodId;
-  this.lc_1 = settledAt;
+  this.kc_1 = id;
+  this.lc_1 = customerId;
+  this.mc_1 = lines;
+  this.nc_1 = openedAt;
+  this.oc_1 = owner;
+  this.pc_1 = closedAt;
+  this.qc_1 = methodId;
+  this.rc_1 = settledAt;
 }
-protoOf(Sale).ve = function () {
-  return this.jc_1 == null;
+protoOf(Sale).bf = function () {
+  return this.pc_1 == null;
 };
-protoOf(Sale).ed = function () {
-  return !this.ve() && this.kc_1 === 'unpaid';
+protoOf(Sale).kd = function () {
+  return !this.bf() && this.qc_1 === 'unpaid';
 };
-protoOf(Sale).mc = function () {
+protoOf(Sale).sc = function () {
   var tmp;
-  if (this.ed()) {
+  if (this.kd()) {
     tmp = null;
   } else {
-    var tmp0_elvis_lhs = this.lc_1;
-    tmp = tmp0_elvis_lhs == null ? this.jc_1 : tmp0_elvis_lhs;
+    var tmp0_elvis_lhs = this.rc_1;
+    tmp = tmp0_elvis_lhs == null ? this.pc_1 : tmp0_elvis_lhs;
   }
   return tmp;
 };
-protoOf(Sale).cd = function () {
+protoOf(Sale).id = function () {
   // Inline function 'kotlin.collections.sumOf' call
-  var this_0 = this.gc_1;
+  var this_0 = this.mc_1;
   var sum = new Long(0, 0);
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
     var tmp = sum;
-    var tmp$ret$1 = element.bd();
+    var tmp$ret$1 = element.hd();
     sum = add(tmp, tmp$ret$1);
   }
   return sum;
 };
-protoOf(Sale).we = function (id, customerId, lines, openedAt, owner, closedAt, methodId, settledAt) {
+protoOf(Sale).cf = function (id, customerId, lines, openedAt, owner, closedAt, methodId, settledAt) {
   return new Sale(id, customerId, lines, openedAt, owner, closedAt, methodId, settledAt);
 };
-protoOf(Sale).xe = function (id, customerId, lines, openedAt, owner, closedAt, methodId, settledAt, $super) {
-  id = id === VOID ? this.ec_1 : id;
-  customerId = customerId === VOID ? this.fc_1 : customerId;
-  lines = lines === VOID ? this.gc_1 : lines;
-  openedAt = openedAt === VOID ? this.hc_1 : openedAt;
-  owner = owner === VOID ? this.ic_1 : owner;
-  closedAt = closedAt === VOID ? this.jc_1 : closedAt;
-  methodId = methodId === VOID ? this.kc_1 : methodId;
-  settledAt = settledAt === VOID ? this.lc_1 : settledAt;
-  return $super === VOID ? this.we(id, customerId, lines, openedAt, owner, closedAt, methodId, settledAt) : $super.we.call(this, id, customerId, lines, openedAt, owner, closedAt, methodId, settledAt);
+protoOf(Sale).df = function (id, customerId, lines, openedAt, owner, closedAt, methodId, settledAt, $super) {
+  id = id === VOID ? this.kc_1 : id;
+  customerId = customerId === VOID ? this.lc_1 : customerId;
+  lines = lines === VOID ? this.mc_1 : lines;
+  openedAt = openedAt === VOID ? this.nc_1 : openedAt;
+  owner = owner === VOID ? this.oc_1 : owner;
+  closedAt = closedAt === VOID ? this.pc_1 : closedAt;
+  methodId = methodId === VOID ? this.qc_1 : methodId;
+  settledAt = settledAt === VOID ? this.rc_1 : settledAt;
+  return $super === VOID ? this.cf(id, customerId, lines, openedAt, owner, closedAt, methodId, settledAt) : $super.cf.call(this, id, customerId, lines, openedAt, owner, closedAt, methodId, settledAt);
 };
 protoOf(Sale).toString = function () {
-  return 'Sale(id=' + this.ec_1 + ', customerId=' + this.fc_1 + ', lines=' + toString(this.gc_1) + ', openedAt=' + this.hc_1.toString() + ', owner=' + this.ic_1 + ', closedAt=' + toString_0(this.jc_1) + ', methodId=' + this.kc_1 + ', settledAt=' + toString_0(this.lc_1) + ')';
+  return 'Sale(id=' + this.kc_1 + ', customerId=' + this.lc_1 + ', lines=' + toString(this.mc_1) + ', openedAt=' + this.nc_1.toString() + ', owner=' + this.oc_1 + ', closedAt=' + toString_0(this.pc_1) + ', methodId=' + this.qc_1 + ', settledAt=' + toString_0(this.rc_1) + ')';
 };
 protoOf(Sale).hashCode = function () {
-  var result = getStringHashCode(this.ec_1);
-  result = imul(result, 31) + getStringHashCode(this.fc_1) | 0;
-  result = imul(result, 31) + hashCode(this.gc_1) | 0;
-  result = imul(result, 31) + this.hc_1.hashCode() | 0;
-  result = imul(result, 31) + getStringHashCode(this.ic_1) | 0;
-  result = imul(result, 31) + (this.jc_1 == null ? 0 : this.jc_1.hashCode()) | 0;
-  result = imul(result, 31) + (this.kc_1 == null ? 0 : getStringHashCode(this.kc_1)) | 0;
-  result = imul(result, 31) + (this.lc_1 == null ? 0 : this.lc_1.hashCode()) | 0;
+  var result = getStringHashCode(this.kc_1);
+  result = imul(result, 31) + getStringHashCode(this.lc_1) | 0;
+  result = imul(result, 31) + hashCode(this.mc_1) | 0;
+  result = imul(result, 31) + this.nc_1.hashCode() | 0;
+  result = imul(result, 31) + getStringHashCode(this.oc_1) | 0;
+  result = imul(result, 31) + (this.pc_1 == null ? 0 : this.pc_1.hashCode()) | 0;
+  result = imul(result, 31) + (this.qc_1 == null ? 0 : getStringHashCode(this.qc_1)) | 0;
+  result = imul(result, 31) + (this.rc_1 == null ? 0 : this.rc_1.hashCode()) | 0;
   return result;
 };
 protoOf(Sale).equals = function (other) {
@@ -1372,44 +1425,44 @@ protoOf(Sale).equals = function (other) {
     return true;
   if (!(other instanceof Sale))
     return false;
-  if (!(this.ec_1 === other.ec_1))
+  if (!(this.kc_1 === other.kc_1))
     return false;
-  if (!(this.fc_1 === other.fc_1))
+  if (!(this.lc_1 === other.lc_1))
     return false;
-  if (!equals(this.gc_1, other.gc_1))
+  if (!equals(this.mc_1, other.mc_1))
     return false;
-  if (!equalsLong(this.hc_1, other.hc_1))
+  if (!equalsLong(this.nc_1, other.nc_1))
     return false;
-  if (!(this.ic_1 === other.ic_1))
+  if (!(this.oc_1 === other.oc_1))
     return false;
-  if (!equals(this.jc_1, other.jc_1))
+  if (!equals(this.pc_1, other.pc_1))
     return false;
-  if (!(this.kc_1 == other.kc_1))
+  if (!(this.qc_1 == other.qc_1))
     return false;
-  if (!equals(this.lc_1, other.lc_1))
+  if (!equals(this.rc_1, other.rc_1))
     return false;
   return true;
 };
 function Opening(id, code, qty, orderPrice, sellingPrice, at, owner) {
-  this.ye_1 = id;
-  this.ze_1 = code;
-  this.af_1 = qty;
-  this.bf_1 = orderPrice;
-  this.cf_1 = sellingPrice;
-  this.df_1 = at;
-  this.ef_1 = owner;
+  this.ef_1 = id;
+  this.ff_1 = code;
+  this.gf_1 = qty;
+  this.hf_1 = orderPrice;
+  this.if_1 = sellingPrice;
+  this.jf_1 = at;
+  this.kf_1 = owner;
 }
 protoOf(Opening).toString = function () {
-  return 'Opening(id=' + this.ye_1 + ', code=' + this.ze_1 + ', qty=' + this.af_1 + ', orderPrice=' + this.bf_1.toString() + ', sellingPrice=' + this.cf_1.toString() + ', at=' + this.df_1.toString() + ', owner=' + this.ef_1 + ')';
+  return 'Opening(id=' + this.ef_1 + ', code=' + this.ff_1 + ', qty=' + this.gf_1 + ', orderPrice=' + this.hf_1.toString() + ', sellingPrice=' + this.if_1.toString() + ', at=' + this.jf_1.toString() + ', owner=' + this.kf_1 + ')';
 };
 protoOf(Opening).hashCode = function () {
-  var result = getStringHashCode(this.ye_1);
-  result = imul(result, 31) + getStringHashCode(this.ze_1) | 0;
-  result = imul(result, 31) + this.af_1 | 0;
-  result = imul(result, 31) + this.bf_1.hashCode() | 0;
-  result = imul(result, 31) + this.cf_1.hashCode() | 0;
-  result = imul(result, 31) + this.df_1.hashCode() | 0;
-  result = imul(result, 31) + getStringHashCode(this.ef_1) | 0;
+  var result = getStringHashCode(this.ef_1);
+  result = imul(result, 31) + getStringHashCode(this.ff_1) | 0;
+  result = imul(result, 31) + this.gf_1 | 0;
+  result = imul(result, 31) + this.hf_1.hashCode() | 0;
+  result = imul(result, 31) + this.if_1.hashCode() | 0;
+  result = imul(result, 31) + this.jf_1.hashCode() | 0;
+  result = imul(result, 31) + getStringHashCode(this.kf_1) | 0;
   return result;
 };
 protoOf(Opening).equals = function (other) {
@@ -1417,36 +1470,36 @@ protoOf(Opening).equals = function (other) {
     return true;
   if (!(other instanceof Opening))
     return false;
-  if (!(this.ye_1 === other.ye_1))
-    return false;
-  if (!(this.ze_1 === other.ze_1))
-    return false;
-  if (!(this.af_1 === other.af_1))
-    return false;
-  if (!equalsLong(this.bf_1, other.bf_1))
-    return false;
-  if (!equalsLong(this.cf_1, other.cf_1))
-    return false;
-  if (!equalsLong(this.df_1, other.df_1))
-    return false;
   if (!(this.ef_1 === other.ef_1))
+    return false;
+  if (!(this.ff_1 === other.ff_1))
+    return false;
+  if (!(this.gf_1 === other.gf_1))
+    return false;
+  if (!equalsLong(this.hf_1, other.hf_1))
+    return false;
+  if (!equalsLong(this.if_1, other.if_1))
+    return false;
+  if (!equalsLong(this.jf_1, other.jf_1))
+    return false;
+  if (!(this.kf_1 === other.kf_1))
     return false;
   return true;
 };
 function Move(id, code, qty, at) {
-  this.ff_1 = id;
-  this.gf_1 = code;
-  this.hf_1 = qty;
-  this.if_1 = at;
+  this.lf_1 = id;
+  this.mf_1 = code;
+  this.nf_1 = qty;
+  this.of_1 = at;
 }
 protoOf(Move).toString = function () {
-  return 'Move(id=' + this.ff_1 + ', code=' + this.gf_1 + ', qty=' + this.hf_1 + ', at=' + this.if_1.toString() + ')';
+  return 'Move(id=' + this.lf_1 + ', code=' + this.mf_1 + ', qty=' + this.nf_1 + ', at=' + this.of_1.toString() + ')';
 };
 protoOf(Move).hashCode = function () {
-  var result = getStringHashCode(this.ff_1);
-  result = imul(result, 31) + getStringHashCode(this.gf_1) | 0;
-  result = imul(result, 31) + this.hf_1 | 0;
-  result = imul(result, 31) + this.if_1.hashCode() | 0;
+  var result = getStringHashCode(this.lf_1);
+  result = imul(result, 31) + getStringHashCode(this.mf_1) | 0;
+  result = imul(result, 31) + this.nf_1 | 0;
+  result = imul(result, 31) + this.of_1.hashCode() | 0;
   return result;
 };
 protoOf(Move).equals = function (other) {
@@ -1454,31 +1507,31 @@ protoOf(Move).equals = function (other) {
     return true;
   if (!(other instanceof Move))
     return false;
-  if (!(this.ff_1 === other.ff_1))
+  if (!(this.lf_1 === other.lf_1))
     return false;
-  if (!(this.gf_1 === other.gf_1))
+  if (!(this.mf_1 === other.mf_1))
     return false;
-  if (!(this.hf_1 === other.hf_1))
+  if (!(this.nf_1 === other.nf_1))
     return false;
-  if (!equalsLong(this.if_1, other.if_1))
+  if (!equalsLong(this.of_1, other.of_1))
     return false;
   return true;
 };
 function StockLine(item, opening, sold) {
-  this.jf_1 = item;
-  this.kf_1 = opening;
-  this.lf_1 = sold;
+  this.pf_1 = item;
+  this.qf_1 = opening;
+  this.rf_1 = sold;
 }
-protoOf(StockLine).mf = function () {
-  return this.kf_1 - this.lf_1 | 0;
+protoOf(StockLine).sf = function () {
+  return this.qf_1 - this.rf_1 | 0;
 };
 protoOf(StockLine).toString = function () {
-  return 'StockLine(item=' + this.jf_1.toString() + ', opening=' + this.kf_1 + ', sold=' + this.lf_1 + ')';
+  return 'StockLine(item=' + this.pf_1.toString() + ', opening=' + this.qf_1 + ', sold=' + this.rf_1 + ')';
 };
 protoOf(StockLine).hashCode = function () {
-  var result = this.jf_1.hashCode();
-  result = imul(result, 31) + this.kf_1 | 0;
-  result = imul(result, 31) + this.lf_1 | 0;
+  var result = this.pf_1.hashCode();
+  result = imul(result, 31) + this.qf_1 | 0;
+  result = imul(result, 31) + this.rf_1 | 0;
   return result;
 };
 protoOf(StockLine).equals = function (other) {
@@ -1486,26 +1539,26 @@ protoOf(StockLine).equals = function (other) {
     return true;
   if (!(other instanceof StockLine))
     return false;
-  if (!this.jf_1.equals(other.jf_1))
+  if (!this.pf_1.equals(other.pf_1))
     return false;
-  if (!(this.kf_1 === other.kf_1))
+  if (!(this.qf_1 === other.qf_1))
     return false;
-  if (!(this.lf_1 === other.lf_1))
+  if (!(this.rf_1 === other.rf_1))
     return false;
   return true;
 };
 function Stamp(id, at, user) {
-  this.kd_1 = id;
-  this.ld_1 = at;
-  this.md_1 = user;
+  this.qd_1 = id;
+  this.rd_1 = at;
+  this.sd_1 = user;
 }
 protoOf(Stamp).toString = function () {
-  return 'Stamp(id=' + this.kd_1 + ', at=' + this.ld_1.toString() + ', user=' + this.md_1 + ')';
+  return 'Stamp(id=' + this.qd_1 + ', at=' + this.rd_1.toString() + ', user=' + this.sd_1 + ')';
 };
 protoOf(Stamp).hashCode = function () {
-  var result = getStringHashCode(this.kd_1);
-  result = imul(result, 31) + this.ld_1.hashCode() | 0;
-  result = imul(result, 31) + getStringHashCode(this.md_1) | 0;
+  var result = getStringHashCode(this.qd_1);
+  result = imul(result, 31) + this.rd_1.hashCode() | 0;
+  result = imul(result, 31) + getStringHashCode(this.sd_1) | 0;
   return result;
 };
 protoOf(Stamp).equals = function (other) {
@@ -1513,65 +1566,65 @@ protoOf(Stamp).equals = function (other) {
     return true;
   if (!(other instanceof Stamp))
     return false;
-  if (!(this.kd_1 === other.kd_1))
+  if (!(this.qd_1 === other.qd_1))
     return false;
-  if (!equalsLong(this.ld_1, other.ld_1))
+  if (!equalsLong(this.rd_1, other.rd_1))
     return false;
-  if (!(this.md_1 === other.md_1))
+  if (!(this.sd_1 === other.sd_1))
     return false;
   return true;
 };
 function Sold$byPerson$lambda(it) {
-  return negate(it.r9_1.cd());
+  return negate(it.r9_1.id());
 }
 function Sold$byPerson$lambda_0(it) {
   return it.q9_1;
 }
 function Sold(paid, unpaid) {
-  this.gd_1 = paid;
-  this.hd_1 = unpaid;
+  this.md_1 = paid;
+  this.nd_1 = unpaid;
 }
-protoOf(Sold).pd = function () {
-  return plus(this.gd_1, this.hd_1);
+protoOf(Sold).vd = function () {
+  return plus(this.md_1, this.nd_1);
 };
-protoOf(Sold).nd = function () {
+protoOf(Sold).td = function () {
   // Inline function 'kotlin.collections.sumOf' call
-  var this_0 = this.gd_1;
+  var this_0 = this.md_1;
   var sum = new Long(0, 0);
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
     var tmp = sum;
-    var tmp$ret$1 = element.cd();
+    var tmp$ret$1 = element.id();
     sum = add(tmp, tmp$ret$1);
   }
   return sum;
 };
-protoOf(Sold).od = function () {
+protoOf(Sold).ud = function () {
   // Inline function 'kotlin.collections.sumOf' call
-  var this_0 = this.hd_1;
+  var this_0 = this.nd_1;
   var sum = new Long(0, 0);
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
     var tmp = sum;
-    var tmp$ret$1 = element.cd();
+    var tmp$ret$1 = element.id();
     sum = add(tmp, tmp$ret$1);
   }
   return sum;
 };
-protoOf(Sold).cd = function () {
-  return add(this.nd(), this.od());
+protoOf(Sold).id = function () {
+  return add(this.td(), this.ud());
 };
-protoOf(Sold).qd = function () {
+protoOf(Sold).wd = function () {
   // Inline function 'kotlin.collections.map' call
-  var this_0 = this.pd();
+  var this_0 = this.vd();
   // Inline function 'kotlin.collections.mapTo' call
   var destination = ArrayList_init_$Create$(collectionSizeOrDefault(this_0, 10));
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var item = _iterator__ex2g4s.i();
-    var tmp$ret$2 = item.ic_1;
+    var tmp$ret$2 = item.oc_1;
     destination.f(tmp$ret$2);
   }
   // Inline function 'kotlin.collections.map' call
@@ -1591,25 +1644,25 @@ protoOf(Sold).qd = function () {
     }
     var tmp_0 = tmp;
     // Inline function 'kotlin.collections.filter' call
-    var tmp0 = this.gd_1;
+    var tmp0 = this.md_1;
     // Inline function 'kotlin.collections.filterTo' call
     var destination_1 = ArrayList_init_$Create$_0();
     var _iterator__ex2g4s_1 = tmp0.g();
     while (_iterator__ex2g4s_1.h()) {
       var element = _iterator__ex2g4s_1.i();
-      if (element.ic_1 === item_0) {
+      if (element.oc_1 === item_0) {
         destination_1.f(element);
       }
     }
     var tmp_1 = destination_1;
     // Inline function 'kotlin.collections.filter' call
-    var tmp0_0 = this.hd_1;
+    var tmp0_0 = this.nd_1;
     // Inline function 'kotlin.collections.filterTo' call
     var destination_2 = ArrayList_init_$Create$_0();
     var _iterator__ex2g4s_2 = tmp0_0.g();
     while (_iterator__ex2g4s_2.h()) {
       var element_0 = _iterator__ex2g4s_2.i();
-      if (element_0.ic_1 === item_0) {
+      if (element_0.oc_1 === item_0) {
         destination_2.f(element_0);
       }
     }
@@ -1621,11 +1674,11 @@ protoOf(Sold).qd = function () {
   return sortedWith(tmp_2, compareBy([tmp_3, Sold$byPerson$lambda_0]));
 };
 protoOf(Sold).toString = function () {
-  return 'Sold(paid=' + toString(this.gd_1) + ', unpaid=' + toString(this.hd_1) + ')';
+  return 'Sold(paid=' + toString(this.md_1) + ', unpaid=' + toString(this.nd_1) + ')';
 };
 protoOf(Sold).hashCode = function () {
-  var result = hashCode(this.gd_1);
-  result = imul(result, 31) + hashCode(this.hd_1) | 0;
+  var result = hashCode(this.md_1);
+  result = imul(result, 31) + hashCode(this.nd_1) | 0;
   return result;
 };
 protoOf(Sold).equals = function (other) {
@@ -1633,9 +1686,9 @@ protoOf(Sold).equals = function (other) {
     return true;
   if (!(other instanceof Sold))
     return false;
-  if (!equals(this.gd_1, other.gd_1))
+  if (!equals(this.md_1, other.md_1))
     return false;
-  if (!equals(this.hd_1, other.hd_1))
+  if (!equals(this.nd_1, other.nd_1))
     return false;
   return true;
 };
@@ -1651,7 +1704,7 @@ function join($this, a, b) {
       var _iterator__ex2g4s_0 = out.g();
       while (_iterator__ex2g4s_0.h()) {
         var item = _iterator__ex2g4s_0.i();
-        if (item.wc_1 === line.wc_1 && equalsLong(item.zc_1, line.zc_1)) {
+        if (item.cd_1 === line.cd_1 && equalsLong(item.fd_1, line.fd_1)) {
           tmp$ret$0 = index;
           break $l$block;
         }
@@ -1661,7 +1714,7 @@ function join($this, a, b) {
     }
     var i = tmp$ret$0;
     if (i >= 0) {
-      out.i2(i, out.k(i).he(VOID, VOID, VOID, VOID, out.k(i).ad_1 + line.ad_1 | 0));
+      out.i2(i, out.k(i).ne(VOID, VOID, VOID, VOID, out.k(i).gd_1 + line.gd_1 | 0));
     } else {
       // Inline function 'kotlin.collections.plusAssign' call
       out.f(line);
@@ -1670,16 +1723,16 @@ function join($this, a, b) {
   return out;
 }
 function sam$kotlin_Comparator$0_0(function_0) {
-  this.nf_1 = function_0;
+  this.tf_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0_0).c9 = function (a, b) {
-  return this.nf_1(a, b);
+  return this.tf_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_0).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_0).d2 = function () {
-  return this.nf_1;
+  return this.tf_1;
 };
 protoOf(sam$kotlin_Comparator$0_0).equals = function (other) {
   var tmp;
@@ -1700,16 +1753,16 @@ protoOf(sam$kotlin_Comparator$0_0).hashCode = function () {
   return hashCode(this.d2());
 };
 function sam$kotlin_Comparator$0_1(function_0) {
-  this.of_1 = function_0;
+  this.uf_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0_1).c9 = function (a, b) {
-  return this.of_1(a, b);
+  return this.uf_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_1).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_1).d2 = function () {
-  return this.of_1;
+  return this.uf_1;
 };
 protoOf(sam$kotlin_Comparator$0_1).equals = function (other) {
   var tmp;
@@ -1730,16 +1783,16 @@ protoOf(sam$kotlin_Comparator$0_1).hashCode = function () {
   return hashCode(this.d2());
 };
 function sam$kotlin_Comparator$0_2(function_0) {
-  this.pf_1 = function_0;
+  this.vf_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0_2).c9 = function (a, b) {
-  return this.pf_1(a, b);
+  return this.vf_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_2).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_2).d2 = function () {
-  return this.pf_1;
+  return this.vf_1;
 };
 protoOf(sam$kotlin_Comparator$0_2).equals = function (other) {
   var tmp;
@@ -1760,16 +1813,16 @@ protoOf(sam$kotlin_Comparator$0_2).hashCode = function () {
   return hashCode(this.d2());
 };
 function sam$kotlin_Comparator$0_3(function_0) {
-  this.qf_1 = function_0;
+  this.wf_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0_3).c9 = function (a, b) {
-  return this.qf_1(a, b);
+  return this.wf_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_3).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_3).d2 = function () {
-  return this.qf_1;
+  return this.wf_1;
 };
 protoOf(sam$kotlin_Comparator$0_3).equals = function (other) {
   var tmp;
@@ -1790,16 +1843,16 @@ protoOf(sam$kotlin_Comparator$0_3).hashCode = function () {
   return hashCode(this.d2());
 };
 function sam$kotlin_Comparator$0_4(function_0) {
-  this.rf_1 = function_0;
+  this.xf_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0_4).c9 = function (a, b) {
-  return this.rf_1(a, b);
+  return this.xf_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_4).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_4).d2 = function () {
-  return this.rf_1;
+  return this.xf_1;
 };
 protoOf(sam$kotlin_Comparator$0_4).equals = function (other) {
   var tmp;
@@ -1820,16 +1873,16 @@ protoOf(sam$kotlin_Comparator$0_4).hashCode = function () {
   return hashCode(this.d2());
 };
 function sam$kotlin_Comparator$0_5(function_0) {
-  this.sf_1 = function_0;
+  this.yf_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0_5).c9 = function (a, b) {
-  return this.sf_1(a, b);
+  return this.yf_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_5).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_5).d2 = function () {
-  return this.sf_1;
+  return this.yf_1;
 };
 protoOf(sam$kotlin_Comparator$0_5).equals = function (other) {
   var tmp;
@@ -1850,16 +1903,16 @@ protoOf(sam$kotlin_Comparator$0_5).hashCode = function () {
   return hashCode(this.d2());
 };
 function sam$kotlin_Comparator$0_6(function_0) {
-  this.tf_1 = function_0;
+  this.zf_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0_6).c9 = function (a, b) {
-  return this.tf_1(a, b);
+  return this.zf_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_6).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_6).d2 = function () {
-  return this.tf_1;
+  return this.zf_1;
 };
 protoOf(sam$kotlin_Comparator$0_6).equals = function (other) {
   var tmp;
@@ -1880,15 +1933,15 @@ protoOf(sam$kotlin_Comparator$0_6).hashCode = function () {
   return hashCode(this.d2());
 };
 function Shop$openSale$lambda(it) {
-  return it.hc_1;
+  return it.nc_1;
 }
 function Shop$openSale$lambda_0(it) {
-  return it.ec_1;
+  return it.kc_1;
 }
 function Shop$customerPills$lambda(a, b) {
   // Inline function 'kotlin.comparisons.compareValuesBy' call
-  var tmp = b.tc_1 === 'walk-in';
-  var tmp$ret$2 = a.tc_1 === 'walk-in';
+  var tmp = b.zc_1 === 'walk-in';
+  var tmp$ret$2 = a.zc_1 === 'walk-in';
   return compareValues(tmp, tmp$ret$2);
 }
 function Shop$customerPills$lambda_0($this, $open) {
@@ -1899,8 +1952,8 @@ function Shop$customerPills$lambda_0($this, $open) {
       tmp = previousCompare;
     } else {
       // Inline function 'kotlin.comparisons.compareValuesBy' call
-      var tmp_0 = $open.l(b.tc_1);
-      var tmp$ret$2 = $open.l(a.tc_1);
+      var tmp_0 = $open.l(b.zc_1);
+      var tmp$ret$2 = $open.l(a.zc_1);
       tmp = compareValues(tmp_0, tmp$ret$2);
     }
     return tmp;
@@ -1914,8 +1967,8 @@ function Shop$customerPills$lambda_1($this) {
       tmp = previousCompare;
     } else {
       // Inline function 'kotlin.comparisons.compareValuesBy' call
-      var tmp_0 = b.vc_1;
-      var tmp$ret$2 = a.vc_1;
+      var tmp_0 = b.bd_1;
+      var tmp$ret$2 = a.bd_1;
       tmp = compareValues(tmp_0, tmp$ret$2);
     }
     return tmp;
@@ -1931,10 +1984,10 @@ function Shop$customerPills$lambda_2($this) {
       // Inline function 'kotlin.comparisons.compareValuesBy' call
       // Inline function 'kotlin.text.lowercase' call
       // Inline function 'kotlin.js.asDynamic' call
-      var tmp_0 = a.uc_1.toLowerCase();
+      var tmp_0 = a.ad_1.toLowerCase();
       // Inline function 'kotlin.text.lowercase' call
       // Inline function 'kotlin.js.asDynamic' call
-      var tmp$ret$4 = b.uc_1.toLowerCase();
+      var tmp$ret$4 = b.ad_1.toLowerCase();
       tmp = compareValues(tmp_0, tmp$ret$4);
     }
     return tmp;
@@ -1944,10 +1997,10 @@ function Shop$_get_activeItems_$lambda_q3kplq(a, b) {
   // Inline function 'kotlin.comparisons.compareValuesBy' call
   // Inline function 'kotlin.text.lowercase' call
   // Inline function 'kotlin.js.asDynamic' call
-  var tmp = a.yd_1.toLowerCase();
+  var tmp = a.ee_1.toLowerCase();
   // Inline function 'kotlin.text.lowercase' call
   // Inline function 'kotlin.js.asDynamic' call
-  var tmp$ret$4 = b.yd_1.toLowerCase();
+  var tmp$ret$4 = b.ee_1.toLowerCase();
   return compareValues(tmp, tmp$ret$4);
 }
 function Shop$_get_groups_$lambda_n7azi2(a, b) {
@@ -1963,25 +2016,25 @@ function Shop$_get_groups_$lambda_n7azi2(a, b) {
 function Shop$popular$lambda($sold) {
   return function (a, b) {
     // Inline function 'kotlin.comparisons.compareValuesBy' call
-    var tmp0_elvis_lhs = $sold.p1(b.xd_1);
+    var tmp0_elvis_lhs = $sold.p1(b.de_1);
     var tmp = tmp0_elvis_lhs == null ? 0 : tmp0_elvis_lhs;
-    var tmp0_elvis_lhs_0 = $sold.p1(a.xd_1);
+    var tmp0_elvis_lhs_0 = $sold.p1(a.de_1);
     var tmp$ret$2 = tmp0_elvis_lhs_0 == null ? 0 : tmp0_elvis_lhs_0;
     return compareValues(tmp, tmp$ret$2);
   };
 }
 function Shop$_get_activeMethods_$lambda_lbx3is(it) {
-  return it.ne_1;
+  return it.te_1;
 }
 function Shop$_get_activeMethods_$lambda_lbx3is_0(it) {
   // Inline function 'kotlin.text.lowercase' call
   // Inline function 'kotlin.js.asDynamic' call
-  return it.se().toLowerCase();
+  return it.ye().toLowerCase();
 }
 function Shop$_get_unpaidSales_$lambda_u6wkwh(a, b) {
   // Inline function 'kotlin.comparisons.compareValuesBy' call
-  var tmp = a.jc_1;
-  var tmp$ret$2 = b.jc_1;
+  var tmp = a.pc_1;
+  var tmp$ret$2 = b.pc_1;
   return compareValues(tmp, tmp$ret$2);
 }
 function Shop$paidByMethod$lambda(a, b) {
@@ -1993,17 +2046,17 @@ function Shop$paidByMethod$lambda(a, b) {
 function Shop$stock$lambda(it) {
   // Inline function 'kotlin.text.lowercase' call
   // Inline function 'kotlin.js.asDynamic' call
-  return it.zd_1.toLowerCase();
+  return it.fe_1.toLowerCase();
 }
 function Shop$stock$lambda_0(it) {
   // Inline function 'kotlin.text.lowercase' call
   // Inline function 'kotlin.js.asDynamic' call
-  return it.yd_1.toLowerCase();
+  return it.ee_1.toLowerCase();
 }
 function Shop$paidSince$lambda(a, b) {
   // Inline function 'kotlin.comparisons.compareValuesBy' call
-  var tmp = b.mc();
-  var tmp$ret$2 = a.mc();
+  var tmp = b.sc();
+  var tmp$ret$2 = a.sc();
   return compareValues(tmp, tmp$ret$2);
 }
 function Shop(customers, items, sales, openings, moves, methods) {
@@ -2013,36 +2066,36 @@ function Shop(customers, items, sales, openings, moves, methods) {
   openings = openings === VOID ? emptyMap() : openings;
   moves = moves === VOID ? emptyMap() : moves;
   methods = methods === VOID ? emptyMap() : methods;
-  this.nc_1 = customers;
-  this.oc_1 = items;
-  this.pc_1 = sales;
-  this.qc_1 = openings;
-  this.rc_1 = moves;
-  this.sc_1 = methods;
+  this.tc_1 = customers;
+  this.uc_1 = items;
+  this.vc_1 = sales;
+  this.wc_1 = openings;
+  this.xc_1 = moves;
+  this.yc_1 = methods;
 }
-protoOf(Shop).jd = function () {
+protoOf(Shop).pd = function () {
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = this.pc_1.r1();
+  var tmp0 = this.vc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    if (element.ve()) {
+    if (element.bf()) {
       destination.f(element);
     }
   }
   return destination;
 };
-protoOf(Shop).uf = function (customerId) {
+protoOf(Shop).ag = function (customerId) {
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = this.pc_1.r1();
+  var tmp0 = this.vc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    if (element.ve() && element.fc_1 === customerId) {
+    if (element.bf() && element.lc_1 === customerId) {
       destination.f(element);
     }
   }
@@ -2050,19 +2103,19 @@ protoOf(Shop).uf = function (customerId) {
   var tmp_0 = Shop$openSale$lambda;
   return minWithOrNull(tmp, compareBy([tmp_0, Shop$openSale$lambda_0]));
 };
-protoOf(Shop).vf = function () {
+protoOf(Shop).bg = function () {
   // Inline function 'kotlin.collections.map' call
-  var this_0 = this.jd();
+  var this_0 = this.pd();
   // Inline function 'kotlin.collections.mapTo' call
   var destination = ArrayList_init_$Create$(collectionSizeOrDefault(this_0, 10));
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var item = _iterator__ex2g4s.i();
-    var tmp$ret$2 = item.fc_1;
+    var tmp$ret$2 = item.lc_1;
     destination.f(tmp$ret$2);
   }
   var open = toSet(destination);
-  var tmp = this.nc_1.r1();
+  var tmp = this.tc_1.r1();
   // Inline function 'kotlin.comparisons.compareByDescending' call
   var tmp_0 = Shop$customerPills$lambda;
   // Inline function 'kotlin.comparisons.thenByDescending' call
@@ -2077,15 +2130,15 @@ protoOf(Shop).vf = function () {
   var tmp$ret$6 = new sam$kotlin_Comparator$0_0(tmp_3);
   return sortedWith(tmp, tmp$ret$6);
 };
-protoOf(Shop).wf = function () {
+protoOf(Shop).cg = function () {
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = this.oc_1.r1();
+  var tmp0 = this.uc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    if (!element.de_1) {
+    if (!element.je_1) {
       destination.f(element);
     }
   }
@@ -2095,15 +2148,15 @@ protoOf(Shop).wf = function () {
   var tmp$ret$4 = new sam$kotlin_Comparator$0_1(tmp);
   return sortedWith(destination, tmp$ret$4);
 };
-protoOf(Shop).xf = function () {
+protoOf(Shop).dg = function () {
   // Inline function 'kotlin.collections.map' call
-  var this_0 = this.wf();
+  var this_0 = this.cg();
   // Inline function 'kotlin.collections.mapTo' call
   var destination = ArrayList_init_$Create$(collectionSizeOrDefault(this_0, 10));
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var item = _iterator__ex2g4s.i();
-    var tmp$ret$2 = item.zd_1;
+    var tmp$ret$2 = item.fe_1;
     destination.f(tmp$ret$2);
   }
   // Inline function 'kotlin.collections.sortedBy' call
@@ -2113,15 +2166,15 @@ protoOf(Shop).xf = function () {
   var tmp$ret$4 = new sam$kotlin_Comparator$0_2(tmp);
   return sortedWith(this_1, tmp$ret$4);
 };
-protoOf(Shop).yf = function (today, each, days) {
+protoOf(Shop).eg = function (today, each, days) {
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = this.pc_1.r1();
+  var tmp0 = this.vc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    if (!(element.jc_1 == null)) {
+    if (!(element.pc_1 == null)) {
       destination.f(element);
     }
   }
@@ -2133,7 +2186,7 @@ protoOf(Shop).yf = function (today, each, days) {
   while (_iterator__ex2g4s_0.h()) {
     var element_0 = _iterator__ex2g4s_0.i();
     var containsLower = subtract(today, multiply(numberToLong(days), new Long(86400000, 0)));
-    var containsArg = ensureNotNull(element_0.jc_1);
+    var containsArg = ensureNotNull(element_0.pc_1);
     if (compare(containsLower, containsArg) <= 0 ? compare(containsArg, today) < 0 : false) {
       destination_0.f(element_0);
     }
@@ -2153,7 +2206,7 @@ protoOf(Shop).yf = function (today, each, days) {
   var _iterator__ex2g4s_1 = tmp0_0.g();
   while (_iterator__ex2g4s_1.h()) {
     var element_1 = _iterator__ex2g4s_1.i();
-    var list = element_1.gc_1;
+    var list = element_1.mc_1;
     addAll(destination_1, list);
   }
   // Inline function 'kotlin.collections.groupBy' call
@@ -2162,7 +2215,7 @@ protoOf(Shop).yf = function (today, each, days) {
   var _iterator__ex2g4s_2 = destination_1.g();
   while (_iterator__ex2g4s_2.h()) {
     var element_2 = _iterator__ex2g4s_2.i();
-    var key = element_2.wc_1;
+    var key = element_2.cd_1;
     // Inline function 'kotlin.collections.getOrPut' call
     var value = destination_2.p1(key);
     var tmp_0;
@@ -2192,20 +2245,20 @@ protoOf(Shop).yf = function (today, each, days) {
     while (_iterator__ex2g4s_4.h()) {
       var element_4 = _iterator__ex2g4s_4.i();
       var tmp_2 = sum;
-      sum = tmp_2 + element_4.ad_1 | 0;
+      sum = tmp_2 + element_4.gd_1 | 0;
     }
     var tmp$ret$20 = sum;
     destination_3.j3(tmp_1, tmp$ret$20);
   }
   var sold = destination_3;
   // Inline function 'kotlin.collections.groupBy' call
-  var tmp0_1 = this.wf();
+  var tmp0_1 = this.cg();
   // Inline function 'kotlin.collections.groupByTo' call
   var destination_4 = LinkedHashMap_init_$Create$();
   var _iterator__ex2g4s_5 = tmp0_1.g();
   while (_iterator__ex2g4s_5.h()) {
     var element_5 = _iterator__ex2g4s_5.i();
-    var key_0 = element_5.zd_1;
+    var key_0 = element_5.fe_1;
     // Inline function 'kotlin.collections.getOrPut' call
     var value_0 = destination_4.p1(key_0);
     var tmp_3;
@@ -2221,7 +2274,7 @@ protoOf(Shop).yf = function (today, each, days) {
   }
   var byGroup = destination_4;
   // Inline function 'kotlin.collections.associateWith' call
-  var this_0 = this.xf();
+  var this_0 = this.dg();
   var result = LinkedHashMap_init_$Create$_0(coerceAtLeast(mapCapacity(collectionSizeOrDefault(this_0, 10)), 16));
   // Inline function 'kotlin.collections.associateWithTo' call
   var _iterator__ex2g4s_6 = this_0.g();
@@ -2238,12 +2291,12 @@ protoOf(Shop).yf = function (today, each, days) {
   }
   return result;
 };
-protoOf(Shop).zf = function (today, each, days, $super) {
+protoOf(Shop).fg = function (today, each, days, $super) {
   each = each === VOID ? 4 : each;
   days = days === VOID ? 30 : days;
-  return $super === VOID ? this.yf(today, each, days) : $super.yf.call(this, today, each, days);
+  return $super === VOID ? this.eg(today, each, days) : $super.eg.call(this, today, each, days);
 };
-protoOf(Shop).ag = function (name, stamp) {
+protoOf(Shop).gg = function (name, stamp) {
   // Inline function 'kotlin.text.trim' call
   var clean = toString(trim(isCharSequence(name) ? name : THROW_CCE()));
   // Inline function 'kotlin.text.isNotEmpty' call
@@ -2253,14 +2306,14 @@ protoOf(Shop).ag = function (name, stamp) {
     throw IllegalArgumentException_init_$Create$(toString(message));
   }
   // Inline function 'kotlin.require' call
-  if (!(this.bg(clean) == null)) {
+  if (!(this.hg(clean) == null)) {
     var message_0 = clean + ' is already a customer';
     throw IllegalArgumentException_init_$Create$(toString(message_0));
   }
-  return this.cg(plus_0(this.nc_1, to(stamp.kd_1, new Customer(stamp.kd_1, clean, stamp.ld_1))));
+  return this.ig(plus_0(this.tc_1, to(stamp.qd_1, new Customer(stamp.qd_1, clean, stamp.rd_1))));
 };
-protoOf(Shop).bg = function (name) {
-  var tmp0 = this.nc_1.r1();
+protoOf(Shop).hg = function (name) {
+  var tmp0 = this.tc_1.r1();
   var tmp$ret$0;
   $l$block: {
     // Inline function 'kotlin.collections.firstOrNull' call
@@ -2269,7 +2322,7 @@ protoOf(Shop).bg = function (name) {
       var element = _iterator__ex2g4s.i();
       // Inline function 'kotlin.text.trim' call
       var tmp$ret$2 = toString(trim(isCharSequence(name) ? name : THROW_CCE()));
-      if (equals_0(element.uc_1, tmp$ret$2, true)) {
+      if (equals_0(element.ad_1, tmp$ret$2, true)) {
         tmp$ret$0 = element;
         break $l$block;
       }
@@ -2278,19 +2331,19 @@ protoOf(Shop).bg = function (name) {
   }
   return tmp$ret$0;
 };
-protoOf(Shop).dg = function (customerId, code, delta, stamp, rate) {
-  var item = getValue(this.oc_1, code);
-  var customer = getValue(this.nc_1, customerId);
-  var tmp0_elvis_lhs = this.uf(customerId);
-  var sale = tmp0_elvis_lhs == null ? new Sale('S-' + stamp.kd_1, customerId, emptyList(), stamp.ld_1, stamp.md_1) : tmp0_elvis_lhs;
-  var tmp0 = sale.gc_1;
+protoOf(Shop).jg = function (customerId, code, delta, stamp, rate) {
+  var item = getValue(this.uc_1, code);
+  var customer = getValue(this.tc_1, customerId);
+  var tmp0_elvis_lhs = this.ag(customerId);
+  var sale = tmp0_elvis_lhs == null ? new Sale('S-' + stamp.qd_1, customerId, emptyList(), stamp.rd_1, stamp.sd_1) : tmp0_elvis_lhs;
+  var tmp0 = sale.mc_1;
   var tmp$ret$0;
   $l$block: {
     // Inline function 'kotlin.collections.firstOrNull' call
     var _iterator__ex2g4s = tmp0.g();
     while (_iterator__ex2g4s.h()) {
       var element = _iterator__ex2g4s.i();
-      if (element.wc_1 === code && (rate == null || element.zc_1.equals(rate))) {
+      if (element.cd_1 === code && (rate == null || element.fd_1.equals(rate))) {
         tmp$ret$0 = element;
         break $l$block;
       }
@@ -2298,7 +2351,7 @@ protoOf(Shop).dg = function (customerId, code, delta, stamp, rate) {
     tmp$ret$0 = null;
   }
   var line = tmp$ret$0;
-  var tmp2_elvis_lhs = line == null ? null : line.ad_1;
+  var tmp2_elvis_lhs = line == null ? null : line.gd_1;
   var before = tmp2_elvis_lhs == null ? 0 : tmp2_elvis_lhs;
   // Inline function 'kotlin.comparisons.maxOf' call
   var b = before + delta | 0;
@@ -2307,37 +2360,37 @@ protoOf(Shop).dg = function (customerId, code, delta, stamp, rate) {
     return this;
   var tmp;
   if (line == null) {
-    tmp = plus_1(sale.gc_1, new Line(code, item.yd_1, item.ae_1, item.be_1, after));
+    tmp = plus_1(sale.mc_1, new Line(code, item.ee_1, item.ge_1, item.he_1, after));
   } else if (after === 0) {
-    tmp = minus_0(sale.gc_1, line);
+    tmp = minus_0(sale.mc_1, line);
   } else {
     // Inline function 'kotlin.collections.map' call
-    var this_0 = sale.gc_1;
+    var this_0 = sale.mc_1;
     // Inline function 'kotlin.collections.mapTo' call
     var destination = ArrayList_init_$Create$(collectionSizeOrDefault(this_0, 10));
     var _iterator__ex2g4s_0 = this_0.g();
     while (_iterator__ex2g4s_0.h()) {
       var item_0 = _iterator__ex2g4s_0.i();
-      var tmp$ret$5 = item_0 === line ? item_0.he(VOID, VOID, VOID, VOID, after) : item_0;
+      var tmp$ret$5 = item_0 === line ? item_0.ne(VOID, VOID, VOID, VOID, after) : item_0;
       destination.f(tmp$ret$5);
     }
     tmp = destination;
   }
   var lines = tmp;
-  var tmp3_sales = lines.j() ? minus_1(this.pc_1, sale.ec_1) : plus_0(this.pc_1, to(sale.ec_1, sale.xe(VOID, VOID, lines)));
-  var tmp4_moves = plus_0(this.rc_1, to(stamp.kd_1, new Move(stamp.kd_1, code, before - after | 0, stamp.ld_1)));
-  var tmp5_customers = plus_0(this.nc_1, to(customerId, customer.wd(VOID, VOID, stamp.ld_1)));
-  return this.cg(tmp5_customers, VOID, tmp3_sales, VOID, tmp4_moves);
+  var tmp3_sales = lines.j() ? minus_1(this.vc_1, sale.kc_1) : plus_0(this.vc_1, to(sale.kc_1, sale.df(VOID, VOID, lines)));
+  var tmp4_moves = plus_0(this.xc_1, to(stamp.qd_1, new Move(stamp.qd_1, code, before - after | 0, stamp.rd_1)));
+  var tmp5_customers = plus_0(this.tc_1, to(customerId, customer.ce(VOID, VOID, stamp.rd_1)));
+  return this.ig(tmp5_customers, VOID, tmp3_sales, VOID, tmp4_moves);
 };
-protoOf(Shop).eg = function () {
+protoOf(Shop).kg = function () {
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = this.sc_1.r1();
+  var tmp0 = this.yc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    if (!element.re_1) {
+    if (!element.xe_1) {
       destination.f(element);
     }
   }
@@ -2352,47 +2405,47 @@ protoOf(Shop).eg = function () {
     var e = _iterator__ex2g4s_0.i();
     // Inline function 'kotlin.text.lowercase' call
     // Inline function 'kotlin.js.asDynamic' call
-    var key = e.se().toLowerCase();
+    var key = e.ye().toLowerCase();
     if (set.f(key)) {
       list.f(e);
     }
   }
   return list;
 };
-protoOf(Shop).fg = function (method) {
+protoOf(Shop).lg = function (method) {
   var tmp;
-  if (method.ne_1.equals(PayType_CASH_getInstance())) {
-    tmp = method.ue(VOID, VOID, '', '', '');
+  if (method.te_1.equals(PayType_CASH_getInstance())) {
+    tmp = method.af(VOID, VOID, '', '', '');
   } else {
     // Inline function 'kotlin.text.trim' call
-    var this_0 = method.oe_1;
+    var this_0 = method.ue_1;
     var tmp_0 = toString(trim(isCharSequence(this_0) ? this_0 : THROW_CCE()));
     // Inline function 'kotlin.text.trim' call
-    var this_1 = method.pe_1;
+    var this_1 = method.ve_1;
     var tmp_1 = toString(trim(isCharSequence(this_1) ? this_1 : THROW_CCE()));
     // Inline function 'kotlin.text.trim' call
-    var this_2 = method.qe_1;
+    var this_2 = method.we_1;
     var tmp$ret$2 = toString(trim(isCharSequence(this_2) ? this_2 : THROW_CCE()));
-    tmp = method.ue(VOID, VOID, tmp_0, tmp_1, tmp$ret$2);
+    tmp = method.af(VOID, VOID, tmp_0, tmp_1, tmp$ret$2);
   }
   var clean = tmp;
-  if (!clean.ne_1.equals(PayType_CASH_getInstance())) {
+  if (!clean.te_1.equals(PayType_CASH_getInstance())) {
     // Inline function 'kotlin.text.isNotEmpty' call
-    var this_3 = clean.oe_1;
+    var this_3 = clean.ue_1;
     // Inline function 'kotlin.require' call
     if (!(charSequenceLength(this_3) > 0)) {
-      var message = clean.ne_1.equals(PayType_MOBILE_getInstance()) ? 'Enter the network' : 'Enter the bank';
+      var message = clean.te_1.equals(PayType_MOBILE_getInstance()) ? 'Enter the network' : 'Enter the bank';
       throw IllegalArgumentException_init_$Create$(toString(message));
     }
     // Inline function 'kotlin.text.isNotEmpty' call
-    var this_4 = clean.qe_1;
+    var this_4 = clean.we_1;
     // Inline function 'kotlin.require' call
     if (!(charSequenceLength(this_4) > 0)) {
-      var message_0 = clean.ne_1.equals(PayType_MOBILE_getInstance()) ? 'Enter the phone number' : 'Enter the account number';
+      var message_0 = clean.te_1.equals(PayType_MOBILE_getInstance()) ? 'Enter the phone number' : 'Enter the account number';
       throw IllegalArgumentException_init_$Create$(toString(message_0));
     }
   }
-  var tmp0 = this.sc_1.r1();
+  var tmp0 = this.yc_1.r1();
   var tmp$ret$9;
   $l$block_0: {
     // Inline function 'kotlin.collections.none' call
@@ -2409,7 +2462,7 @@ protoOf(Shop).fg = function (method) {
     var _iterator__ex2g4s = tmp0.g();
     while (_iterator__ex2g4s.h()) {
       var element = _iterator__ex2g4s.i();
-      if (!(element.me_1 === clean.me_1) && equals_0(element.se(), clean.se(), true)) {
+      if (!(element.se_1 === clean.se_1) && equals_0(element.ye(), clean.ye(), true)) {
         tmp$ret$9 = false;
         break $l$block_0;
       }
@@ -2418,76 +2471,76 @@ protoOf(Shop).fg = function (method) {
   }
   // Inline function 'kotlin.require' call
   if (!tmp$ret$9) {
-    var message_1 = clean.se() + ' is already set up';
+    var message_1 = clean.ye() + ' is already set up';
     throw IllegalArgumentException_init_$Create$(toString(message_1));
   }
-  return this.cg(VOID, VOID, VOID, VOID, VOID, plus_0(this.sc_1, to(clean.me_1, clean)));
+  return this.ig(VOID, VOID, VOID, VOID, VOID, plus_0(this.yc_1, to(clean.se_1, clean)));
 };
-protoOf(Shop).gg = function (saleId, methodId, at) {
-  var sale = getValue(this.pc_1, saleId);
+protoOf(Shop).mg = function (saleId, methodId, at) {
+  var sale = getValue(this.vc_1, saleId);
   // Inline function 'kotlin.require' call
-  if (!sale.ve()) {
+  if (!sale.bf()) {
     var message = 'This sale is already closed';
     throw IllegalArgumentException_init_$Create$(toString(message));
   }
   if (methodId === 'unpaid') {
     // Inline function 'kotlin.require' call
-    if (!!(sale.fc_1 === 'walk-in')) {
+    if (!!(sale.lc_1 === 'walk-in')) {
       var message_0 = 'Choose who owes this';
       throw IllegalArgumentException_init_$Create$(toString(message_0));
     }
   } else {
-    var tmp0_safe_receiver = this.sc_1.p1(methodId);
+    var tmp0_safe_receiver = this.yc_1.p1(methodId);
     // Inline function 'kotlin.require' call
-    if (!((tmp0_safe_receiver == null ? null : tmp0_safe_receiver.re_1) === false)) {
+    if (!((tmp0_safe_receiver == null ? null : tmp0_safe_receiver.xe_1) === false)) {
       var message_1 = 'Choose how it was paid';
       throw IllegalArgumentException_init_$Create$(toString(message_1));
     }
   }
-  return this.cg(VOID, VOID, plus_0(this.pc_1, to(saleId, sale.xe(VOID, VOID, VOID, VOID, VOID, at, methodId))));
+  return this.ig(VOID, VOID, plus_0(this.vc_1, to(saleId, sale.df(VOID, VOID, VOID, VOID, VOID, at, methodId))));
 };
-protoOf(Shop).hg = function (saleId, methodId, at) {
-  var sale = getValue(this.pc_1, saleId);
+protoOf(Shop).ng = function (saleId, methodId, at) {
+  var sale = getValue(this.vc_1, saleId);
   // Inline function 'kotlin.require' call
-  if (!sale.ed()) {
+  if (!sale.kd()) {
     var message = 'This sale is already paid';
     throw IllegalArgumentException_init_$Create$(toString(message));
   }
-  var tmp0_safe_receiver = this.sc_1.p1(methodId);
+  var tmp0_safe_receiver = this.yc_1.p1(methodId);
   // Inline function 'kotlin.require' call
-  if (!((tmp0_safe_receiver == null ? null : tmp0_safe_receiver.re_1) === false)) {
+  if (!((tmp0_safe_receiver == null ? null : tmp0_safe_receiver.xe_1) === false)) {
     var message_0 = 'Choose how it was paid';
     throw IllegalArgumentException_init_$Create$(toString(message_0));
   }
-  return this.cg(VOID, VOID, plus_0(this.pc_1, to(saleId, sale.xe(VOID, VOID, VOID, VOID, VOID, VOID, methodId, at))));
+  return this.ig(VOID, VOID, plus_0(this.vc_1, to(saleId, sale.df(VOID, VOID, VOID, VOID, VOID, VOID, methodId, at))));
 };
-protoOf(Shop).ig = function (saleId) {
-  return this.cg(VOID, VOID, plus_0(this.pc_1, to(saleId, getValue(this.pc_1, saleId).xe(VOID, VOID, VOID, VOID, VOID, VOID, 'unpaid', null))));
+protoOf(Shop).og = function (saleId) {
+  return this.ig(VOID, VOID, plus_0(this.vc_1, to(saleId, getValue(this.vc_1, saleId).df(VOID, VOID, VOID, VOID, VOID, VOID, 'unpaid', null))));
 };
-protoOf(Shop).jg = function (saleId, methodId) {
-  var sale = getValue(this.pc_1, saleId);
+protoOf(Shop).pg = function (saleId, methodId) {
+  var sale = getValue(this.vc_1, saleId);
   // Inline function 'kotlin.require' call
-  if (!(!sale.ve() && !sale.ed())) {
+  if (!(!sale.bf() && !sale.kd())) {
     var message = 'This sale is not paid yet';
     throw IllegalArgumentException_init_$Create$(toString(message));
   }
-  var tmp0_safe_receiver = this.sc_1.p1(methodId);
+  var tmp0_safe_receiver = this.yc_1.p1(methodId);
   // Inline function 'kotlin.require' call
-  if (!((tmp0_safe_receiver == null ? null : tmp0_safe_receiver.re_1) === false)) {
+  if (!((tmp0_safe_receiver == null ? null : tmp0_safe_receiver.xe_1) === false)) {
     var message_0 = 'Choose how it was paid';
     throw IllegalArgumentException_init_$Create$(toString(message_0));
   }
-  return this.cg(VOID, VOID, plus_0(this.pc_1, to(saleId, sale.xe(VOID, VOID, VOID, VOID, VOID, VOID, methodId))));
+  return this.ig(VOID, VOID, plus_0(this.vc_1, to(saleId, sale.df(VOID, VOID, VOID, VOID, VOID, VOID, methodId))));
 };
-protoOf(Shop).id = function () {
+protoOf(Shop).od = function () {
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = this.pc_1.r1();
+  var tmp0 = this.vc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    if (element.ed()) {
+    if (element.kd()) {
       destination.f(element);
     }
   }
@@ -2497,53 +2550,53 @@ protoOf(Shop).id = function () {
   var tmp$ret$4 = new sam$kotlin_Comparator$0_4(tmp);
   return sortedWith(destination, tmp$ret$4);
 };
-protoOf(Shop).ud = function (sale) {
+protoOf(Shop).ae = function (sale) {
   var tmp;
-  if (sale.ed()) {
+  if (sale.kd()) {
     tmp = 'Unpaid';
   } else {
-    var tmp0 = this.sc_1;
+    var tmp0 = this.yc_1;
     // Inline function 'kotlin.collections.get' call
-    var key = sale.kc_1;
+    var key = sale.qc_1;
     var tmp0_safe_receiver = (isInterface(tmp0, KtMap) ? tmp0 : THROW_CCE()).p1(key);
-    var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.se();
+    var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ye();
     tmp = tmp1_elvis_lhs == null ? 'Method not recorded' : tmp1_elvis_lhs;
   }
   return tmp;
 };
-protoOf(Shop).dd = function (sale) {
-  var tmp0 = this.sc_1;
+protoOf(Shop).jd = function (sale) {
+  var tmp0 = this.yc_1;
   // Inline function 'kotlin.collections.get' call
-  var key = sale.kc_1;
+  var key = sale.qc_1;
   var tmp0_safe_receiver = (isInterface(tmp0, KtMap) ? tmp0 : THROW_CCE()).p1(key);
   var tmp;
   if (tmp0_safe_receiver == null) {
     tmp = null;
   } else {
     // Inline function 'kotlin.let' call
-    tmp = tmp0_safe_receiver.ne_1.equals(PayType_CASH_getInstance()) ? tmp0_safe_receiver.se() : tmp0_safe_receiver.oe_1;
+    tmp = tmp0_safe_receiver.te_1.equals(PayType_CASH_getInstance()) ? tmp0_safe_receiver.ye() : tmp0_safe_receiver.ue_1;
   }
   var tmp1_elvis_lhs = tmp;
-  return tmp1_elvis_lhs == null ? this.ud(sale) : tmp1_elvis_lhs;
+  return tmp1_elvis_lhs == null ? this.ae(sale) : tmp1_elvis_lhs;
 };
-protoOf(Shop).kg = function (next) {
+protoOf(Shop).qg = function (next) {
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = next.pc_1.r1();
+  var tmp0 = next.vc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var before = this.pc_1.p1(element.ec_1);
+    var before = this.vc_1.p1(element.kc_1);
     var tmp;
     var tmp_0;
-    if (!((before == null ? null : before.jc_1) == null)) {
-      tmp_0 = !(element.jc_1 == null);
+    if (!((before == null ? null : before.pc_1) == null)) {
+      tmp_0 = !(element.pc_1 == null);
     } else {
       tmp_0 = false;
     }
     if (tmp_0) {
-      tmp = !(this.ud(before) === next.ud(element));
+      tmp = !(this.ae(before) === next.ae(element));
     } else {
       tmp = false;
     }
@@ -2553,14 +2606,14 @@ protoOf(Shop).kg = function (next) {
   }
   return destination;
 };
-protoOf(Shop).rd = function (paid) {
+protoOf(Shop).xd = function (paid) {
   // Inline function 'kotlin.collections.groupBy' call
   // Inline function 'kotlin.collections.groupByTo' call
   var destination = LinkedHashMap_init_$Create$();
   var _iterator__ex2g4s = paid.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var key = this.ud(element);
+    var key = this.ae(element);
     // Inline function 'kotlin.collections.getOrPut' call
     var value = destination.p1(key);
     var tmp;
@@ -2591,7 +2644,7 @@ protoOf(Shop).rd = function (paid) {
     while (_iterator__ex2g4s_1.h()) {
       var element_0 = _iterator__ex2g4s_1.i();
       var tmp_0 = sum;
-      var tmp$ret$12 = element_0.cd();
+      var tmp$ret$12 = element_0.id();
       sum = add(tmp_0, tmp$ret$12);
     }
     var tmp$ret$11 = sum;
@@ -2604,51 +2657,51 @@ protoOf(Shop).rd = function (paid) {
   var tmp$ret$14 = new sam$kotlin_Comparator$0_5(tmp_1);
   return sortedWith(destination_0, tmp$ret$14);
 };
-protoOf(Shop).lg = function (saleId) {
-  var sale = getValue(this.pc_1, saleId);
-  var newer = this.uf(sale.fc_1);
-  if (newer == null || newer.ec_1 === saleId)
-    return this.cg(VOID, VOID, plus_0(this.pc_1, to(saleId, sale.xe(VOID, VOID, VOID, VOID, VOID, null, null, null))));
-  var tmp = minus_1(this.pc_1, newer.ec_1);
-  var tmp0_lines = join(this, sale.gc_1, newer.gc_1);
-  return this.cg(VOID, VOID, plus_0(tmp, to(saleId, sale.xe(VOID, VOID, tmp0_lines, VOID, VOID, null, null, null))));
+protoOf(Shop).rg = function (saleId) {
+  var sale = getValue(this.vc_1, saleId);
+  var newer = this.ag(sale.lc_1);
+  if (newer == null || newer.kc_1 === saleId)
+    return this.ig(VOID, VOID, plus_0(this.vc_1, to(saleId, sale.df(VOID, VOID, VOID, VOID, VOID, null, null, null))));
+  var tmp = minus_1(this.vc_1, newer.kc_1);
+  var tmp0_lines = join(this, sale.mc_1, newer.mc_1);
+  return this.ig(VOID, VOID, plus_0(tmp, to(saleId, sale.df(VOID, VOID, tmp0_lines, VOID, VOID, null, null, null))));
 };
-protoOf(Shop).mg = function (saleId, customerId) {
-  var sale = getValue(this.pc_1, saleId);
+protoOf(Shop).sg = function (saleId, customerId) {
+  var sale = getValue(this.vc_1, saleId);
   // Inline function 'kotlin.require' call
-  if (!sale.ve()) {
+  if (!sale.bf()) {
     var message = 'This sale is already closed';
     throw IllegalArgumentException_init_$Create$(toString(message));
   }
-  if (sale.fc_1 === customerId)
+  if (sale.lc_1 === customerId)
     return this;
-  var tmp0_elvis_lhs = this.uf(customerId);
+  var tmp0_elvis_lhs = this.ag(customerId);
   var tmp;
   if (tmp0_elvis_lhs == null) {
-    return this.cg(VOID, VOID, plus_0(this.pc_1, to(saleId, sale.xe(VOID, customerId))));
+    return this.ig(VOID, VOID, plus_0(this.vc_1, to(saleId, sale.df(VOID, customerId))));
   } else {
     tmp = tmp0_elvis_lhs;
   }
   var theirs = tmp;
-  return this.cg(VOID, VOID, plus_0(minus_1(this.pc_1, saleId), to(theirs.ec_1, theirs.xe(VOID, VOID, join(this, theirs.gc_1, sale.gc_1)))));
+  return this.ig(VOID, VOID, plus_0(minus_1(this.vc_1, saleId), to(theirs.kc_1, theirs.df(VOID, VOID, join(this, theirs.mc_1, sale.mc_1)))));
 };
-protoOf(Shop).ng = function (item) {
+protoOf(Shop).tg = function (item) {
   // Inline function 'kotlin.text.ifEmpty' call
-  var this_0 = item.xd_1;
+  var this_0 = item.de_1;
   var tmp;
   // Inline function 'kotlin.text.isEmpty' call
   if (charSequenceLength(this_0) === 0) {
     // Inline function 'kotlin.text.trim' call
-    var this_1 = item.yd_1;
+    var this_1 = item.ee_1;
     tmp = toString(trim(isCharSequence(this_1) ? this_1 : THROW_CCE()));
   } else {
     tmp = this_0;
   }
   var tmp_0 = tmp;
   // Inline function 'kotlin.text.trim' call
-  var this_2 = item.yd_1;
+  var this_2 = item.ee_1;
   var tmp_1 = toString(trim(isCharSequence(this_2) ? this_2 : THROW_CCE()));
-  var tmp0 = this.xf();
+  var tmp0 = this.dg();
   var tmp$ret$5;
   $l$block: {
     // Inline function 'kotlin.collections.firstOrNull' call
@@ -2656,7 +2709,7 @@ protoOf(Shop).ng = function (item) {
     while (_iterator__ex2g4s.h()) {
       var element = _iterator__ex2g4s.i();
       // Inline function 'kotlin.text.trim' call
-      var this_3 = item.zd_1;
+      var this_3 = item.fe_1;
       var tmp$ret$7 = toString(trim(isCharSequence(this_3) ? this_3 : THROW_CCE()));
       if (equals_0(element, tmp$ret$7, true)) {
         tmp$ret$5 = element;
@@ -2669,14 +2722,14 @@ protoOf(Shop).ng = function (item) {
   var tmp_2;
   if (tmp0_elvis_lhs == null) {
     // Inline function 'kotlin.text.trim' call
-    var this_4 = item.zd_1;
+    var this_4 = item.fe_1;
     tmp_2 = toString(trim(isCharSequence(this_4) ? this_4 : THROW_CCE()));
   } else {
     tmp_2 = tmp0_elvis_lhs;
   }
   var tmp_3 = tmp_2;
   // Inline function 'kotlin.text.trim' call
-  var this_5 = item.ae_1;
+  var this_5 = item.ge_1;
   // Inline function 'kotlin.text.ifEmpty' call
   var this_6 = toString(trim(isCharSequence(this_5) ? this_5 : THROW_CCE()));
   var tmp_4;
@@ -2687,30 +2740,30 @@ protoOf(Shop).ng = function (item) {
     tmp_4 = this_6;
   }
   var tmp$ret$10 = tmp_4;
-  var clean = item.fe(tmp_0, tmp_1, tmp_3, tmp$ret$10);
+  var clean = item.le(tmp_0, tmp_1, tmp_3, tmp$ret$10);
   // Inline function 'kotlin.text.isNotEmpty' call
-  var this_7 = clean.yd_1;
+  var this_7 = clean.ee_1;
   // Inline function 'kotlin.require' call
   if (!(charSequenceLength(this_7) > 0)) {
     var message = 'Enter an item name';
     throw IllegalArgumentException_init_$Create$(toString(message));
   }
   // Inline function 'kotlin.text.isNotEmpty' call
-  var this_8 = clean.zd_1;
+  var this_8 = clean.fe_1;
   // Inline function 'kotlin.require' call
   if (!(charSequenceLength(this_8) > 0)) {
     var message_0 = 'Enter a category';
     throw IllegalArgumentException_init_$Create$(toString(message_0));
   }
   // Inline function 'kotlin.require' call
-  if (!(compare(clean.be_1, new Long(0, 0)) >= 0)) {
+  if (!(compare(clean.he_1, new Long(0, 0)) >= 0)) {
     var message_1 = 'Enter a price';
     throw IllegalArgumentException_init_$Create$(toString(message_1));
   }
   // Inline function 'kotlin.text.isEmpty' call
-  var this_9 = item.xd_1;
+  var this_9 = item.de_1;
   if (charSequenceLength(this_9) === 0) {
-    var tmp0_0 = this.oc_1.q1();
+    var tmp0_0 = this.uc_1.q1();
     var tmp$ret$22;
     $l$block_1: {
       // Inline function 'kotlin.collections.none' call
@@ -2727,7 +2780,7 @@ protoOf(Shop).ng = function (item) {
       var _iterator__ex2g4s_0 = tmp0_0.g();
       while (_iterator__ex2g4s_0.h()) {
         var element_0 = _iterator__ex2g4s_0.i();
-        if (equals_0(element_0, clean.xd_1, true)) {
+        if (equals_0(element_0, clean.de_1, true)) {
           tmp$ret$22 = false;
           break $l$block_1;
         }
@@ -2736,13 +2789,13 @@ protoOf(Shop).ng = function (item) {
     }
     // Inline function 'kotlin.require' call
     if (!tmp$ret$22) {
-      var message_2 = clean.xd_1 + ' is already an item';
+      var message_2 = clean.de_1 + ' is already an item';
       throw IllegalArgumentException_init_$Create$(toString(message_2));
     }
   }
-  return this.cg(VOID, plus_0(this.oc_1, to(clean.xd_1, clean)));
+  return this.ig(VOID, plus_0(this.uc_1, to(clean.de_1, clean)));
 };
-protoOf(Shop).og = function (code, qty, orderPrice, sellingPrice, stamp) {
+protoOf(Shop).ug = function (code, qty, orderPrice, sellingPrice, stamp) {
   // Inline function 'kotlin.require' call
   if (!(qty >= 0)) {
     var message = 'Enter a quantity';
@@ -2753,18 +2806,18 @@ protoOf(Shop).og = function (code, qty, orderPrice, sellingPrice, stamp) {
     var message_0 = 'Enter a price';
     throw IllegalArgumentException_init_$Create$(toString(message_0));
   }
-  var item = getValue(this.oc_1, code);
-  return this.cg(VOID, plus_0(this.oc_1, to(code, item.fe(VOID, VOID, VOID, VOID, sellingPrice))), VOID, plus_0(this.qc_1, to(stamp.kd_1, new Opening(stamp.kd_1, code, qty, orderPrice, sellingPrice, stamp.ld_1, stamp.md_1))));
+  var item = getValue(this.uc_1, code);
+  return this.ig(VOID, plus_0(this.uc_1, to(code, item.le(VOID, VOID, VOID, VOID, sellingPrice))), VOID, plus_0(this.wc_1, to(stamp.qd_1, new Opening(stamp.qd_1, code, qty, orderPrice, sellingPrice, stamp.rd_1, stamp.sd_1))));
 };
-protoOf(Shop).pg = function (code) {
+protoOf(Shop).vg = function (code) {
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = this.qc_1.r1();
+  var tmp0 = this.wc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    if (element.ze_1 === code) {
+    if (element.ff_1 === code) {
       destination.f(element);
     }
   }
@@ -2781,10 +2834,10 @@ protoOf(Shop).pg = function (code) {
       tmp$ret$3 = maxElem;
       break $l$block_0;
     }
-    var maxValue = maxElem.df_1;
+    var maxValue = maxElem.jf_1;
     do {
       var e = iterator.i();
-      var v = e.df_1;
+      var v = e.jf_1;
       if (compareTo(maxValue, v) < 0) {
         maxElem = e;
         maxValue = v;
@@ -2795,28 +2848,28 @@ protoOf(Shop).pg = function (code) {
   }
   return tmp$ret$3;
 };
-protoOf(Shop).qg = function () {
+protoOf(Shop).wg = function () {
   // Inline function 'kotlin.collections.map' call
-  var this_0 = this.qc_1.r1();
+  var this_0 = this.wc_1.r1();
   // Inline function 'kotlin.collections.mapTo' call
   var destination = ArrayList_init_$Create$(collectionSizeOrDefault(this_0, 10));
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var item = _iterator__ex2g4s.i();
-    var tmp$ret$2 = item.ze_1;
+    var tmp$ret$2 = item.ff_1;
     destination.f(tmp$ret$2);
   }
   return toSet(destination);
 };
-protoOf(Shop).rg = function () {
+protoOf(Shop).xg = function () {
   // Inline function 'kotlin.collections.groupBy' call
-  var tmp0 = this.qc_1.r1();
+  var tmp0 = this.wc_1.r1();
   // Inline function 'kotlin.collections.groupByTo' call
   var destination = LinkedHashMap_init_$Create$();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var key = element.ze_1;
+    var key = element.ff_1;
     // Inline function 'kotlin.collections.getOrPut' call
     var value = destination.p1(key);
     var tmp;
@@ -2851,10 +2904,10 @@ protoOf(Shop).rg = function () {
         tmp$ret$11 = maxElem;
         break $l$block;
       }
-      var maxValue = maxElem.df_1;
+      var maxValue = maxElem.jf_1;
       do {
         var e = iterator.i();
-        var v = e.df_1;
+        var v = e.jf_1;
         if (compareTo(maxValue, v) < 0) {
           maxElem = e;
           maxValue = v;
@@ -2869,32 +2922,32 @@ protoOf(Shop).rg = function () {
   var latest = destination_0;
   // Inline function 'kotlin.collections.mutableMapOf' call
   var sold = LinkedHashMap_init_$Create$();
-  var _iterator__ex2g4s_1 = this.rc_1.r1().g();
+  var _iterator__ex2g4s_1 = this.xc_1.r1().g();
   while (_iterator__ex2g4s_1.h()) {
     var move = _iterator__ex2g4s_1.i();
-    var tmp0_safe_receiver = latest.p1(move.gf_1);
-    var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.df_1;
+    var tmp0_safe_receiver = latest.p1(move.mf_1);
+    var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.jf_1;
     var from = tmp1_elvis_lhs == null ? new Long(0, 0) : tmp1_elvis_lhs;
-    if (compare(move.if_1, from) >= 0) {
-      var tmp2 = move.gf_1;
-      var tmp2_elvis_lhs = sold.p1(move.gf_1);
+    if (compare(move.of_1, from) >= 0) {
+      var tmp2 = move.mf_1;
+      var tmp2_elvis_lhs = sold.p1(move.mf_1);
       // Inline function 'kotlin.collections.set' call
-      var value_0 = (tmp2_elvis_lhs == null ? 0 : tmp2_elvis_lhs) - move.hf_1 | 0;
+      var value_0 = (tmp2_elvis_lhs == null ? 0 : tmp2_elvis_lhs) - move.nf_1 | 0;
       sold.j3(tmp2, value_0);
     }
   }
   // Inline function 'kotlin.collections.filter' call
-  var tmp0_0 = this.oc_1.r1();
+  var tmp0_0 = this.uc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination_1 = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s_2 = tmp0_0.g();
   while (_iterator__ex2g4s_2.h()) {
     var element_1 = _iterator__ex2g4s_2.i();
     var tmp_1;
-    if (!element_1.de_1) {
+    if (!element_1.je_1) {
       tmp_1 = true;
     } else {
-      var tmp0_elvis_lhs = sold.p1(element_1.xd_1);
+      var tmp0_elvis_lhs = sold.p1(element_1.de_1);
       tmp_1 = !((tmp0_elvis_lhs == null ? 0 : tmp0_elvis_lhs) === 0);
     }
     if (tmp_1) {
@@ -2910,24 +2963,24 @@ protoOf(Shop).rg = function () {
   var _iterator__ex2g4s_3 = this_0.g();
   while (_iterator__ex2g4s_3.h()) {
     var item = _iterator__ex2g4s_3.i();
-    var tmp0_safe_receiver_0 = latest.p1(item.xd_1);
-    var tmp1_elvis_lhs_0 = tmp0_safe_receiver_0 == null ? null : tmp0_safe_receiver_0.af_1;
+    var tmp0_safe_receiver_0 = latest.p1(item.de_1);
+    var tmp1_elvis_lhs_0 = tmp0_safe_receiver_0 == null ? null : tmp0_safe_receiver_0.gf_1;
     var tmp_4 = tmp1_elvis_lhs_0 == null ? 0 : tmp1_elvis_lhs_0;
-    var tmp2_elvis_lhs_0 = sold.p1(item.xd_1);
+    var tmp2_elvis_lhs_0 = sold.p1(item.de_1);
     var tmp$ret$21 = new StockLine(item, tmp_4, tmp2_elvis_lhs_0 == null ? 0 : tmp2_elvis_lhs_0);
     destination_2.f(tmp$ret$21);
   }
   return destination_2;
 };
-protoOf(Shop).sg = function (from, until) {
+protoOf(Shop).yg = function (from, until) {
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = this.pc_1.r1();
+  var tmp0 = this.vc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var tmp0_elvis_lhs = element.mc();
+    var tmp0_elvis_lhs = element.sc();
     var containsArg = tmp0_elvis_lhs == null ? new Long(-1, -1) : tmp0_elvis_lhs;
     if (compare(from, containsArg) <= 0 ? compare(containsArg, until) < 0 : false) {
       destination.f(element);
@@ -2939,31 +2992,31 @@ protoOf(Shop).sg = function (from, until) {
   var tmp$ret$4 = new sam$kotlin_Comparator$0_6(tmp);
   return sortedWith(destination, tmp$ret$4);
 };
-protoOf(Shop).fd = function (from, until) {
-  var tmp = this.sg(from, until);
+protoOf(Shop).ld = function (from, until) {
+  var tmp = this.yg(from, until);
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = this.id();
+  var tmp0 = this.od();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var containsArg = ensureNotNull(element.jc_1);
+    var containsArg = ensureNotNull(element.pc_1);
     if (compare(from, containsArg) <= 0 ? compare(containsArg, until) < 0 : false) {
       destination.f(element);
     }
   }
   return new Sold(tmp, destination);
 };
-protoOf(Shop).sd = function (from, until) {
+protoOf(Shop).yd = function (from, until) {
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = this.pc_1.r1();
+  var tmp0 = this.vc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var tmp0_elvis_lhs = element.jc_1;
+    var tmp0_elvis_lhs = element.pc_1;
     var containsArg = tmp0_elvis_lhs == null ? new Long(-1, -1) : tmp0_elvis_lhs;
     if (compare(from, containsArg) <= 0 ? compare(containsArg, until) < 0 : false) {
       destination.f(element);
@@ -2971,8 +3024,8 @@ protoOf(Shop).sd = function (from, until) {
   }
   return destination;
 };
-protoOf(Shop).tg = function (lastBackup, today, safe) {
-  var tmp0 = this.pc_1.r1();
+protoOf(Shop).zg = function (lastBackup, today, safe) {
+  var tmp0 = this.vc_1.r1();
   var tmp$ret$0;
   $l$block_2: {
     // Inline function 'kotlin.collections.any' call
@@ -2990,7 +3043,7 @@ protoOf(Shop).tg = function (lastBackup, today, safe) {
     while (_iterator__ex2g4s.h()) {
       var element = _iterator__ex2g4s.i();
       var tmp_0;
-      var tmp0_0 = listOfNotNull([element.jc_1, element.lc_1]);
+      var tmp0_0 = listOfNotNull([element.pc_1, element.rc_1]);
       var tmp$ret$2;
       $l$block_1: {
         // Inline function 'kotlin.collections.any' call
@@ -3015,7 +3068,7 @@ protoOf(Shop).tg = function (lastBackup, today, safe) {
         tmp$ret$2 = false;
       }
       if (tmp$ret$2) {
-        tmp_0 = !safe(element.ec_1);
+        tmp_0 = !safe(element.kc_1);
       } else {
         tmp_0 = false;
       }
@@ -3028,28 +3081,28 @@ protoOf(Shop).tg = function (lastBackup, today, safe) {
   }
   return tmp$ret$0;
 };
-protoOf(Shop).ug = function (customers, items, sales, openings, moves, methods) {
+protoOf(Shop).ah = function (customers, items, sales, openings, moves, methods) {
   return new Shop(customers, items, sales, openings, moves, methods);
 };
-protoOf(Shop).cg = function (customers, items, sales, openings, moves, methods, $super) {
-  customers = customers === VOID ? this.nc_1 : customers;
-  items = items === VOID ? this.oc_1 : items;
-  sales = sales === VOID ? this.pc_1 : sales;
-  openings = openings === VOID ? this.qc_1 : openings;
-  moves = moves === VOID ? this.rc_1 : moves;
-  methods = methods === VOID ? this.sc_1 : methods;
-  return $super === VOID ? this.ug(customers, items, sales, openings, moves, methods) : $super.ug.call(this, customers, items, sales, openings, moves, methods);
+protoOf(Shop).ig = function (customers, items, sales, openings, moves, methods, $super) {
+  customers = customers === VOID ? this.tc_1 : customers;
+  items = items === VOID ? this.uc_1 : items;
+  sales = sales === VOID ? this.vc_1 : sales;
+  openings = openings === VOID ? this.wc_1 : openings;
+  moves = moves === VOID ? this.xc_1 : moves;
+  methods = methods === VOID ? this.yc_1 : methods;
+  return $super === VOID ? this.ah(customers, items, sales, openings, moves, methods) : $super.ah.call(this, customers, items, sales, openings, moves, methods);
 };
 protoOf(Shop).toString = function () {
-  return 'Shop(customers=' + toString(this.nc_1) + ', items=' + toString(this.oc_1) + ', sales=' + toString(this.pc_1) + ', openings=' + toString(this.qc_1) + ', moves=' + toString(this.rc_1) + ', methods=' + toString(this.sc_1) + ')';
+  return 'Shop(customers=' + toString(this.tc_1) + ', items=' + toString(this.uc_1) + ', sales=' + toString(this.vc_1) + ', openings=' + toString(this.wc_1) + ', moves=' + toString(this.xc_1) + ', methods=' + toString(this.yc_1) + ')';
 };
 protoOf(Shop).hashCode = function () {
-  var result = hashCode(this.nc_1);
-  result = imul(result, 31) + hashCode(this.oc_1) | 0;
-  result = imul(result, 31) + hashCode(this.pc_1) | 0;
-  result = imul(result, 31) + hashCode(this.qc_1) | 0;
-  result = imul(result, 31) + hashCode(this.rc_1) | 0;
-  result = imul(result, 31) + hashCode(this.sc_1) | 0;
+  var result = hashCode(this.tc_1);
+  result = imul(result, 31) + hashCode(this.uc_1) | 0;
+  result = imul(result, 31) + hashCode(this.vc_1) | 0;
+  result = imul(result, 31) + hashCode(this.wc_1) | 0;
+  result = imul(result, 31) + hashCode(this.xc_1) | 0;
+  result = imul(result, 31) + hashCode(this.yc_1) | 0;
   return result;
 };
 protoOf(Shop).equals = function (other) {
@@ -3057,17 +3110,17 @@ protoOf(Shop).equals = function (other) {
     return true;
   if (!(other instanceof Shop))
     return false;
-  if (!equals(this.nc_1, other.nc_1))
+  if (!equals(this.tc_1, other.tc_1))
     return false;
-  if (!equals(this.oc_1, other.oc_1))
+  if (!equals(this.uc_1, other.uc_1))
     return false;
-  if (!equals(this.pc_1, other.pc_1))
+  if (!equals(this.vc_1, other.vc_1))
     return false;
-  if (!equals(this.qc_1, other.qc_1))
+  if (!equals(this.wc_1, other.wc_1))
     return false;
-  if (!equals(this.rc_1, other.rc_1))
+  if (!equals(this.xc_1, other.xc_1))
     return false;
-  if (!equals(this.sc_1, other.sc_1))
+  if (!equals(this.yc_1, other.yc_1))
     return false;
   return true;
 };
@@ -3128,17 +3181,17 @@ function get_SHOP_TABLES() {
 var SHOP_TABLES;
 function Sql(table, text, args) {
   args = args === VOID ? emptyList() : args;
-  this.vg_1 = table;
-  this.wg_1 = text;
-  this.xg_1 = args;
+  this.bh_1 = table;
+  this.ch_1 = text;
+  this.dh_1 = args;
 }
 protoOf(Sql).toString = function () {
-  return 'Sql(table=' + this.vg_1 + ', text=' + this.wg_1 + ', args=' + toString(this.xg_1) + ')';
+  return 'Sql(table=' + this.bh_1 + ', text=' + this.ch_1 + ', args=' + toString(this.dh_1) + ')';
 };
 protoOf(Sql).hashCode = function () {
-  var result = getStringHashCode(this.vg_1);
-  result = imul(result, 31) + getStringHashCode(this.wg_1) | 0;
-  result = imul(result, 31) + hashCode(this.xg_1) | 0;
+  var result = getStringHashCode(this.bh_1);
+  result = imul(result, 31) + getStringHashCode(this.ch_1) | 0;
+  result = imul(result, 31) + hashCode(this.dh_1) | 0;
   return result;
 };
 protoOf(Sql).equals = function (other) {
@@ -3146,11 +3199,11 @@ protoOf(Sql).equals = function (other) {
     return true;
   if (!(other instanceof Sql))
     return false;
-  if (!(this.vg_1 === other.vg_1))
+  if (!(this.bh_1 === other.bh_1))
     return false;
-  if (!(this.wg_1 === other.wg_1))
+  if (!(this.ch_1 === other.ch_1))
     return false;
-  if (!equals(this.xg_1, other.xg_1))
+  if (!equals(this.dh_1, other.dh_1))
     return false;
   return true;
 };
@@ -3185,18 +3238,18 @@ function changes(old, new_0) {
   // Inline function 'kotlin.apply' call
   var this_0 = ArrayList_init_$Create$_0();
   var tmp = changes$drop('customer');
-  changes$diff(this_0, old.nc_1, new_0.nc_1, tmp, changes$lambda);
+  changes$diff(this_0, old.tc_1, new_0.tc_1, tmp, changes$lambda);
   var tmp_0 = changes$drop('item', 'item_code');
-  changes$diff(this_0, old.oc_1, new_0.oc_1, tmp_0, changes$lambda_0);
+  changes$diff(this_0, old.uc_1, new_0.uc_1, tmp_0, changes$lambda_0);
   var dropLines = changes$drop('sale_item', 'sale');
   var tmp_1 = changes$lambda_1(dropLines);
-  changes$diff(this_0, old.pc_1, new_0.pc_1, tmp_1, changes$lambda_2(dropLines));
+  changes$diff(this_0, old.vc_1, new_0.vc_1, tmp_1, changes$lambda_2(dropLines));
   var tmp_2 = changes$drop('stock_opening');
-  changes$diff(this_0, old.qc_1, new_0.qc_1, tmp_2, changes$lambda_3);
+  changes$diff(this_0, old.wc_1, new_0.wc_1, tmp_2, changes$lambda_3);
   var tmp_3 = changes$drop('pay_method');
-  changes$diff(this_0, old.sc_1, new_0.sc_1, tmp_3, changes$lambda_4);
+  changes$diff(this_0, old.yc_1, new_0.yc_1, tmp_3, changes$lambda_4);
   var tmp_4 = changes$drop('stock_move');
-  changes$diff(this_0, old.rc_1, new_0.rc_1, tmp_4, changes$lambda_5);
+  changes$diff(this_0, old.xc_1, new_0.xc_1, tmp_4, changes$lambda_5);
   return this_0.s3();
 }
 function syncChanges(old, new_0, json) {
@@ -3209,27 +3262,27 @@ function syncChanges(old, new_0, json) {
     if (old === new_0) {
       break $l$block;
     }
-    if (!(old.yg_1 === new_0.yg_1)) {
-      var _iterator__ex2g4s = old.yg_1.q1().g();
+    if (!(old.eh_1 === new_0.eh_1)) {
+      var _iterator__ex2g4s = old.eh_1.q1().g();
       while (_iterator__ex2g4s.h()) {
         var key = _iterator__ex2g4s.i();
         // Inline function 'kotlin.collections.contains' call
         // Inline function 'kotlin.collections.containsKey' call
-        var this_1 = new_0.yg_1;
+        var this_1 = new_0.eh_1;
         if (!(isInterface(this_1, KtMap) ? this_1 : THROW_CCE()).n1(key)) {
-          this_0.f(new Sql('sync_pending', 'DELETE FROM sync_pending WHERE kind = ? AND id = ?', listOf([key.bh_1, key.ch_1])));
+          this_0.f(new Sql('sync_pending', 'DELETE FROM sync_pending WHERE kind = ? AND id = ?', listOf([key.hh_1, key.ih_1])));
         }
       }
       // Inline function 'kotlin.collections.iterator' call
-      var _iterator__ex2g4s_0 = new_0.yg_1.s1().g();
+      var _iterator__ex2g4s_0 = new_0.eh_1.s1().g();
       while (_iterator__ex2g4s_0.h()) {
         var _destruct__k2r9zo = _iterator__ex2g4s_0.i();
         // Inline function 'kotlin.collections.component1' call
         var key_0 = _destruct__k2r9zo.l1();
         // Inline function 'kotlin.collections.component2' call
         var p = _destruct__k2r9zo.m1();
-        if (!(old.yg_1.p1(key_0) === p)) {
-          var tmp0_safe_receiver = p.eh_1;
+        if (!(old.eh_1.p1(key_0) === p)) {
+          var tmp0_safe_receiver = p.kh_1;
           var tmp;
           if (tmp0_safe_receiver == null) {
             tmp = null;
@@ -3238,7 +3291,7 @@ function syncChanges(old, new_0, json) {
             tmp = json(tmp0_safe_receiver);
           }
           var tmp_0 = tmp;
-          var tmp1_safe_receiver = p.fh_1;
+          var tmp1_safe_receiver = p.lh_1;
           var tmp_1;
           if (tmp1_safe_receiver == null) {
             tmp_1 = null;
@@ -3246,26 +3299,26 @@ function syncChanges(old, new_0, json) {
             // Inline function 'kotlin.let' call
             tmp_1 = json(tmp1_safe_receiver);
           }
-          this_0.f(insert('sync_pending', [key_0.bh_1, key_0.ch_1, tmp_0, tmp_1, p.gh_1]));
+          this_0.f(insert('sync_pending', [key_0.hh_1, key_0.ih_1, tmp_0, tmp_1, p.mh_1]));
         }
       }
     }
-    if (!(old.zg_1 === new_0.zg_1)) {
+    if (!(old.fh_1 === new_0.fh_1)) {
       // Inline function 'kotlin.collections.iterator' call
-      var _iterator__ex2g4s_1 = new_0.zg_1.s1().g();
+      var _iterator__ex2g4s_1 = new_0.fh_1.s1().g();
       while (_iterator__ex2g4s_1.h()) {
         var _destruct__k2r9zo_0 = _iterator__ex2g4s_1.i();
         // Inline function 'kotlin.collections.component1' call
         var key_1 = _destruct__k2r9zo_0.l1();
         // Inline function 'kotlin.collections.component2' call
         var rev = _destruct__k2r9zo_0.m1();
-        if (!(old.zg_1.p1(key_1) === rev)) {
-          this_0.f(insert('sync_rev', [key_1.bh_1, key_1.ch_1, rev]));
+        if (!(old.fh_1.p1(key_1) === rev)) {
+          this_0.f(insert('sync_rev', [key_1.hh_1, key_1.ih_1, rev]));
         }
       }
     }
-    if (!(old.ah_1 === new_0.ah_1)) {
-      this_0.f(insert('setting', ['cursor', new_0.ah_1]));
+    if (!(old.gh_1 === new_0.gh_1)) {
+      this_0.f(insert('setting', ['cursor', new_0.gh_1]));
     }
   }
   return this_0.s3();
@@ -3313,7 +3366,7 @@ function syncFrom(pending, revs, cursor, parse) {
   var _iterator__ex2g4s_0 = destination.g();
   while (_iterator__ex2g4s_0.h()) {
     var element = _iterator__ex2g4s_0.i();
-    var tmp$ret$7 = element.dh_1;
+    var tmp$ret$7 = element.jh_1;
     destination_0.j3(tmp$ret$7, element);
   }
   var tmp_10 = destination_0;
@@ -3391,7 +3444,7 @@ function shopFrom(tables) {
   var _iterator__ex2g4s_1 = destination_0.g();
   while (_iterator__ex2g4s_1.h()) {
     var element_0 = _iterator__ex2g4s_1.i();
-    var tmp$ret$18 = element_0.tc_1;
+    var tmp$ret$18 = element_0.zc_1;
     destination_1.j3(tmp$ret$18, element_0);
   }
   var tmp_1 = destination_1;
@@ -3411,7 +3464,7 @@ function shopFrom(tables) {
   var _iterator__ex2g4s_3 = destination_2.g();
   while (_iterator__ex2g4s_3.h()) {
     var element_1 = _iterator__ex2g4s_3.i();
-    var tmp$ret$24 = element_1.xd_1;
+    var tmp$ret$24 = element_1.de_1;
     destination_3.j3(tmp$ret$24, element_1);
   }
   var tmp_2 = destination_3;
@@ -3443,7 +3496,7 @@ function shopFrom(tables) {
   var _iterator__ex2g4s_5 = destination_4.g();
   while (_iterator__ex2g4s_5.h()) {
     var element_2 = _iterator__ex2g4s_5.i();
-    var tmp$ret$31 = element_2.ec_1;
+    var tmp$ret$31 = element_2.kc_1;
     destination_5.j3(tmp$ret$31, element_2);
   }
   var tmp_11 = destination_5;
@@ -3463,7 +3516,7 @@ function shopFrom(tables) {
   var _iterator__ex2g4s_7 = destination_6.g();
   while (_iterator__ex2g4s_7.h()) {
     var element_3 = _iterator__ex2g4s_7.i();
-    var tmp$ret$37 = element_3.ye_1;
+    var tmp$ret$37 = element_3.ef_1;
     destination_7.j3(tmp$ret$37, element_3);
   }
   var tmp_12 = destination_7;
@@ -3484,7 +3537,7 @@ function shopFrom(tables) {
   var _iterator__ex2g4s_9 = destination_8.g();
   while (_iterator__ex2g4s_9.h()) {
     var element_4 = _iterator__ex2g4s_9.i();
-    var tmp$ret$43 = element_4.ff_1;
+    var tmp$ret$43 = element_4.lf_1;
     destination_9.j3(tmp$ret$43, element_4);
   }
   var tmp_13 = destination_9;
@@ -3512,7 +3565,7 @@ function shopFrom(tables) {
   var _iterator__ex2g4s_11 = destination_10.g();
   while (_iterator__ex2g4s_11.h()) {
     var element_5 = _iterator__ex2g4s_11.i();
-    var tmp$ret$51 = element_5.me_1;
+    var tmp$ret$51 = element_5.se_1;
     destination_11.j3(tmp$ret$51, element_5);
   }
   return new Shop(tmp_1, tmp_2, tmp_11, tmp_12, tmp_13, destination_11);
@@ -3520,40 +3573,40 @@ function shopFrom(tables) {
 function erpnextDocs(shop, dateTime) {
   _init_properties_Storage_kt__n6jqa1();
   // Inline function 'kotlin.collections.map' call
-  var this_0 = shop.nc_1.r1();
+  var this_0 = shop.tc_1.r1();
   // Inline function 'kotlin.collections.mapTo' call
   var destination = ArrayList_init_$Create$(collectionSizeOrDefault(this_0, 10));
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var item = _iterator__ex2g4s.i();
-    var tmp$ret$2 = mapOf([to('customer_name', item.uc_1), to('customer_type', 'Individual')]);
+    var tmp$ret$2 = mapOf([to('customer_name', item.ad_1), to('customer_type', 'Individual')]);
     destination.f(tmp$ret$2);
   }
   var tmp = to('Customer', destination);
   // Inline function 'kotlin.collections.map' call
-  var this_1 = shop.oc_1.r1();
+  var this_1 = shop.uc_1.r1();
   // Inline function 'kotlin.collections.mapTo' call
   var destination_0 = ArrayList_init_$Create$(collectionSizeOrDefault(this_1, 10));
   var _iterator__ex2g4s_0 = this_1.g();
   while (_iterator__ex2g4s_0.h()) {
     var item_0 = _iterator__ex2g4s_0.i();
-    var tmp$ret$5 = mapOf([to('item_code', item_0.xd_1), to('item_name', item_0.yd_1), to('item_group', item_0.zd_1), to('stock_uom', item_0.ae_1), to('standard_rate', erpnextDocs$rate(item_0.be_1)), to('disabled', item_0.de_1 ? 1 : 0)]);
+    var tmp$ret$5 = mapOf([to('item_code', item_0.de_1), to('item_name', item_0.ee_1), to('item_group', item_0.fe_1), to('stock_uom', item_0.ge_1), to('standard_rate', erpnextDocs$rate(item_0.he_1)), to('disabled', item_0.je_1 ? 1 : 0)]);
     destination_0.f(tmp$ret$5);
   }
   var tmp_0 = to('Item', destination_0);
   // Inline function 'kotlin.collections.map' call
-  var this_2 = shop.sc_1.r1();
+  var this_2 = shop.yc_1.r1();
   // Inline function 'kotlin.collections.mapTo' call
   var destination_1 = ArrayList_init_$Create$(collectionSizeOrDefault(this_2, 10));
   var _iterator__ex2g4s_1 = this_2.g();
   while (_iterator__ex2g4s_1.h()) {
     var item_1 = _iterator__ex2g4s_1.i();
-    var tmp$ret$8 = mapOf([to('mode_of_payment', item_1.se()), to('type', item_1.ne_1.le_1), to('enabled', item_1.re_1 ? 0 : 1), to('mii_account_title', item_1.pe_1), to('mii_account_id', item_1.qe_1)]);
+    var tmp$ret$8 = mapOf([to('mode_of_payment', item_1.ye()), to('type', item_1.te_1.re_1), to('enabled', item_1.xe_1 ? 0 : 1), to('mii_account_title', item_1.ve_1), to('mii_account_id', item_1.we_1)]);
     destination_1.f(tmp$ret$8);
   }
   var tmp_1 = to('Mode of Payment', destination_1);
   // Inline function 'kotlin.collections.sortedBy' call
-  var this_3 = shop.qc_1.r1();
+  var this_3 = shop.wc_1.r1();
   // Inline function 'kotlin.comparisons.compareBy' call
   var tmp_2 = erpnextDocs$lambda;
   var tmp$ret$10 = new sam$kotlin_Comparator$0_8(tmp_2);
@@ -3564,15 +3617,15 @@ function erpnextDocs(shop, dateTime) {
   var _iterator__ex2g4s_2 = this_4.g();
   while (_iterator__ex2g4s_2.h()) {
     var item_2 = _iterator__ex2g4s_2.i();
-    var _destruct__k2r9zo = dateTime(item_2.df_1);
+    var _destruct__k2r9zo = dateTime(item_2.jf_1);
     var date = _destruct__k2r9zo.v9();
     var time = _destruct__k2r9zo.w9();
-    var tmp$ret$13 = mapOf([to('purpose', 'Opening Stock'), to('set_posting_time', 1), to('posting_date', date), to('posting_time', time), to('items', listOf_0(mapOf([to('item_code', item_2.ze_1), to('qty', item_2.af_1), to('valuation_rate', erpnextDocs$rate(item_2.bf_1))])))]);
+    var tmp$ret$13 = mapOf([to('purpose', 'Opening Stock'), to('set_posting_time', 1), to('posting_date', date), to('posting_time', time), to('items', listOf_0(mapOf([to('item_code', item_2.ff_1), to('qty', item_2.gf_1), to('valuation_rate', erpnextDocs$rate(item_2.hf_1))])))]);
     destination_2.f(tmp$ret$13);
   }
   var tmp_3 = to('Stock Reconciliation', destination_2);
   // Inline function 'kotlin.collections.sortedBy' call
-  var this_5 = shop.pc_1.r1();
+  var this_5 = shop.vc_1.r1();
   // Inline function 'kotlin.comparisons.compareBy' call
   var tmp_4 = erpnextDocs$lambda_0;
   var tmp$ret$15 = new sam$kotlin_Comparator$0_8(tmp_4);
@@ -3583,44 +3636,44 @@ function erpnextDocs(shop, dateTime) {
   var _iterator__ex2g4s_3 = this_6.g();
   while (_iterator__ex2g4s_3.h()) {
     var item_3 = _iterator__ex2g4s_3.i();
-    var tmp0_elvis_lhs = item_3.jc_1;
-    var _destruct__k2r9zo_0 = dateTime(tmp0_elvis_lhs == null ? item_3.hc_1 : tmp0_elvis_lhs);
+    var tmp0_elvis_lhs = item_3.pc_1;
+    var _destruct__k2r9zo_0 = dateTime(tmp0_elvis_lhs == null ? item_3.nc_1 : tmp0_elvis_lhs);
     var date_0 = _destruct__k2r9zo_0.v9();
     var time_0 = _destruct__k2r9zo_0.w9();
-    var tmp_5 = to('mii_id', item_3.ec_1);
-    var tmp_6 = to('docstatus', item_3.ve() ? 0 : 1);
-    var tmp_7 = to('customer', erpnextDocs$name(shop, item_3.fc_1));
+    var tmp_5 = to('mii_id', item_3.kc_1);
+    var tmp_6 = to('docstatus', item_3.bf() ? 0 : 1);
+    var tmp_7 = to('customer', erpnextDocs$name(shop, item_3.lc_1));
     var tmp_8 = to('set_posting_time', 1);
     var tmp_9 = to('posting_date', date_0);
     var tmp_10 = to('posting_time', time_0);
     var tmp_11 = to('update_stock', 1);
-    var tmp_12 = to('is_pos', item_3.ve() || item_3.ed() ? 0 : 1);
+    var tmp_12 = to('is_pos', item_3.bf() || item_3.kd() ? 0 : 1);
     // Inline function 'kotlin.collections.map' call
-    var this_7 = item_3.gc_1;
+    var this_7 = item_3.mc_1;
     // Inline function 'kotlin.collections.mapTo' call
     var destination_4 = ArrayList_init_$Create$(collectionSizeOrDefault(this_7, 10));
     var _iterator__ex2g4s_4 = this_7.g();
     while (_iterator__ex2g4s_4.h()) {
       var item_4 = _iterator__ex2g4s_4.i();
-      var tmp$ret$21 = mapOf([to('item_code', item_4.wc_1), to('item_name', item_4.xc_1), to('uom', item_4.yc_1), to('qty', item_4.ad_1), to('rate', erpnextDocs$rate(item_4.zc_1))]);
+      var tmp$ret$21 = mapOf([to('item_code', item_4.cd_1), to('item_name', item_4.dd_1), to('uom', item_4.ed_1), to('qty', item_4.gd_1), to('rate', erpnextDocs$rate(item_4.fd_1))]);
       destination_4.f(tmp$ret$21);
     }
-    var tmp$ret$18 = mapOf([tmp_5, tmp_6, tmp_7, tmp_8, tmp_9, tmp_10, tmp_11, tmp_12, to('items', destination_4), to('payments', item_3.ve() || item_3.ed() ? emptyList() : listOf_0(mapOf([to('mode_of_payment', shop.ud(item_3)), to('amount', erpnextDocs$rate(item_3.cd()))]))), to('grand_total', erpnextDocs$rate(item_3.cd()))]);
+    var tmp$ret$18 = mapOf([tmp_5, tmp_6, tmp_7, tmp_8, tmp_9, tmp_10, tmp_11, tmp_12, to('items', destination_4), to('payments', item_3.bf() || item_3.kd() ? emptyList() : listOf_0(mapOf([to('mode_of_payment', shop.ae(item_3)), to('amount', erpnextDocs$rate(item_3.id()))]))), to('grand_total', erpnextDocs$rate(item_3.id()))]);
     destination_3.f(tmp$ret$18);
   }
   return mapOf([tmp, tmp_0, tmp_1, tmp_3, to('Sales Invoice', destination_3)]);
 }
 function sam$kotlin_Comparator$0_7(function_0) {
-  this.hh_1 = function_0;
+  this.nh_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0_7).c9 = function (a, b) {
-  return this.hh_1(a, b);
+  return this.nh_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_7).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_7).d2 = function () {
-  return this.hh_1;
+  return this.nh_1;
 };
 protoOf(sam$kotlin_Comparator$0_7).equals = function (other) {
   var tmp;
@@ -3641,16 +3694,16 @@ protoOf(sam$kotlin_Comparator$0_7).hashCode = function () {
   return hashCode(this.d2());
 };
 function sam$kotlin_Comparator$0_8(function_0) {
-  this.ih_1 = function_0;
+  this.oh_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0_8).c9 = function (a, b) {
-  return this.ih_1(a, b);
+  return this.oh_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_8).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_8).d2 = function () {
-  return this.ih_1;
+  return this.oh_1;
 };
 protoOf(sam$kotlin_Comparator$0_8).equals = function (other) {
   var tmp;
@@ -3710,11 +3763,11 @@ function changes$drop(table, key) {
 }
 function changes$lambda(it) {
   _init_properties_Storage_kt__n6jqa1();
-  return listOf_0(insert('customer', [it.tc_1, it.uc_1, it.vc_1]));
+  return listOf_0(insert('customer', [it.zc_1, it.ad_1, it.bd_1]));
 }
 function changes$lambda_0(it) {
   _init_properties_Storage_kt__n6jqa1();
-  return listOf_0(insert('item', [it.xd_1, it.yd_1, it.zd_1, it.ae_1, it.be_1, it.ce_1, it.de_1 ? 1 : 0]));
+  return listOf_0(insert('item', [it.de_1, it.ee_1, it.fe_1, it.ge_1, it.he_1, it.ie_1, it.je_1 ? 1 : 0]));
 }
 function changes$lambda_1($dropLines) {
   return function (it) {
@@ -3723,9 +3776,9 @@ function changes$lambda_1($dropLines) {
 }
 function changes$lambda_2($dropLines) {
   return function (sale) {
-    var tmp = plus(listOf_0(insert('sale', [sale.ec_1, sale.fc_1, sale.hc_1, sale.jc_1, sale.ic_1, sale.kc_1, sale.lc_1])), $dropLines(sale.ec_1));
+    var tmp = plus(listOf_0(insert('sale', [sale.kc_1, sale.lc_1, sale.nc_1, sale.pc_1, sale.oc_1, sale.qc_1, sale.rc_1])), $dropLines(sale.kc_1));
     // Inline function 'kotlin.collections.mapIndexed' call
-    var this_0 = sale.gc_1;
+    var this_0 = sale.mc_1;
     // Inline function 'kotlin.collections.mapIndexedTo' call
     var destination = ArrayList_init_$Create$(collectionSizeOrDefault(this_0, 10));
     var index = 0;
@@ -3735,7 +3788,7 @@ function changes$lambda_2($dropLines) {
       var _unary__edvuaz = index;
       index = _unary__edvuaz + 1 | 0;
       var i = checkIndexOverflow(_unary__edvuaz);
-      var tmp$ret$2 = insert('sale_item', [sale.ec_1, i, item.wc_1, item.xc_1, item.yc_1, item.zc_1, item.ad_1]);
+      var tmp$ret$2 = insert('sale_item', [sale.kc_1, i, item.cd_1, item.dd_1, item.ed_1, item.fd_1, item.gd_1]);
       destination.f(tmp$ret$2);
     }
     return plus(tmp, destination);
@@ -3743,15 +3796,15 @@ function changes$lambda_2($dropLines) {
 }
 function changes$lambda_3(it) {
   _init_properties_Storage_kt__n6jqa1();
-  return listOf_0(insert('stock_opening', [it.ye_1, it.ze_1, it.af_1, it.bf_1, it.cf_1, it.df_1, it.ef_1]));
+  return listOf_0(insert('stock_opening', [it.ef_1, it.ff_1, it.gf_1, it.hf_1, it.if_1, it.jf_1, it.kf_1]));
 }
 function changes$lambda_4(it) {
   _init_properties_Storage_kt__n6jqa1();
-  return listOf_0(insert('pay_method', [it.me_1, it.ne_1.t1_1, it.oe_1, it.pe_1, it.qe_1, it.re_1 ? 1 : 0]));
+  return listOf_0(insert('pay_method', [it.se_1, it.te_1.t1_1, it.ue_1, it.ve_1, it.we_1, it.xe_1 ? 1 : 0]));
 }
 function changes$lambda_5(it) {
   _init_properties_Storage_kt__n6jqa1();
-  return listOf_0(insert('stock_move', [it.ff_1, it.gf_1, it.hf_1, it.if_1]));
+  return listOf_0(insert('stock_move', [it.lf_1, it.mf_1, it.nf_1, it.of_1]));
 }
 function shopFrom$s(_this__u8e3s4) {
   return (!(_this__u8e3s4 == null) ? typeof _this__u8e3s4 === 'string' : false) ? _this__u8e3s4 : THROW_CCE();
@@ -3774,22 +3827,22 @@ function erpnextDocs$rate(m) {
   return toNumber(m) / 100.0;
 }
 function erpnextDocs$name($shop, id) {
-  var tmp0_safe_receiver = $shop.nc_1.p1(id);
-  var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.uc_1;
+  var tmp0_safe_receiver = $shop.tc_1.p1(id);
+  var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ad_1;
   return tmp1_elvis_lhs == null ? id : tmp1_elvis_lhs;
 }
 function erpnextDocs$lambda(a, b) {
   _init_properties_Storage_kt__n6jqa1();
   // Inline function 'kotlin.comparisons.compareValuesBy' call
-  var tmp = a.df_1;
-  var tmp$ret$2 = b.df_1;
+  var tmp = a.jf_1;
+  var tmp$ret$2 = b.jf_1;
   return compareValues(tmp, tmp$ret$2);
 }
 function erpnextDocs$lambda_0(a, b) {
   _init_properties_Storage_kt__n6jqa1();
   // Inline function 'kotlin.comparisons.compareValuesBy' call
-  var tmp = a.hc_1;
-  var tmp$ret$2 = b.hc_1;
+  var tmp = a.nc_1;
+  var tmp$ret$2 = b.nc_1;
   return compareValues(tmp, tmp$ret$2);
 }
 var properties_initialized_Storage_kt_2e0tl7;
@@ -3801,15 +3854,15 @@ function _init_properties_Storage_kt__n6jqa1() {
   }
 }
 function Key(kind, id) {
-  this.bh_1 = kind;
-  this.ch_1 = id;
+  this.hh_1 = kind;
+  this.ih_1 = id;
 }
 protoOf(Key).toString = function () {
-  return 'Key(kind=' + this.bh_1 + ', id=' + this.ch_1 + ')';
+  return 'Key(kind=' + this.hh_1 + ', id=' + this.ih_1 + ')';
 };
 protoOf(Key).hashCode = function () {
-  var result = getStringHashCode(this.bh_1);
-  result = imul(result, 31) + getStringHashCode(this.ch_1) | 0;
+  var result = getStringHashCode(this.hh_1);
+  result = imul(result, 31) + getStringHashCode(this.ih_1) | 0;
   return result;
 };
 protoOf(Key).equals = function (other) {
@@ -3817,38 +3870,38 @@ protoOf(Key).equals = function (other) {
     return true;
   if (!(other instanceof Key))
     return false;
-  if (!(this.bh_1 === other.bh_1))
+  if (!(this.hh_1 === other.hh_1))
     return false;
-  if (!(this.ch_1 === other.ch_1))
+  if (!(this.ih_1 === other.ih_1))
     return false;
   return true;
 };
 function Pending(key, base, sent, change) {
   sent = sent === VOID ? null : sent;
   change = change === VOID ? null : change;
-  this.dh_1 = key;
-  this.eh_1 = base;
-  this.fh_1 = sent;
-  this.gh_1 = change;
+  this.jh_1 = key;
+  this.kh_1 = base;
+  this.lh_1 = sent;
+  this.mh_1 = change;
 }
-protoOf(Pending).jh = function (key, base, sent, change) {
+protoOf(Pending).ph = function (key, base, sent, change) {
   return new Pending(key, base, sent, change);
 };
-protoOf(Pending).kh = function (key, base, sent, change, $super) {
-  key = key === VOID ? this.dh_1 : key;
-  base = base === VOID ? this.eh_1 : base;
-  sent = sent === VOID ? this.fh_1 : sent;
-  change = change === VOID ? this.gh_1 : change;
-  return $super === VOID ? this.jh(key, base, sent, change) : $super.jh.call(this, key, base, sent, change);
+protoOf(Pending).qh = function (key, base, sent, change, $super) {
+  key = key === VOID ? this.jh_1 : key;
+  base = base === VOID ? this.kh_1 : base;
+  sent = sent === VOID ? this.lh_1 : sent;
+  change = change === VOID ? this.mh_1 : change;
+  return $super === VOID ? this.ph(key, base, sent, change) : $super.ph.call(this, key, base, sent, change);
 };
 protoOf(Pending).toString = function () {
-  return 'Pending(key=' + this.dh_1.toString() + ', base=' + toString_0(this.eh_1) + ', sent=' + toString_0(this.fh_1) + ', change=' + this.gh_1 + ')';
+  return 'Pending(key=' + this.jh_1.toString() + ', base=' + toString_0(this.kh_1) + ', sent=' + toString_0(this.lh_1) + ', change=' + this.mh_1 + ')';
 };
 protoOf(Pending).hashCode = function () {
-  var result = this.dh_1.hashCode();
-  result = imul(result, 31) + (this.eh_1 == null ? 0 : hashCode(this.eh_1)) | 0;
-  result = imul(result, 31) + (this.fh_1 == null ? 0 : hashCode(this.fh_1)) | 0;
-  result = imul(result, 31) + (this.gh_1 == null ? 0 : getStringHashCode(this.gh_1)) | 0;
+  var result = this.jh_1.hashCode();
+  result = imul(result, 31) + (this.kh_1 == null ? 0 : hashCode(this.kh_1)) | 0;
+  result = imul(result, 31) + (this.lh_1 == null ? 0 : hashCode(this.lh_1)) | 0;
+  result = imul(result, 31) + (this.mh_1 == null ? 0 : getStringHashCode(this.mh_1)) | 0;
   return result;
 };
 protoOf(Pending).equals = function (other) {
@@ -3856,31 +3909,31 @@ protoOf(Pending).equals = function (other) {
     return true;
   if (!(other instanceof Pending))
     return false;
-  if (!this.dh_1.equals(other.dh_1))
+  if (!this.jh_1.equals(other.jh_1))
     return false;
-  if (!equals(this.eh_1, other.eh_1))
+  if (!equals(this.kh_1, other.kh_1))
     return false;
-  if (!equals(this.fh_1, other.fh_1))
+  if (!equals(this.lh_1, other.lh_1))
     return false;
-  if (!(this.gh_1 == other.gh_1))
+  if (!(this.mh_1 == other.mh_1))
     return false;
   return true;
 };
 function Remote(key, rev, doc, yours) {
   yours = yours === VOID ? null : yours;
-  this.lh_1 = key;
-  this.mh_1 = rev;
-  this.nh_1 = doc;
-  this.oh_1 = yours;
+  this.rh_1 = key;
+  this.sh_1 = rev;
+  this.th_1 = doc;
+  this.uh_1 = yours;
 }
 protoOf(Remote).toString = function () {
-  return 'Remote(key=' + this.lh_1.toString() + ', rev=' + this.mh_1 + ', doc=' + toString(this.nh_1) + ', yours=' + this.oh_1 + ')';
+  return 'Remote(key=' + this.rh_1.toString() + ', rev=' + this.sh_1 + ', doc=' + toString(this.th_1) + ', yours=' + this.uh_1 + ')';
 };
 protoOf(Remote).hashCode = function () {
-  var result = this.lh_1.hashCode();
-  result = imul(result, 31) + getStringHashCode(this.mh_1) | 0;
-  result = imul(result, 31) + hashCode(this.nh_1) | 0;
-  result = imul(result, 31) + (this.oh_1 == null ? 0 : getStringHashCode(this.oh_1)) | 0;
+  var result = this.rh_1.hashCode();
+  result = imul(result, 31) + getStringHashCode(this.sh_1) | 0;
+  result = imul(result, 31) + hashCode(this.th_1) | 0;
+  result = imul(result, 31) + (this.uh_1 == null ? 0 : getStringHashCode(this.uh_1)) | 0;
   return result;
 };
 protoOf(Remote).equals = function (other) {
@@ -3888,30 +3941,30 @@ protoOf(Remote).equals = function (other) {
     return true;
   if (!(other instanceof Remote))
     return false;
-  if (!this.lh_1.equals(other.lh_1))
+  if (!this.rh_1.equals(other.rh_1))
     return false;
-  if (!(this.mh_1 === other.mh_1))
+  if (!(this.sh_1 === other.sh_1))
     return false;
-  if (!equals(this.nh_1, other.nh_1))
+  if (!equals(this.th_1, other.th_1))
     return false;
-  if (!(this.oh_1 == other.oh_1))
+  if (!(this.uh_1 == other.uh_1))
     return false;
   return true;
 };
 function Outgoing(key, rev, change, doc) {
-  this.ph_1 = key;
-  this.qh_1 = rev;
-  this.rh_1 = change;
-  this.sh_1 = doc;
+  this.vh_1 = key;
+  this.wh_1 = rev;
+  this.xh_1 = change;
+  this.yh_1 = doc;
 }
 protoOf(Outgoing).toString = function () {
-  return 'Outgoing(key=' + this.ph_1.toString() + ', rev=' + this.qh_1 + ', change=' + this.rh_1 + ', doc=' + toString(this.sh_1) + ')';
+  return 'Outgoing(key=' + this.vh_1.toString() + ', rev=' + this.wh_1 + ', change=' + this.xh_1 + ', doc=' + toString(this.yh_1) + ')';
 };
 protoOf(Outgoing).hashCode = function () {
-  var result = this.ph_1.hashCode();
-  result = imul(result, 31) + (this.qh_1 == null ? 0 : getStringHashCode(this.qh_1)) | 0;
-  result = imul(result, 31) + getStringHashCode(this.rh_1) | 0;
-  result = imul(result, 31) + hashCode(this.sh_1) | 0;
+  var result = this.vh_1.hashCode();
+  result = imul(result, 31) + (this.wh_1 == null ? 0 : getStringHashCode(this.wh_1)) | 0;
+  result = imul(result, 31) + getStringHashCode(this.xh_1) | 0;
+  result = imul(result, 31) + hashCode(this.yh_1) | 0;
   return result;
 };
 protoOf(Outgoing).equals = function (other) {
@@ -3919,13 +3972,13 @@ protoOf(Outgoing).equals = function (other) {
     return true;
   if (!(other instanceof Outgoing))
     return false;
-  if (!this.ph_1.equals(other.ph_1))
+  if (!this.vh_1.equals(other.vh_1))
     return false;
-  if (!(this.qh_1 == other.qh_1))
+  if (!(this.wh_1 == other.wh_1))
     return false;
-  if (!(this.rh_1 === other.rh_1))
+  if (!(this.xh_1 === other.xh_1))
     return false;
-  if (!equals(this.sh_1, other.sh_1))
+  if (!equals(this.yh_1, other.yh_1))
     return false;
   return true;
 };
@@ -3933,28 +3986,28 @@ function SyncState(pending, revs, cursor) {
   pending = pending === VOID ? emptyMap() : pending;
   revs = revs === VOID ? emptyMap() : revs;
   cursor = cursor === VOID ? '0' : cursor;
-  this.yg_1 = pending;
-  this.zg_1 = revs;
-  this.ah_1 = cursor;
+  this.eh_1 = pending;
+  this.fh_1 = revs;
+  this.gh_1 = cursor;
 }
-protoOf(SyncState).th = function (id) {
+protoOf(SyncState).zh = function (id) {
   // Inline function 'kotlin.let' call
   var it = new Key('sale', id);
   var tmp;
   // Inline function 'kotlin.collections.contains' call
   // Inline function 'kotlin.collections.containsKey' call
-  var this_0 = this.zg_1;
+  var this_0 = this.fh_1;
   if ((isInterface(this_0, KtMap) ? this_0 : THROW_CCE()).n1(it)) {
     // Inline function 'kotlin.collections.contains' call
     // Inline function 'kotlin.collections.containsKey' call
-    var this_1 = this.yg_1;
+    var this_1 = this.eh_1;
     tmp = !(isInterface(this_1, KtMap) ? this_1 : THROW_CCE()).n1(it);
   } else {
     tmp = false;
   }
   return tmp;
 };
-protoOf(SyncState).uh = function (old, new_0) {
+protoOf(SyncState).ai = function (old, new_0) {
   // Inline function 'kotlin.collections.filter' call
   var tmp0 = changedRecords(old, new_0);
   // Inline function 'kotlin.collections.filterTo' call
@@ -3962,10 +4015,10 @@ protoOf(SyncState).uh = function (old, new_0) {
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var tmp0_0 = this.yg_1;
+    var tmp0_0 = this.eh_1;
     // Inline function 'kotlin.collections.contains' call
     // Inline function 'kotlin.collections.containsKey' call
-    var key = element.dh_1;
+    var key = element.jh_1;
     if (!(isInterface(tmp0_0, KtMap) ? tmp0_0 : THROW_CCE()).n1(key)) {
       destination.f(element);
     }
@@ -3982,29 +4035,29 @@ protoOf(SyncState).uh = function (old, new_0) {
     var _iterator__ex2g4s_0 = news.g();
     while (_iterator__ex2g4s_0.h()) {
       var element_0 = _iterator__ex2g4s_0.i();
-      var tmp$ret$7 = element_0.dh_1;
+      var tmp$ret$7 = element_0.jh_1;
       destination_0.j3(tmp$ret$7, element_0);
     }
-    tmp = this.vh(plus_2(this.yg_1, destination_0));
+    tmp = this.bi(plus_2(this.eh_1, destination_0));
   }
   return tmp;
 };
-protoOf(SyncState).wh = function (pending, revs, cursor) {
+protoOf(SyncState).ci = function (pending, revs, cursor) {
   return new SyncState(pending, revs, cursor);
 };
-protoOf(SyncState).vh = function (pending, revs, cursor, $super) {
-  pending = pending === VOID ? this.yg_1 : pending;
-  revs = revs === VOID ? this.zg_1 : revs;
-  cursor = cursor === VOID ? this.ah_1 : cursor;
-  return $super === VOID ? this.wh(pending, revs, cursor) : $super.wh.call(this, pending, revs, cursor);
+protoOf(SyncState).bi = function (pending, revs, cursor, $super) {
+  pending = pending === VOID ? this.eh_1 : pending;
+  revs = revs === VOID ? this.fh_1 : revs;
+  cursor = cursor === VOID ? this.gh_1 : cursor;
+  return $super === VOID ? this.ci(pending, revs, cursor) : $super.ci.call(this, pending, revs, cursor);
 };
 protoOf(SyncState).toString = function () {
-  return 'SyncState(pending=' + toString(this.yg_1) + ', revs=' + toString(this.zg_1) + ', cursor=' + this.ah_1 + ')';
+  return 'SyncState(pending=' + toString(this.eh_1) + ', revs=' + toString(this.fh_1) + ', cursor=' + this.gh_1 + ')';
 };
 protoOf(SyncState).hashCode = function () {
-  var result = hashCode(this.yg_1);
-  result = imul(result, 31) + hashCode(this.zg_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.ah_1) | 0;
+  var result = hashCode(this.eh_1);
+  result = imul(result, 31) + hashCode(this.fh_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.gh_1) | 0;
   return result;
 };
 protoOf(SyncState).equals = function (other) {
@@ -4012,24 +4065,24 @@ protoOf(SyncState).equals = function (other) {
     return true;
   if (!(other instanceof SyncState))
     return false;
-  if (!equals(this.yg_1, other.yg_1))
+  if (!equals(this.eh_1, other.eh_1))
     return false;
-  if (!equals(this.zg_1, other.zg_1))
+  if (!equals(this.fh_1, other.fh_1))
     return false;
-  if (!(this.ah_1 === other.ah_1))
+  if (!(this.gh_1 === other.gh_1))
     return false;
   return true;
 };
 function isHeld(_this__u8e3s4, key) {
   var tmp;
-  if (key.bh_1 === 'sale') {
-    var tmp0_safe_receiver = _this__u8e3s4.pc_1.p1(key.ch_1);
+  if (key.hh_1 === 'sale') {
+    var tmp0_safe_receiver = _this__u8e3s4.vc_1.p1(key.ih_1);
     var tmp_0;
     if (tmp0_safe_receiver == null) {
       tmp_0 = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp_0 = (tmp0_safe_receiver.ve() && tmp0_safe_receiver.fc_1 === 'walk-in');
+      tmp_0 = (tmp0_safe_receiver.bf() && tmp0_safe_receiver.lc_1 === 'walk-in');
     }
     tmp = tmp_0 === true;
   } else {
@@ -4039,29 +4092,29 @@ function isHeld(_this__u8e3s4, key) {
 }
 function waiting(shop, state) {
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = state.yg_1.r1();
+  var tmp0 = state.eh_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    if (!(element.fh_1 == null) || (!isHeld(shop, element.dh_1) && !(outgoing(shop, element) == null))) {
+    if (!(element.lh_1 == null) || (!isHeld(shop, element.jh_1) && !(outgoing(shop, element) == null))) {
       destination.f(element);
     }
   }
   return destination;
 }
 function prepare(shop, state, limit, newId) {
-  var pending = toMutableMap(state.yg_1);
+  var pending = toMutableMap(state.eh_1);
   // Inline function 'kotlin.collections.iterator' call
-  var _iterator__ex2g4s = state.yg_1.s1().g();
+  var _iterator__ex2g4s = state.eh_1.s1().g();
   while (_iterator__ex2g4s.h()) {
     var _destruct__k2r9zo = _iterator__ex2g4s.i();
     // Inline function 'kotlin.collections.component1' call
     var key = _destruct__k2r9zo.l1();
     // Inline function 'kotlin.collections.component2' call
     var p = _destruct__k2r9zo.m1();
-    if (p.eh_1 == null && p.fh_1 == null && outgoing(shop, p) == null) {
+    if (p.kh_1 == null && p.lh_1 == null && outgoing(shop, p) == null) {
       pending.k3(key);
     }
   }
@@ -4073,25 +4126,25 @@ function prepare(shop, state, limit, newId) {
   while (_iterator__ex2g4s_0.h()) {
     var item = _iterator__ex2g4s_0.i();
     var tmp;
-    if (!(item.fh_1 == null)) {
+    if (!(item.lh_1 == null)) {
       tmp = item;
     } else {
       // Inline function 'kotlin.also' call
-      var this_1 = item.kh(VOID, VOID, outgoing(shop, item), newId());
+      var this_1 = item.qh(VOID, VOID, outgoing(shop, item), newId());
       // Inline function 'kotlin.collections.set' call
-      var key_0 = item.dh_1;
+      var key_0 = item.jh_1;
       pending.j3(key_0, this_1);
       tmp = this_1;
     }
     var ready = tmp;
-    var tmp$ret$5 = new Outgoing(item.dh_1, state.zg_1.p1(item.dh_1), ensureNotNull(ready.gh_1), ensureNotNull(ready.fh_1));
+    var tmp$ret$5 = new Outgoing(item.jh_1, state.fh_1.p1(item.jh_1), ensureNotNull(ready.mh_1), ensureNotNull(ready.lh_1));
     destination.f(tmp$ret$5);
   }
   var out = destination;
-  return to(state.vh(pending), out);
+  return to(state.bi(pending), out);
 }
 function settle(shop, state, accepted, incoming, cursor, newId) {
-  var pending = toMutableMap(state.yg_1);
+  var pending = toMutableMap(state.eh_1);
   var _iterator__ex2g4s = accepted.q1().g();
   while (_iterator__ex2g4s.h()) {
     var key = _iterator__ex2g4s.i();
@@ -4102,24 +4155,24 @@ function settle(shop, state, accepted, incoming, cursor, newId) {
       // Inline function 'kotlin.let' call
       var now = outgoing(shop, tmp0_safe_receiver);
       var tmp;
-      if (tmp0_safe_receiver.fh_1 == null || now == null || same(key, now, tmp0_safe_receiver.fh_1)) {
+      if (tmp0_safe_receiver.lh_1 == null || now == null || same(key, now, tmp0_safe_receiver.lh_1)) {
         tmp = pending.k3(key);
       } else {
         // Inline function 'kotlin.collections.set' call
-        var value = new Pending(key, tmp0_safe_receiver.fh_1);
+        var value = new Pending(key, tmp0_safe_receiver.lh_1);
         pending.j3(key, value);
         tmp = Unit_instance;
       }
     }
   }
-  var revs = plus_2(state.zg_1, accepted);
+  var revs = plus_2(state.fh_1, accepted);
   // Inline function 'kotlin.collections.filter' call
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s_0 = incoming.g();
   while (_iterator__ex2g4s_0.h()) {
     var element = _iterator__ex2g4s_0.i();
-    if (!(revs.p1(element.lh_1) === element.mh_1)) {
+    if (!(revs.p1(element.rh_1) === element.sh_1)) {
       destination.f(element);
     }
   }
@@ -4133,10 +4186,10 @@ function settle(shop, state, accepted, incoming, cursor, newId) {
   while (_iterator__ex2g4s_1.h()) {
     var element_0 = _iterator__ex2g4s_1.i();
     // Inline function 'kotlin.collections.plusAssign' call
-    var pair = to(element_0.lh_1, element_0.mh_1);
+    var pair = to(element_0.rh_1, element_0.sh_1);
     destination_0.j3(pair.q9_1, pair.r9_1);
   }
-  return to(received.xh_1, new SyncState(received.yh_1, plus_2(revs, destination_0), cursor));
+  return to(received.di_1, new SyncState(received.ei_1, plus_2(revs, destination_0), cursor));
 }
 function text(_this__u8e3s4) {
   var tmp0_elvis_lhs = (!(_this__u8e3s4 == null) ? typeof _this__u8e3s4 === 'string' : false) ? _this__u8e3s4 : null;
@@ -4149,32 +4202,32 @@ function int(_this__u8e3s4) {
   return numberToInt(isNumber(_this__u8e3s4) ? _this__u8e3s4 : THROW_CCE());
 }
 function doc(_this__u8e3s4) {
-  return mapOf_0(to('name', _this__u8e3s4.uc_1));
+  return mapOf_0(to('name', _this__u8e3s4.ad_1));
 }
 function doc_0(_this__u8e3s4) {
-  return mapOf([to('name', _this__u8e3s4.yd_1), to('group', _this__u8e3s4.zd_1), to('uom', _this__u8e3s4.ae_1), to('price', _this__u8e3s4.be_1), to('image', _this__u8e3s4.ce_1), to('disabled', _this__u8e3s4.de_1)]);
+  return mapOf([to('name', _this__u8e3s4.ee_1), to('group', _this__u8e3s4.fe_1), to('uom', _this__u8e3s4.ge_1), to('price', _this__u8e3s4.he_1), to('image', _this__u8e3s4.ie_1), to('disabled', _this__u8e3s4.je_1)]);
 }
 function doc_1(_this__u8e3s4) {
-  return mapOf([to('type', _this__u8e3s4.ne_1.t1_1), to('network', _this__u8e3s4.oe_1), to('title', _this__u8e3s4.pe_1), to('number', _this__u8e3s4.qe_1), to('disabled', _this__u8e3s4.re_1)]);
+  return mapOf([to('type', _this__u8e3s4.te_1.t1_1), to('network', _this__u8e3s4.ue_1), to('title', _this__u8e3s4.ve_1), to('number', _this__u8e3s4.we_1), to('disabled', _this__u8e3s4.xe_1)]);
 }
 function doc_2(_this__u8e3s4) {
-  return mapOf([to('code', _this__u8e3s4.ze_1), to('qty', _this__u8e3s4.af_1), to('orderPrice', _this__u8e3s4.bf_1), to('sellingPrice', _this__u8e3s4.cf_1), to('at', _this__u8e3s4.df_1), to('owner', _this__u8e3s4.ef_1)]);
+  return mapOf([to('code', _this__u8e3s4.ff_1), to('qty', _this__u8e3s4.gf_1), to('orderPrice', _this__u8e3s4.hf_1), to('sellingPrice', _this__u8e3s4.if_1), to('at', _this__u8e3s4.jf_1), to('owner', _this__u8e3s4.kf_1)]);
 }
 function doc_3(_this__u8e3s4) {
-  return mapOf([to('code', _this__u8e3s4.gf_1), to('qty', _this__u8e3s4.hf_1), to('at', _this__u8e3s4.if_1)]);
+  return mapOf([to('code', _this__u8e3s4.mf_1), to('qty', _this__u8e3s4.nf_1), to('at', _this__u8e3s4.of_1)]);
 }
 function doc_4(_this__u8e3s4) {
-  return mapOf([to('code', _this__u8e3s4.wc_1), to('name', _this__u8e3s4.xc_1), to('uom', _this__u8e3s4.yc_1), to('rate', _this__u8e3s4.zc_1), to('qty', _this__u8e3s4.ad_1)]);
+  return mapOf([to('code', _this__u8e3s4.cd_1), to('name', _this__u8e3s4.dd_1), to('uom', _this__u8e3s4.ed_1), to('rate', _this__u8e3s4.fd_1), to('qty', _this__u8e3s4.gd_1)]);
 }
 function doc_5(_this__u8e3s4) {
-  var tmp = to('customer', _this__u8e3s4.fc_1);
-  var tmp_0 = to('openedAt', _this__u8e3s4.hc_1);
-  var tmp_1 = to('owner', _this__u8e3s4.ic_1);
-  var tmp_2 = to('closedAt', _this__u8e3s4.jc_1);
-  var tmp_3 = to('method', _this__u8e3s4.kc_1);
-  var tmp_4 = to('settledAt', _this__u8e3s4.lc_1);
+  var tmp = to('customer', _this__u8e3s4.lc_1);
+  var tmp_0 = to('openedAt', _this__u8e3s4.nc_1);
+  var tmp_1 = to('owner', _this__u8e3s4.oc_1);
+  var tmp_2 = to('closedAt', _this__u8e3s4.pc_1);
+  var tmp_3 = to('method', _this__u8e3s4.qc_1);
+  var tmp_4 = to('settledAt', _this__u8e3s4.rc_1);
   // Inline function 'kotlin.collections.map' call
-  var this_0 = _this__u8e3s4.gc_1;
+  var this_0 = _this__u8e3s4.mc_1;
   // Inline function 'kotlin.collections.mapTo' call
   var destination = ArrayList_init_$Create$(collectionSizeOrDefault(this_0, 10));
   var _iterator__ex2g4s = this_0.g();
@@ -4225,29 +4278,29 @@ function saleFrom(id, d) {
 }
 function doc_6(_this__u8e3s4, key) {
   var tmp;
-  switch (key.bh_1) {
+  switch (key.hh_1) {
     case 'customer':
-      var tmp1_safe_receiver = _this__u8e3s4.nc_1.p1(key.ch_1);
+      var tmp1_safe_receiver = _this__u8e3s4.tc_1.p1(key.ih_1);
       tmp = tmp1_safe_receiver == null ? null : doc(tmp1_safe_receiver);
       break;
     case 'item':
-      var tmp2_safe_receiver = _this__u8e3s4.oc_1.p1(key.ch_1);
+      var tmp2_safe_receiver = _this__u8e3s4.uc_1.p1(key.ih_1);
       tmp = tmp2_safe_receiver == null ? null : doc_0(tmp2_safe_receiver);
       break;
     case 'sale':
-      var tmp3_safe_receiver = _this__u8e3s4.pc_1.p1(key.ch_1);
+      var tmp3_safe_receiver = _this__u8e3s4.vc_1.p1(key.ih_1);
       tmp = tmp3_safe_receiver == null ? null : doc_5(tmp3_safe_receiver);
       break;
     case 'opening':
-      var tmp4_safe_receiver = _this__u8e3s4.qc_1.p1(key.ch_1);
+      var tmp4_safe_receiver = _this__u8e3s4.wc_1.p1(key.ih_1);
       tmp = tmp4_safe_receiver == null ? null : doc_2(tmp4_safe_receiver);
       break;
     case 'move':
-      var tmp5_safe_receiver = _this__u8e3s4.rc_1.p1(key.ch_1);
+      var tmp5_safe_receiver = _this__u8e3s4.xc_1.p1(key.ih_1);
       tmp = tmp5_safe_receiver == null ? null : doc_3(tmp5_safe_receiver);
       break;
     case 'method':
-      var tmp6_safe_receiver = _this__u8e3s4.sc_1.p1(key.ch_1);
+      var tmp6_safe_receiver = _this__u8e3s4.yc_1.p1(key.ih_1);
       tmp = tmp6_safe_receiver == null ? null : doc_1(tmp6_safe_receiver);
       break;
     default:
@@ -4262,21 +4315,21 @@ function get_isDeleted(_this__u8e3s4) {
 function put(_this__u8e3s4, records) {
   if (records.j())
     return _this__u8e3s4;
-  var customers = toMutableMap(_this__u8e3s4.nc_1);
-  var items = toMutableMap(_this__u8e3s4.oc_1);
-  var sales = toMutableMap(_this__u8e3s4.pc_1);
-  var openings = toMutableMap(_this__u8e3s4.qc_1);
-  var moves = toMutableMap(_this__u8e3s4.rc_1);
-  var methods = toMutableMap(_this__u8e3s4.sc_1);
+  var customers = toMutableMap(_this__u8e3s4.tc_1);
+  var items = toMutableMap(_this__u8e3s4.uc_1);
+  var sales = toMutableMap(_this__u8e3s4.vc_1);
+  var openings = toMutableMap(_this__u8e3s4.wc_1);
+  var moves = toMutableMap(_this__u8e3s4.xc_1);
+  var methods = toMutableMap(_this__u8e3s4.yc_1);
   var _iterator__ex2g4s = records.g();
   $l$loop_0: while (_iterator__ex2g4s.h()) {
     var _destruct__k2r9zo = _iterator__ex2g4s.i();
     var key = _destruct__k2r9zo.v9();
     var d = _destruct__k2r9zo.w9();
-    var id = key.ch_1;
+    var id = key.ih_1;
     if (get_isDeleted(d)) {
       var tmp;
-      switch (key.bh_1) {
+      switch (key.hh_1) {
         case 'customer':
           tmp = customers;
           break;
@@ -4301,11 +4354,11 @@ function put(_this__u8e3s4, records) {
       tmp.k3(id);
       continue $l$loop_0;
     }
-    switch (key.bh_1) {
+    switch (key.hh_1) {
       case 'customer':
         var tmp_0 = text(d.p1('name'));
         var tmp2_safe_receiver = customers.p1(id);
-        var tmp3_elvis_lhs = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.vc_1;
+        var tmp3_elvis_lhs = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.bd_1;
         // Inline function 'kotlin.collections.set' call
 
         var value = new Customer(id, tmp_0, tmp3_elvis_lhs == null ? new Long(0, 0) : tmp3_elvis_lhs);
@@ -4322,7 +4375,7 @@ function put(_this__u8e3s4, records) {
 
         var it = saleFrom(id, d);
         var tmp_1;
-        if (it.gc_1.j()) {
+        if (it.mc_1.j()) {
           tmp_1 = sales.k3(id);
         } else {
           // Inline function 'kotlin.collections.set' call
@@ -4358,26 +4411,26 @@ function changedRecords(old, new_0) {
   // Inline function 'kotlin.collections.buildListInternal' call
   // Inline function 'kotlin.apply' call
   var this_0 = ArrayList_init_$Create$_0();
-  changedRecords$compare(this_0, 'customer', old.nc_1, new_0.nc_1, changedRecords$lambda);
-  changedRecords$compare(this_0, 'item', old.oc_1, new_0.oc_1, changedRecords$lambda_0);
-  changedRecords$compare(this_0, 'method', old.sc_1, new_0.sc_1, changedRecords$lambda_1);
-  changedRecords$compare(this_0, 'opening', old.qc_1, new_0.qc_1, changedRecords$lambda_2);
-  changedRecords$compare(this_0, 'sale', old.pc_1, new_0.pc_1, changedRecords$lambda_3);
-  changedRecords$compare(this_0, 'move', old.rc_1, new_0.rc_1, changedRecords$lambda_4);
+  changedRecords$compare(this_0, 'customer', old.tc_1, new_0.tc_1, changedRecords$lambda);
+  changedRecords$compare(this_0, 'item', old.uc_1, new_0.uc_1, changedRecords$lambda_0);
+  changedRecords$compare(this_0, 'method', old.yc_1, new_0.yc_1, changedRecords$lambda_1);
+  changedRecords$compare(this_0, 'opening', old.wc_1, new_0.wc_1, changedRecords$lambda_2);
+  changedRecords$compare(this_0, 'sale', old.vc_1, new_0.vc_1, changedRecords$lambda_3);
+  changedRecords$compare(this_0, 'move', old.xc_1, new_0.xc_1, changedRecords$lambda_4);
   return this_0.s3();
 }
 function outgoing(shop, pending) {
-  var tmp0_elvis_lhs = doc_6(shop, pending.dh_1);
+  var tmp0_elvis_lhs = doc_6(shop, pending.jh_1);
   var tmp;
   if (tmp0_elvis_lhs == null) {
-    var tmp1_elvis_lhs = pending.fh_1;
-    var tmp2_safe_receiver = tmp1_elvis_lhs == null ? pending.eh_1 : tmp1_elvis_lhs;
+    var tmp1_elvis_lhs = pending.lh_1;
+    var tmp2_safe_receiver = tmp1_elvis_lhs == null ? pending.kh_1 : tmp1_elvis_lhs;
     var tmp_0;
     if (tmp2_safe_receiver == null) {
       tmp_0 = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp_0 = pending.dh_1.bh_1 === 'sale' ? plus_0(tmp2_safe_receiver, to('lines', emptyList())) : tmp2_safe_receiver;
+      tmp_0 = pending.jh_1.hh_1 === 'sale' ? plus_0(tmp2_safe_receiver, to('lines', emptyList())) : tmp2_safe_receiver;
     }
     tmp = tmp_0;
   } else {
@@ -4386,15 +4439,15 @@ function outgoing(shop, pending) {
   return tmp;
 }
 function Received(shop, pending) {
-  this.xh_1 = shop;
-  this.yh_1 = pending;
+  this.di_1 = shop;
+  this.ei_1 = pending;
 }
 protoOf(Received).toString = function () {
-  return 'Received(shop=' + this.xh_1.toString() + ', pending=' + toString(this.yh_1) + ')';
+  return 'Received(shop=' + this.di_1.toString() + ', pending=' + toString(this.ei_1) + ')';
 };
 protoOf(Received).hashCode = function () {
-  var result = this.xh_1.hashCode();
-  result = imul(result, 31) + hashCode(this.yh_1) | 0;
+  var result = this.di_1.hashCode();
+  result = imul(result, 31) + hashCode(this.ei_1) | 0;
   return result;
 };
 protoOf(Received).equals = function (other) {
@@ -4402,9 +4455,9 @@ protoOf(Received).equals = function (other) {
     return true;
   if (!(other instanceof Received))
     return false;
-  if (!this.xh_1.equals(other.xh_1))
+  if (!this.di_1.equals(other.di_1))
     return false;
-  if (!equals(this.yh_1, other.yh_1))
+  if (!equals(this.ei_1, other.ei_1))
     return false;
   return true;
 };
@@ -4418,7 +4471,7 @@ function receive(shop, pending, incoming, newId) {
   var _iterator__ex2g4s = incoming.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    if (get_isDeleted(element.nh_1)) {
+    if (get_isDeleted(element.th_1)) {
       first.f(element);
     } else {
       second.f(element);
@@ -4430,7 +4483,7 @@ function receive(shop, pending, incoming, newId) {
   var _iterator__ex2g4s_0 = there.g();
   $l$loop: while (_iterator__ex2g4s_0.h()) {
     var remote = _iterator__ex2g4s_0.i();
-    var mine = pending.p1(remote.lh_1);
+    var mine = pending.p1(remote.rh_1);
     var tmp;
     if (mine == null) {
       tmp = null;
@@ -4441,36 +4494,36 @@ function receive(shop, pending, incoming, newId) {
     var local = tmp;
     var tmp_0;
     var tmp_1;
-    if (!((mine == null ? null : mine.gh_1) == null)) {
-      tmp_1 = mine.gh_1 == remote.oh_1;
+    if (!((mine == null ? null : mine.mh_1) == null)) {
+      tmp_1 = mine.mh_1 == remote.uh_1;
     } else {
       tmp_1 = false;
     }
     if (tmp_1) {
-      tmp_0 = mine.fh_1;
+      tmp_0 = mine.lh_1;
     } else {
-      tmp_0 = mine == null ? null : mine.eh_1;
+      tmp_0 = mine == null ? null : mine.kh_1;
     }
     var base = tmp_0;
     if (mine == null || local == null) {
       // Inline function 'kotlin.collections.plusAssign' call
-      var element_0 = to(remote.lh_1, remote.nh_1);
+      var element_0 = to(remote.rh_1, remote.th_1);
       puts.f(element_0);
-      left.k3(remote.lh_1);
+      left.k3(remote.rh_1);
       continue $l$loop;
     }
-    var _destruct__k2r9zo_0 = join_0(remote.lh_1, base, local, remote.nh_1, newId);
+    var _destruct__k2r9zo_0 = join_0(remote.rh_1, base, local, remote.th_1, newId);
     var doc = _destruct__k2r9zo_0.v9();
     var extra = _destruct__k2r9zo_0.w9();
     // Inline function 'kotlin.collections.plusAssign' call
-    var element_1 = to(remote.lh_1, doc);
+    var element_1 = to(remote.rh_1, doc);
     puts.f(element_1);
-    if (same(remote.lh_1, doc, remote.nh_1))
-      left.k3(remote.lh_1);
+    if (same(remote.rh_1, doc, remote.th_1))
+      left.k3(remote.rh_1);
     else {
-      var tmp2 = remote.lh_1;
+      var tmp2 = remote.rh_1;
       // Inline function 'kotlin.collections.set' call
-      var value = new Pending(remote.lh_1, remote.nh_1);
+      var value = new Pending(remote.rh_1, remote.th_1);
       left.j3(tmp2, value);
     }
     var _iterator__ex2g4s_1 = extra.g();
@@ -4494,26 +4547,26 @@ function receive(shop, pending, incoming, newId) {
   var _iterator__ex2g4s_2 = sortedWith(deleted, tmp$ret$11).g();
   while (_iterator__ex2g4s_2.h()) {
     var remote_0 = _iterator__ex2g4s_2.i();
-    var key_0 = remote_0.lh_1;
+    var key_0 = remote_0.rh_1;
     var tmp3_safe_receiver = pending.p1(key_0);
     var tmp_3;
     if (tmp3_safe_receiver == null) {
       tmp_3 = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp_3 = !(tmp3_safe_receiver.gh_1 == null) && tmp3_safe_receiver.gh_1 == remote_0.oh_1 ? tmp3_safe_receiver.fh_1 : tmp3_safe_receiver.eh_1;
+      tmp_3 = !(tmp3_safe_receiver.mh_1 == null) && tmp3_safe_receiver.mh_1 == remote_0.uh_1 ? tmp3_safe_receiver.lh_1 : tmp3_safe_receiver.kh_1;
     }
     var base_0 = tmp_3;
     var local_0 = doc_6(next, key_0);
     var tmp_4;
     if (!(local_0 == null)) {
       var tmp_5;
-      switch (key_0.bh_1) {
+      switch (key_0.hh_1) {
         case 'sale':
           tmp_5 = (!(base_0 == null) && !same(key_0, local_0, base_0));
           break;
         case 'customer':
-          var tmp0 = next.pc_1.r1();
+          var tmp0 = next.vc_1.r1();
           var tmp$ret$14;
           $l$block_0: {
             // Inline function 'kotlin.collections.any' call
@@ -4530,7 +4583,7 @@ function receive(shop, pending, incoming, newId) {
             var _iterator__ex2g4s_3 = tmp0.g();
             while (_iterator__ex2g4s_3.h()) {
               var element_3 = _iterator__ex2g4s_3.i();
-              if (element_3.fc_1 === key_0.ch_1) {
+              if (element_3.lc_1 === key_0.ih_1) {
                 tmp$ret$14 = true;
                 break $l$block_0;
               }
@@ -4541,7 +4594,7 @@ function receive(shop, pending, incoming, newId) {
           tmp_5 = tmp$ret$14;
           break;
         case 'item':
-          var tmp0_0 = next.pc_1.r1();
+          var tmp0_0 = next.vc_1.r1();
           var tmp$ret$16;
           $l$block_4: {
             // Inline function 'kotlin.collections.any' call
@@ -4558,7 +4611,7 @@ function receive(shop, pending, incoming, newId) {
             var _iterator__ex2g4s_4 = tmp0_0.g();
             while (_iterator__ex2g4s_4.h()) {
               var element_4 = _iterator__ex2g4s_4.i();
-              var tmp0_1 = element_4.gc_1;
+              var tmp0_1 = element_4.mc_1;
               var tmp$ret$18;
               $l$block_3: {
                 // Inline function 'kotlin.collections.any' call
@@ -4575,7 +4628,7 @@ function receive(shop, pending, incoming, newId) {
                 var _iterator__ex2g4s_5 = tmp0_1.g();
                 while (_iterator__ex2g4s_5.h()) {
                   var element_5 = _iterator__ex2g4s_5.i();
-                  if (element_5.wc_1 === key_0.ch_1) {
+                  if (element_5.cd_1 === key_0.ih_1) {
                     tmp$ret$18 = true;
                     break $l$block_3;
                   }
@@ -4593,7 +4646,7 @@ function receive(shop, pending, incoming, newId) {
           tmp_5 = tmp$ret$16;
           break;
         case 'method':
-          var tmp0_2 = next.pc_1.r1();
+          var tmp0_2 = next.vc_1.r1();
           var tmp$ret$20;
           $l$block_6: {
             // Inline function 'kotlin.collections.any' call
@@ -4610,7 +4663,7 @@ function receive(shop, pending, incoming, newId) {
             var _iterator__ex2g4s_6 = tmp0_2.g();
             while (_iterator__ex2g4s_6.h()) {
               var element_6 = _iterator__ex2g4s_6.i();
-              if (element_6.kc_1 === key_0.ch_1) {
+              if (element_6.qc_1 === key_0.ih_1) {
                 tmp$ret$20 = true;
                 break $l$block_6;
               }
@@ -4631,35 +4684,35 @@ function receive(shop, pending, incoming, newId) {
     var stays = tmp_4;
     if (stays) {
       // Inline function 'kotlin.collections.set' call
-      var value_1 = new Pending(key_0, remote_0.nh_1);
+      var value_1 = new Pending(key_0, remote_0.th_1);
       left.j3(key_0, value_1);
     } else {
       left.k3(key_0);
-      next = put(next, listOf_0(to(key_0, remote_0.nh_1)));
+      next = put(next, listOf_0(to(key_0, remote_0.th_1)));
     }
   }
   return new Received(next, left);
 }
 function same(key, a, b) {
-  return key.bh_1 === 'sale' ? saleFrom(key.ch_1, a).equals(saleFrom(key.ch_1, b)) : put(new Shop(), listOf_0(to(key, a))).equals(put(new Shop(), listOf_0(to(key, b))));
+  return key.hh_1 === 'sale' ? saleFrom(key.ih_1, a).equals(saleFrom(key.ih_1, b)) : put(new Shop(), listOf_0(to(key, a))).equals(put(new Shop(), listOf_0(to(key, b))));
 }
 function Joined(doc, extra) {
   extra = extra === VOID ? emptyList() : extra;
-  this.zh_1 = doc;
-  this.ai_1 = extra;
+  this.fi_1 = doc;
+  this.gi_1 = extra;
 }
 protoOf(Joined).v9 = function () {
-  return this.zh_1;
+  return this.fi_1;
 };
 protoOf(Joined).w9 = function () {
-  return this.ai_1;
+  return this.gi_1;
 };
 protoOf(Joined).toString = function () {
-  return 'Joined(doc=' + toString(this.zh_1) + ', extra=' + toString(this.ai_1) + ')';
+  return 'Joined(doc=' + toString(this.fi_1) + ', extra=' + toString(this.gi_1) + ')';
 };
 protoOf(Joined).hashCode = function () {
-  var result = hashCode(this.zh_1);
-  result = imul(result, 31) + hashCode(this.ai_1) | 0;
+  var result = hashCode(this.fi_1);
+  result = imul(result, 31) + hashCode(this.gi_1) | 0;
   return result;
 };
 protoOf(Joined).equals = function (other) {
@@ -4667,25 +4720,25 @@ protoOf(Joined).equals = function (other) {
     return true;
   if (!(other instanceof Joined))
     return false;
-  if (!equals(this.zh_1, other.zh_1))
+  if (!equals(this.fi_1, other.fi_1))
     return false;
-  if (!equals(this.ai_1, other.ai_1))
+  if (!equals(this.gi_1, other.gi_1))
     return false;
   return true;
 };
 function join_0(key, base, local, remote, newId) {
   var tmp;
-  switch (key.bh_1) {
+  switch (key.hh_1) {
     case 'sale':
       var tmp_0;
       if (base == null) {
         tmp_0 = null;
       } else {
         // Inline function 'kotlin.let' call
-        tmp_0 = saleFrom(key.ch_1, base);
+        tmp_0 = saleFrom(key.ih_1, base);
       }
 
-      tmp = joinSale(key.ch_1, tmp_0, saleFrom(key.ch_1, local), saleFrom(key.ch_1, remote), newId);
+      tmp = joinSale(key.ih_1, tmp_0, saleFrom(key.ih_1, local), saleFrom(key.ih_1, remote), newId);
       break;
     case 'opening':
     case 'move':
@@ -4746,19 +4799,19 @@ function join_0(key, base, local, remote, newId) {
   return tmp;
 }
 function joinUnrelated(local, remote) {
-  if (!local.ve() || !remote.ve())
-    return new Joined(doc_5(remote.ve() ? local : remote));
-  var mine = quantities(local.gc_1);
-  var theirs = quantities(remote.gc_1);
+  if (!local.bf() || !remote.bf())
+    return new Joined(doc_5(remote.bf() ? local : remote));
+  var mine = quantities(local.mc_1);
+  var theirs = quantities(remote.mc_1);
   // Inline function 'kotlin.collections.associateBy' call
-  var this_0 = plus(remote.gc_1, local.gc_1);
+  var this_0 = plus(remote.mc_1, local.mc_1);
   var capacity = coerceAtLeast(mapCapacity(collectionSizeOrDefault(this_0, 10)), 16);
   // Inline function 'kotlin.collections.associateByTo' call
   var destination = LinkedHashMap_init_$Create$_0(capacity);
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var tmp$ret$2 = to(element.wc_1, element.zc_1);
+    var tmp$ret$2 = to(element.cd_1, element.fd_1);
     destination.j3(tmp$ret$2, element);
   }
   var names = destination;
@@ -4779,10 +4832,10 @@ function joinUnrelated(local, remote) {
     // Inline function 'kotlin.comparisons.maxOf' call
     var b = tmp1_elvis_lhs == null ? 0 : tmp1_elvis_lhs;
     var tmp$ret$9 = Math.max(tmp0, b);
-    var tmp$ret$6 = it.he(VOID, VOID, VOID, VOID, tmp$ret$9);
+    var tmp$ret$6 = it.ne(VOID, VOID, VOID, VOID, tmp$ret$9);
     destination_0.f(tmp$ret$6);
   }
-  return new Joined(doc_5(remote.xe(VOID, VOID, destination_0)));
+  return new Joined(doc_5(remote.df(VOID, VOID, destination_0)));
 }
 function quantities(lines) {
   // Inline function 'kotlin.collections.groupBy' call
@@ -4791,7 +4844,7 @@ function quantities(lines) {
   var _iterator__ex2g4s = lines.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var key = to(element.wc_1, element.zc_1);
+    var key = to(element.cd_1, element.fd_1);
     // Inline function 'kotlin.collections.getOrPut' call
     var value = destination.p1(key);
     var tmp;
@@ -4821,7 +4874,7 @@ function quantities(lines) {
     while (_iterator__ex2g4s_1.h()) {
       var element_1 = _iterator__ex2g4s_1.i();
       var tmp_1 = sum;
-      sum = tmp_1 + element_1.ad_1 | 0;
+      sum = tmp_1 + element_1.gd_1 | 0;
     }
     var tmp$ret$9 = sum;
     destination_0.j3(tmp_0, tmp$ret$9);
@@ -4864,26 +4917,26 @@ function joinSale(id, base, local, remote, newId) {
   var remoteChangedState = !joinSale$state(remote).equals(joinSale$state(start));
   var winner = localChangedState && !remoteChangedState ? local : remote;
   var other = winner === local ? remote : local;
-  var customer = !(local.fc_1 === start.fc_1) ? local.fc_1 : remote.fc_1;
+  var customer = !(local.lc_1 === start.lc_1) ? local.lc_1 : remote.lc_1;
   // Inline function 'kotlin.collections.associateBy' call
-  var this_0 = plus(plus(local.gc_1, remote.gc_1), start.gc_1);
+  var this_0 = plus(plus(local.mc_1, remote.mc_1), start.mc_1);
   var capacity = coerceAtLeast(mapCapacity(collectionSizeOrDefault(this_0, 10)), 16);
   // Inline function 'kotlin.collections.associateByTo' call
   var destination = LinkedHashMap_init_$Create$_0(capacity);
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var tmp$ret$2 = to(element.wc_1, element.zc_1);
+    var tmp$ret$2 = to(element.cd_1, element.fd_1);
     destination.j3(tmp$ret$2, element);
   }
   var names = destination;
-  var change = difference(start.gc_1, other.gc_1);
+  var change = difference(start.mc_1, other.mc_1);
   // Inline function 'kotlin.collections.mutableListOf' call
   var extra = ArrayList_init_$Create$_0();
   var lines;
   var leftOver;
-  if (winner.ve()) {
-    var sum = toMutableMap(quantities(winner.gc_1));
+  if (winner.bf()) {
+    var sum = toMutableMap(quantities(winner.mc_1));
     // Inline function 'kotlin.collections.iterator' call
     var _iterator__ex2g4s_0 = change.s1().g();
     while (_iterator__ex2g4s_0.h()) {
@@ -4918,7 +4971,7 @@ function joinSale(id, base, local, remote, newId) {
       var line_0 = item.l1();
       // Inline function 'kotlin.collections.component2' call
       var qty_0 = item.m1();
-      var tmp$ret$14 = getValue(names, line_0).he(VOID, VOID, VOID, VOID, qty_0);
+      var tmp$ret$14 = getValue(names, line_0).ne(VOID, VOID, VOID, VOID, qty_0);
       destination_0.f(tmp$ret$14);
     }
     lines = destination_0;
@@ -4934,7 +4987,7 @@ function joinSale(id, base, local, remote, newId) {
     }
     leftOver = result_0;
   } else {
-    lines = winner.gc_1;
+    lines = winner.mc_1;
     // Inline function 'kotlin.collections.filterValues' call
     var result_1 = LinkedHashMap_init_$Create$();
     // Inline function 'kotlin.collections.iterator' call
@@ -4967,7 +5020,7 @@ function joinSale(id, base, local, remote, newId) {
       var line_1 = item_0.l1();
       // Inline function 'kotlin.collections.component2' call
       var qty_1 = item_0.m1();
-      var tmp$ret$29 = getValue(names, line_1).he(VOID, VOID, VOID, VOID, qty_1);
+      var tmp$ret$29 = getValue(names, line_1).ne(VOID, VOID, VOID, VOID, qty_1);
       destination_1.f(tmp$ret$29);
     }
     var more = destination_1;
@@ -4976,7 +5029,7 @@ function joinSale(id, base, local, remote, newId) {
       // Inline function 'kotlin.let' call
       var it = 'S-' + newId();
       // Inline function 'kotlin.collections.plusAssign' call
-      var element_0 = to(new Key('sale', it), doc_5(other.xe(it, customer, more)));
+      var element_0 = to(new Key('sale', it), doc_5(other.df(it, customer, more)));
       extra.f(element_0);
     }
   }
@@ -4991,29 +5044,29 @@ function joinSale(id, base, local, remote, newId) {
     // Inline function 'kotlin.let' call
     var it_0 = newId();
     var tmp = new Key('move', it_0);
-    var tmp0 = local.hc_1;
+    var tmp0 = local.nc_1;
     // Inline function 'kotlin.comparisons.maxOf' call
-    var b = remote.hc_1;
+    var b = remote.nc_1;
     var tmp$ret$41 = compare(tmp0, b) >= 0 ? tmp0 : b;
     // Inline function 'kotlin.collections.plusAssign' call
     var element_1 = to(tmp, doc_3(new Move(it_0, line_2.q9_1, qty_2, tmp$ret$41)));
     extra.f(element_1);
   }
-  var tmp1_openedAt = remote.hc_1;
-  var tmp2_owner = remote.ic_1;
-  return new Joined(doc_5(winner.xe(id, customer, lines, tmp1_openedAt, tmp2_owner)), extra);
+  var tmp1_openedAt = remote.nc_1;
+  var tmp2_owner = remote.oc_1;
+  return new Joined(doc_5(winner.df(id, customer, lines, tmp1_openedAt, tmp2_owner)), extra);
 }
 function sam$kotlin_Comparator$0_9(function_0) {
-  this.bi_1 = function_0;
+  this.hi_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0_9).c9 = function (a, b) {
-  return this.bi_1(a, b);
+  return this.hi_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_9).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_9).d2 = function () {
-  return this.bi_1;
+  return this.hi_1;
 };
 protoOf(sam$kotlin_Comparator$0_9).equals = function (other) {
   var tmp;
@@ -5094,16 +5147,16 @@ function changedRecords$lambda_4(it) {
 }
 function receive$lambda(a, b) {
   // Inline function 'kotlin.comparisons.compareValuesBy' call
-  var tmp = b.lh_1.bh_1 === 'sale';
-  var tmp$ret$2 = a.lh_1.bh_1 === 'sale';
+  var tmp = b.rh_1.hh_1 === 'sale';
+  var tmp$ret$2 = a.rh_1.hh_1 === 'sale';
   return compareValues(tmp, tmp$ret$2);
 }
 function joinSale$state(s) {
-  return new Triple(s.jc_1, s.kc_1, s.lc_1);
+  return new Triple(s.pc_1, s.qc_1, s.rc_1);
 }
 function SyncState$hasSale$ref(p0) {
   return constructCallableReference(function (p0_0) {
-    return p0.th(p0_0);
+    return p0.zh(p0_0);
   }, 1, 0, 0, 'hasSale', [p0]);
 }
 function await_0(_this__u8e3s4, $completion) {
@@ -5121,7 +5174,7 @@ function launch(onError, block) {
 function Db$lambda(this$0) {
   return function (event) {
     var tmp = event.data.id;
-    var _destruct__k2r9zo = ensureNotNull(this$0.di_1.k3((!(tmp == null) ? typeof tmp === 'number' : false) ? tmp : THROW_CCE()));
+    var _destruct__k2r9zo = ensureNotNull(this$0.ji_1.k3((!(tmp == null) ? typeof tmp === 'number' : false) ? tmp : THROW_CCE()));
     var ok = _destruct__k2r9zo.v9();
     var fail = _destruct__k2r9zo.w9();
     var tmp_0;
@@ -5138,8 +5191,8 @@ function Db$lambda_0(this$0) {
   return function (event) {
     var error = Exception_init_$Create$('Storage did not start: ' + event.message);
     // Inline function 'kotlin.also' call
-    var this_0 = toList_0(this$0.di_1.r1());
-    this$0.di_1.m2();
+    var this_0 = toList_0(this$0.ji_1.r1());
+    this$0.ji_1.m2();
     // Inline function 'kotlin.collections.forEach' call
     var _iterator__ex2g4s = this_0.g();
     while (_iterator__ex2g4s.h()) {
@@ -5163,7 +5216,7 @@ function Db$run$lambda$lambda_0($fail) {
 }
 function Db$run$lambda(this$0, $id, $list) {
   return function (ok, fail) {
-    var tmp0 = this$0.di_1;
+    var tmp0 = this$0.ji_1;
     var tmp2 = $id;
     var tmp = Db$run$lambda$lambda(ok);
     // Inline function 'kotlin.collections.set' call
@@ -5172,14 +5225,14 @@ function Db$run$lambda(this$0, $id, $list) {
     var message = {};
     message.id = $id;
     message.statements = $list;
-    this$0.ci_1.postMessage(message);
+    this$0.ii_1.postMessage(message);
     return Unit_instance;
   };
 }
 function $runCOROUTINE$(_this__u8e3s4, statements, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.ni_1 = _this__u8e3s4;
-  this.oi_1 = statements;
+  this.ti_1 = _this__u8e3s4;
+  this.ui_1 = statements;
 }
 protoOf($runCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -5189,15 +5242,15 @@ protoOf($runCOROUTINE$).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 2;
-          var _unary__edvuaz = this.ni_1.ei_1;
-          this.ni_1.ei_1 = _unary__edvuaz + 1 | 0;
+          var _unary__edvuaz = this.ti_1.ki_1;
+          this.ti_1.ki_1 = _unary__edvuaz + 1 | 0;
           var id = _unary__edvuaz;
-          var this_0 = this.oi_1;
+          var this_0 = this.ui_1;
           var destination = ArrayList_init_$Create$(collectionSizeOrDefault(this_0, 10));
           var _iterator__ex2g4s = this_0.g();
           while (_iterator__ex2g4s.h()) {
             var item = _iterator__ex2g4s.i();
-            var this_1 = item.xg_1;
+            var this_1 = item.dh_1;
             var destination_0 = ArrayList_init_$Create$(collectionSizeOrDefault(this_1, 10));
             var _iterator__ex2g4s_0 = this_1.g();
             while (_iterator__ex2g4s_0.h()) {
@@ -5210,13 +5263,13 @@ protoOf($runCOROUTINE$).j7 = function () {
               }
               destination_0.f(tmp_0);
             }
-            var this_2 = [item.wg_1, copyToArray(destination_0)];
+            var this_2 = [item.ch_1, copyToArray(destination_0)];
             destination.f(this_2);
           }
 
           var list = copyToArray(destination);
           this.b7_1 = 1;
-          suspendResult = await_0(new Promise(Db$run$lambda(this.ni_1, id, list)), this);
+          suspendResult = await_0(new Promise(Db$run$lambda(this.ti_1, id, list)), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -5257,15 +5310,15 @@ protoOf($runCOROUTINE$).j7 = function () {
    while (true);
 };
 function Db() {
-  this.ci_1 = new Worker('/pos/db-worker.js', {type: 'module'});
+  this.ii_1 = new Worker('/pos/db-worker.js', {type: 'module'});
   var tmp = this;
   // Inline function 'kotlin.collections.mutableMapOf' call
-  tmp.di_1 = LinkedHashMap_init_$Create$();
-  this.ei_1 = 0;
-  this.ci_1.onmessage = Db$lambda(this);
-  this.ci_1.onerror = Db$lambda_0(this);
+  tmp.ji_1 = LinkedHashMap_init_$Create$();
+  this.ki_1 = 0;
+  this.ii_1.onmessage = Db$lambda(this);
+  this.ii_1.onerror = Db$lambda_0(this);
 }
-protoOf(Db).pi = function (statements, $completion) {
+protoOf(Db).vi = function (statements, $completion) {
   var tmp = new $runCOROUTINE$(this, statements, $completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
@@ -5292,11 +5345,11 @@ function await$lambda_0($c) {
   };
 }
 function launch$$inlined$Continuation$1($context, $onError) {
-  this.qi_1 = $context;
-  this.ri_1 = $onError;
+  this.wi_1 = $context;
+  this.xi_1 = $onError;
 }
 protoOf(launch$$inlined$Continuation$1).h7 = function () {
-  return this.qi_1;
+  return this.wi_1;
 };
 protoOf(launch$$inlined$Continuation$1).i7 = function (result) {
   var tmp0_safe_receiver = Result__exceptionOrNull_impl_p6xea9(result);
@@ -5304,7 +5357,7 @@ protoOf(launch$$inlined$Continuation$1).i7 = function (result) {
     null;
   else {
     // Inline function 'kotlin.let' call
-    this.ri_1(tmp0_safe_receiver);
+    this.xi_1(tmp0_safe_receiver);
   }
   return Unit_instance;
 };
@@ -5559,8 +5612,8 @@ function saveFile$lambda($url) {
 }
 function $hashPinCOROUTINE$(pin, salt, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.aj_1 = pin;
-  this.bj_1 = salt;
+  this.gj_1 = pin;
+  this.hj_1 = salt;
 }
 protoOf($hashPinCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -5570,9 +5623,9 @@ protoOf($hashPinCOROUTINE$).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 3;
-          this.cj_1 = new TextEncoder();
+          this.ij_1 = new TextEncoder();
           this.b7_1 = 1;
-          var tmp_0 = this.cj_1.encode(this.aj_1);
+          var tmp_0 = this.ij_1.encode(this.gj_1);
           var this_0 = ['deriveBits'];
           var tmp_1 = get_crypto().subtle.importKey('raw', tmp_0, 'PBKDF2', false, this_0);
           suspendResult = await_0(tmp_1 instanceof Promise ? tmp_1 : THROW_CCE(), this);
@@ -5584,7 +5637,7 @@ protoOf($hashPinCOROUTINE$).j7 = function () {
         case 1:
           var key = suspendResult;
           var how = {name: 'PBKDF2', hash: 'SHA-256', iterations: 200000};
-          how.salt = this.cj_1.encode(this.bj_1);
+          how.salt = this.ij_1.encode(this.hj_1);
           this.b7_1 = 2;
           var tmp_2 = get_crypto().subtle.deriveBits(how, key, 256);
           suspendResult = await_0(tmp_2 instanceof Promise ? tmp_2 : THROW_CCE(), this);
@@ -5612,7 +5665,7 @@ protoOf($hashPinCOROUTINE$).j7 = function () {
 };
 function $thumbnailCOROUTINE$(file, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.lj_1 = file;
+  this.rj_1 = file;
 }
 protoOf($thumbnailCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -5623,7 +5676,7 @@ protoOf($thumbnailCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          var tmp_0 = window.createImageBitmap(this.lj_1);
+          var tmp_0 = window.createImageBitmap(this.rj_1);
           suspendResult = await_0(tmp_0 instanceof Promise ? tmp_0 : THROW_CCE(), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
@@ -5664,8 +5717,8 @@ protoOf($thumbnailCOROUTINE$).j7 = function () {
 };
 function $sendTextCOROUTINE$(name, text, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.uj_1 = name;
-  this.vj_1 = text;
+  this.ak_1 = name;
+  this.bk_1 = text;
 }
 protoOf($sendTextCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -5676,10 +5729,10 @@ protoOf($sendTextCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 8;
           var tmp_0 = this;
-          tmp_0.yj_1 = window.navigator;
-          if (this.yj_1.share == undefined) {
+          tmp_0.ek_1 = window.navigator;
+          if (this.ek_1.share == undefined) {
             this.b7_1 = 7;
-            suspendResult = saveFile(this.uj_1, 'text/plain', this.vj_1, this);
+            suspendResult = saveFile(this.ak_1, 'text/plain', this.bk_1, this);
             if (suspendResult === get_COROUTINE_SUSPENDED()) {
               return suspendResult;
             }
@@ -5691,10 +5744,10 @@ protoOf($sendTextCOROUTINE$).j7 = function () {
 
         case 1:
           var share = {};
-          share.text = this.vj_1;
+          share.text = this.bk_1;
           this.c7_1 = 3;
           this.b7_1 = 2;
-          var tmp_1 = this.yj_1.share(share);
+          var tmp_1 = this.ek_1.share(share);
           suspendResult = await_0(tmp_1 instanceof Promise ? tmp_1 : THROW_CCE(), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
@@ -5702,7 +5755,7 @@ protoOf($sendTextCOROUTINE$).j7 = function () {
 
           continue $sm;
         case 2:
-          this.wj_1 = true;
+          this.ck_1 = true;
           this.c7_1 = 8;
           this.b7_1 = 6;
           continue $sm;
@@ -5712,12 +5765,12 @@ protoOf($sendTextCOROUTINE$).j7 = function () {
           if (tmp_2 instanceof Error) {
             var e = this.e7_1;
             if (e.name == 'AbortError') {
-              this.xj_1 = false;
+              this.dk_1 = false;
               this.b7_1 = 5;
               continue $sm;
             } else {
               this.b7_1 = 4;
-              suspendResult = saveFile(this.uj_1, 'text/plain', this.vj_1, this);
+              suspendResult = saveFile(this.ak_1, 'text/plain', this.bk_1, this);
               if (suspendResult === get_COROUTINE_SUSPENDED()) {
                 return suspendResult;
               }
@@ -5728,16 +5781,16 @@ protoOf($sendTextCOROUTINE$).j7 = function () {
           }
 
         case 4:
-          this.xj_1 = suspendResult;
+          this.dk_1 = suspendResult;
           this.b7_1 = 5;
           continue $sm;
         case 5:
-          this.wj_1 = this.xj_1;
+          this.ck_1 = this.dk_1;
           this.b7_1 = 6;
           continue $sm;
         case 6:
           this.c7_1 = 8;
-          return this.wj_1;
+          return this.ck_1;
         case 7:
           return suspendResult;
         case 8:
@@ -5756,9 +5809,9 @@ protoOf($sendTextCOROUTINE$).j7 = function () {
 };
 function $saveFileCOROUTINE$(name, type, content, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.hk_1 = name;
-  this.ik_1 = type;
-  this.jk_1 = content;
+  this.nk_1 = name;
+  this.ok_1 = type;
+  this.pk_1 = content;
 }
 protoOf($saveFileCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -5768,8 +5821,8 @@ protoOf($saveFileCOROUTINE$).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 5;
-          this.kk_1 = new File([this.jk_1], this.hk_1, {type: this.ik_1});
-          var share = {files: [this.kk_1]};
+          this.qk_1 = new File([this.pk_1], this.nk_1, {type: this.ok_1});
+          var share = {files: [this.qk_1]};
           var nav = window.navigator;
           var tmp_0;
           if (nav.canShare != undefined) {
@@ -5813,12 +5866,12 @@ protoOf($saveFileCOROUTINE$).j7 = function () {
           this.b7_1 = 4;
           continue $sm;
         case 4:
-          var tmp_4 = URL.createObjectURL(this.kk_1);
+          var tmp_4 = URL.createObjectURL(this.qk_1);
           var url = (!(tmp_4 == null) ? typeof tmp_4 === 'string' : false) ? tmp_4 : THROW_CCE();
           var tmp_5 = document.createElement('a');
           var a = tmp_5 instanceof HTMLAnchorElement ? tmp_5 : THROW_CCE();
           a.href = url;
-          a.download = this.hk_1;
+          a.download = this.nk_1;
           a.click();
           var tmp_6 = window;
           tmp_6.setTimeout(saveFile$lambda(url), 10000);
@@ -5969,6 +6022,20 @@ function get_rules() {
   return rules;
 }
 var rules;
+function get_counts() {
+  _init_properties_Main_kt__xi25uv();
+  return counts;
+}
+var counts;
+function set_counting(_set____db54di) {
+  _init_properties_Main_kt__xi25uv();
+  counting = _set____db54di;
+}
+function get_counting() {
+  _init_properties_Main_kt__xi25uv();
+  return counting;
+}
+var counting;
 function set_sync(_set____db54di) {
   _init_properties_Main_kt__xi25uv();
   sync = _set____db54di;
@@ -6084,29 +6151,29 @@ function get_reportDay() {
 }
 var reportDay;
 function User(id, name, salt, pinHash) {
-  this.lk_1 = id;
-  this.mk_1 = name;
-  this.nk_1 = salt;
-  this.ok_1 = pinHash;
+  this.rk_1 = id;
+  this.sk_1 = name;
+  this.tk_1 = salt;
+  this.uk_1 = pinHash;
 }
-protoOf(User).pk = function (id, name, salt, pinHash) {
+protoOf(User).vk = function (id, name, salt, pinHash) {
   return new User(id, name, salt, pinHash);
 };
-protoOf(User).qk = function (id, name, salt, pinHash, $super) {
-  id = id === VOID ? this.lk_1 : id;
-  name = name === VOID ? this.mk_1 : name;
-  salt = salt === VOID ? this.nk_1 : salt;
-  pinHash = pinHash === VOID ? this.ok_1 : pinHash;
-  return $super === VOID ? this.pk(id, name, salt, pinHash) : $super.pk.call(this, id, name, salt, pinHash);
+protoOf(User).wk = function (id, name, salt, pinHash, $super) {
+  id = id === VOID ? this.rk_1 : id;
+  name = name === VOID ? this.sk_1 : name;
+  salt = salt === VOID ? this.tk_1 : salt;
+  pinHash = pinHash === VOID ? this.uk_1 : pinHash;
+  return $super === VOID ? this.vk(id, name, salt, pinHash) : $super.vk.call(this, id, name, salt, pinHash);
 };
 protoOf(User).toString = function () {
-  return 'User(id=' + this.lk_1 + ', name=' + this.mk_1 + ', salt=' + this.nk_1 + ', pinHash=' + this.ok_1 + ')';
+  return 'User(id=' + this.rk_1 + ', name=' + this.sk_1 + ', salt=' + this.tk_1 + ', pinHash=' + this.uk_1 + ')';
 };
 protoOf(User).hashCode = function () {
-  var result = getStringHashCode(this.lk_1);
-  result = imul(result, 31) + getStringHashCode(this.mk_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.nk_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.ok_1) | 0;
+  var result = getStringHashCode(this.rk_1);
+  result = imul(result, 31) + getStringHashCode(this.sk_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.tk_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.uk_1) | 0;
   return result;
 };
 protoOf(User).equals = function (other) {
@@ -6114,13 +6181,13 @@ protoOf(User).equals = function (other) {
     return true;
   if (!(other instanceof User))
     return false;
-  if (!(this.lk_1 === other.lk_1))
+  if (!(this.rk_1 === other.rk_1))
     return false;
-  if (!(this.mk_1 === other.mk_1))
+  if (!(this.sk_1 === other.sk_1))
     return false;
-  if (!(this.nk_1 === other.nk_1))
+  if (!(this.tk_1 === other.tk_1))
     return false;
-  if (!(this.ok_1 === other.ok_1))
+  if (!(this.uk_1 === other.uk_1))
     return false;
   return true;
 };
@@ -6151,7 +6218,7 @@ function Tab_initEntries() {
 var $ENTRIES_0;
 function Tab(name, ordinal, label) {
   Enum.call(this, name, ordinal);
-  this.tk_1 = label;
+  this.zk_1 = label;
 }
 function get_root() {
   _init_properties_Main_kt__xi25uv();
@@ -6224,7 +6291,7 @@ function stamp() {
   var tmp = newId();
   var tmp_0 = numberToLong(Date.now());
   var tmp0_safe_receiver = get_user();
-  var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.mk_1;
+  var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.sk_1;
   return new Stamp(tmp, tmp_0, tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs);
 }
 function save(next, $completion) {
@@ -6239,6 +6306,55 @@ function store(next, state, more, $completion) {
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
+}
+function note(what) {
+  _init_properties_Main_kt__xi25uv();
+  if (!(get_team() == null) && get_rules().mb_1.rb_1) {
+    var tmp0 = get_counts();
+    var tmp0_elvis_lhs = get_counts().p1(what);
+    // Inline function 'kotlin.collections.set' call
+    var value = (tmp0_elvis_lhs == null ? 0 : tmp0_elvis_lhs) + 1 | 0;
+    tmp0.j3(what, value);
+  }
+}
+function use() {
+  _init_properties_Main_kt__xi25uv();
+  if (!get_rules().mb_1.rb_1) {
+    get_counts().m2();
+    set_counting(emptyMap());
+    return null;
+  }
+  // Inline function 'kotlin.collections.filterValues' call
+  var this_0 = get_counts();
+  var result = LinkedHashMap_init_$Create$();
+  // Inline function 'kotlin.collections.iterator' call
+  var _iterator__ex2g4s = this_0.s1().g();
+  while (_iterator__ex2g4s.h()) {
+    var entry = _iterator__ex2g4s.i();
+    if (entry.m1() > 0) {
+      result.j3(entry.l1(), entry.m1());
+    }
+  }
+  set_counting(result);
+  if (get_counting().j())
+    return null;
+  var agent = window.navigator.userAgent;
+  var tmp0 = listOf(['iPhone', 'iPad', 'Android']);
+  var tmp$ret$3;
+  $l$block: {
+    // Inline function 'kotlin.collections.firstOrNull' call
+    var _iterator__ex2g4s_0 = tmp0.g();
+    while (_iterator__ex2g4s_0.h()) {
+      var element = _iterator__ex2g4s_0.i();
+      if (contains_0(agent, element)) {
+        tmp$ret$3 = element;
+        break $l$block;
+      }
+    }
+    tmp$ret$3 = null;
+  }
+  var tmp0_elvis_lhs = tmp$ret$3;
+  return mapOf([to('device', tmp0_elvis_lhs == null ? 'Other' : tmp0_elvis_lhs), to('version', '0.7.0'), to('counts', get_counting())]);
 }
 function setRules(new_0, $completion) {
   var tmp = new $setRulesCOROUTINE$(new_0, $completion);
@@ -6384,7 +6500,7 @@ function render() {
   _init_properties_Main_kt__xi25uv();
   set_stale(false);
   set_own(false);
-  var tmp0 = get_shop().nc_1;
+  var tmp0 = get_shop().tc_1;
   // Inline function 'kotlin.collections.contains' call
   // Inline function 'kotlin.collections.containsKey' call
   var key = get_customerId();
@@ -6470,6 +6586,10 @@ function render() {
       tmp2_safe_receiver.scrollTop = at.r9_1;
     }
   }
+  if (get_rules().mb_1.ob_1) {
+    var tmp_3 = window;
+    tmp_3.setTimeout(render$lambda_0, 300);
+  }
 }
 function header(title, build) {
   var tmp;
@@ -6517,7 +6637,7 @@ function setPin(old, pin, $completion) {
 }
 function editUser(who) {
   _init_properties_Main_kt__xi25uv();
-  return sheet(who.mk_1, editUser$lambda(who));
+  return sheet(who.sk_1, editUser$lambda(who));
 }
 function get_inIphoneBrowser() {
   _init_properties_Main_kt__xi25uv();
@@ -6538,7 +6658,7 @@ function lock() {
     var _iterator__ex2g4s = tmp0.g();
     while (_iterator__ex2g4s.h()) {
       var element = _iterator__ex2g4s.i();
-      if (element.lk_1 === get_lockName()) {
+      if (element.rk_1 === get_lockName()) {
         tmp$ret$0 = element;
         break $l$block;
       }
@@ -6552,23 +6672,23 @@ function lock() {
   el(tmp, 'main', 'center', VOID, lock$lambda(who));
 }
 function Pad(dots) {
-  this.jp_1 = dots;
-  this.kp_1 = '';
+  this.pp_1 = dots;
+  this.qp_1 = '';
 }
-protoOf(Pad).lp = function (new_0) {
-  this.kp_1 = new_0;
+protoOf(Pad).rp = function (new_0) {
+  this.qp_1 = new_0;
   var inductionVariable = 0;
   if (inductionVariable < 4)
     do {
       var i = inductionVariable;
       inductionVariable = inductionVariable + 1 | 0;
-      var tmp = this.jp_1.children.item(i);
+      var tmp = this.pp_1.children.item(i);
       (tmp instanceof HTMLElement ? tmp : THROW_CCE()).className = i < new_0.length ? 'on' : '';
     }
      while (inductionVariable < 4);
 };
 protoOf(Pad).m2 = function () {
-  this.lp('');
+  this.rp('');
 };
 function keypad(_this__u8e3s4, label, changed) {
   var tmp;
@@ -6599,7 +6719,7 @@ function newPin(_this__u8e3s4, label) {
 }
 function sell() {
   _init_properties_Main_kt__xi25uv();
-  var sale = get_shop().uf(get_customerId());
+  var sale = get_shop().ag(get_customerId());
   var tmp = get_root();
   el(tmp, 'div', 'sell', VOID, sell$lambda(sale));
 }
@@ -6681,7 +6801,7 @@ function methodRow(_this__u8e3s4, m, action) {
   return this_0;
 }
 function askMethod(sale, unpaid, title, then) {
-  title = title === VOID ? 'How was ' + formatMoney(sale.cd()) + ' paid?' : title;
+  title = title === VOID ? 'How was ' + formatMoney(sale.id()) + ' paid?' : title;
   _init_properties_Main_kt__xi25uv();
   return sheet(title, askMethod$lambda(sale, unpaid, then, title));
 }
@@ -6692,7 +6812,7 @@ function pay(sale) {
 }
 function closeUnpaid(sale) {
   _init_properties_Main_kt__xi25uv();
-  if (!(sale.fc_1 === 'walk-in'))
+  if (!(sale.lc_1 === 'walk-in'))
     return finish(sale, 'unpaid');
   pickName('Who owes this?', closeUnpaid$lambda(sale));
 }
@@ -6716,8 +6836,8 @@ function finish(shown, methodId, change) {
 }
 function later(sale) {
   _init_properties_Main_kt__xi25uv();
-  if (!(sale.fc_1 === 'walk-in'))
-    return later$done(getValue(get_shop().nc_1, sale.fc_1).uc_1);
+  if (!(sale.lc_1 === 'walk-in'))
+    return later$done(getValue(get_shop().tc_1, sale.lc_1).ad_1);
   pickName('Who is it for?', later$lambda(sale));
 }
 function pickName(title, then) {
@@ -6734,7 +6854,7 @@ function itemRows(_this__u8e3s4, rows, right, open) {
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var key = element.zd_1;
+    var key = element.fe_1;
     // Inline function 'kotlin.collections.getOrPut' call
     var value = destination.p1(key);
     var tmp_0;
@@ -6823,7 +6943,7 @@ function count(text) {
 }
 function editItem(item) {
   _init_properties_Main_kt__xi25uv();
-  var tmp1_elvis_lhs = item == null ? null : item.yd_1;
+  var tmp1_elvis_lhs = item == null ? null : item.ee_1;
   var tmp = tmp1_elvis_lhs == null ? 'New item' : tmp1_elvis_lhs;
   return sheet(tmp, editItem$lambda(item));
 }
@@ -6879,8 +6999,8 @@ function amounts(_this__u8e3s4, name, sums) {
 function soldRow(_this__u8e3s4, s, time) {
   var tmp;
   if (time === VOID) {
-    var tmp0_elvis_lhs = s.mc();
-    tmp = take(localDateTime(tmp0_elvis_lhs == null ? ensureNotNull(s.jc_1) : tmp0_elvis_lhs).r9_1, 5);
+    var tmp0_elvis_lhs = s.sc();
+    tmp = take(localDateTime(tmp0_elvis_lhs == null ? ensureNotNull(s.pc_1) : tmp0_elvis_lhs).r9_1, 5);
   } else {
     tmp = time;
   }
@@ -6890,8 +7010,8 @@ function soldRow(_this__u8e3s4, s, time) {
 }
 function saleDetails(sale) {
   _init_properties_Main_kt__xi25uv();
-  var tmp0_safe_receiver = get_shop().nc_1.p1(sale.fc_1);
-  var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.uc_1;
+  var tmp0_safe_receiver = get_shop().tc_1.p1(sale.lc_1);
+  var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ad_1;
   var tmp = tmp1_elvis_lhs == null ? 'Sale' : tmp1_elvis_lhs;
   return sheet(tmp, saleDetails$lambda(sale));
 }
@@ -6899,6 +7019,59 @@ function more() {
   _init_properties_Main_kt__xi25uv();
   header('More', more$lambda);
   page('more', more$lambda_0);
+}
+function askForPlan() {
+  _init_properties_Main_kt__xi25uv();
+  var today = localDateTime(numberToLong(Date.now())).q9_1;
+  if (!get_rules().mb_1.ob_1 || get_user() == null || get_team() == null || !(window.navigator.onLine === true) || !(document.querySelector('.sheet') == null))
+    return Unit_instance;
+  var tmp;
+  // Inline function 'org.w3c.dom.get' call
+  // Inline function 'kotlin.js.asDynamic' call
+  if (window.localStorage['mii-plan'] === today) {
+    tmp = true;
+  } else {
+    var tmp0 = get_shop().pd();
+    var tmp$ret$2;
+    $l$block_0: {
+      // Inline function 'kotlin.collections.any' call
+      var tmp_0;
+      if (isInterface(tmp0, Collection)) {
+        tmp_0 = tmp0.j();
+      } else {
+        tmp_0 = false;
+      }
+      if (tmp_0) {
+        tmp$ret$2 = false;
+        break $l$block_0;
+      }
+      var _iterator__ex2g4s = tmp0.g();
+      while (_iterator__ex2g4s.h()) {
+        var element = _iterator__ex2g4s.i();
+        if (element.lc_1 === get_customerId()) {
+          tmp$ret$2 = true;
+          break $l$block_0;
+        }
+      }
+      tmp$ret$2 = false;
+    }
+    tmp = tmp$ret$2;
+  }
+  if (tmp)
+    return Unit_instance;
+  // Inline function 'org.w3c.dom.set' call
+  // Inline function 'kotlin.js.asDynamic' call
+  window.localStorage['mii-plan'] = today;
+  choosePlan();
+}
+function choosePlan() {
+  _init_properties_Main_kt__xi25uv();
+  return sheet('Privacy and support', choosePlan$lambda);
+}
+function howToPay(o, offers) {
+  _init_properties_Main_kt__xi25uv();
+  var tmp = o.sp_1 + ': ' + o.tp_1;
+  return sheet(tmp, howToPay$lambda(offers));
 }
 function chooseCurrency() {
   _init_properties_Main_kt__xi25uv();
@@ -6917,8 +7090,8 @@ function sharing(_this__u8e3s4) {
   var status = el(_this__u8e3s4, 'p', 'note', VOID, sharing$lambda_1);
   sharing$show(status);
   var tmp = get_sharer();
-  tmp.pp_1 = sharing$lambda_2(status);
-  get_sharer().tp(0);
+  tmp.aq_1 = sharing$lambda_2(status);
+  get_sharer().eq(0);
   var list = el(_this__u8e3s4, 'div', 'list');
   var tmp_0 = sharing$lambda_3;
   launch(tmp_0, sharing$slambda_0(team, list, null));
@@ -6926,34 +7099,39 @@ function sharing(_this__u8e3s4) {
   var safety = el(_this__u8e3s4, 'div', 'row remind', VOID, sharing$lambda_5);
   var tmp_1 = sharing$lambda_6;
   launch(tmp_1, sharing$slambda_2(team, safety, null));
+  if (!(get_rules().mb_1.nb_1 == null) || get_rules().mb_1.ob_1) {
+    var plan = get_rules().mb_1;
+    el(_this__u8e3s4, 'h2', VOID, 'Privacy and support');
+    el(_this__u8e3s4, 'div', 'list', VOID, sharing$lambda_7(plan));
+  }
   el(_this__u8e3s4, 'h2', VOID, 'ERPNext');
-  var place = el(_this__u8e3s4, 'section', 'erp', VOID, sharing$lambda_7);
-  var tmp_2 = sharing$lambda_8(place);
+  var place = el(_this__u8e3s4, 'section', 'erp', VOID, sharing$lambda_8);
+  var tmp_2 = sharing$lambda_9(place);
   launch(tmp_2, sharing$slambda_4(team, place, null));
 }
 function erpNext(_this__u8e3s4, team, erp, show) {
   _init_properties_Main_kt__xi25uv();
-  if (!erp.up_1) {
+  if (!erp.fq_1) {
     el(_this__u8e3s4, 'p', 'note', 'Send your sales to your own ERPNext.');
-    if (erp.vp_1) {
+    if (erp.gq_1) {
       el(_this__u8e3s4, 'p', 'note', 'For the ERPNext on ' + window.location.host + ', open Mii Settings there. It needs no API key.');
     }
     button(_this__u8e3s4, 'Connect ERPNext', VOID, VOID, erpNext$lambda(team, show));
     return Unit_instance;
   }
   el(_this__u8e3s4, 'p', VOID, VOID, erpNext$lambda_0(erp));
-  el(_this__u8e3s4, 'p', 'note', substringAfter(erp.wp_1, '//'));
-  var sending = erp.aq_1 - erp.bq_1.m() | 0;
+  el(_this__u8e3s4, 'p', 'note', substringAfter(erp.hq_1, '//'));
+  var sending = erp.lq_1 - erp.mq_1.m() | 0;
   var tmp;
-  if (!(erp.yp_1 == null)) {
-    tmp = erp.yp_1 + ' It will retry.';
+  if (!(erp.jq_1 == null)) {
+    tmp = erp.jq_1 + ' It will retry.';
   } else {
     if (sending > 0) {
       tmp = 'Sending. ' + sending + ' waiting.';
     } else {
       // Inline function 'kotlin.collections.isNotEmpty' call
-      if (!erp.bq_1.j()) {
-        tmp = 'ERPNext refused ' + erp.bq_1.m() + '. Fix it there, then try again.';
+      if (!erp.mq_1.j()) {
+        tmp = 'ERPNext refused ' + erp.mq_1.m() + '. Fix it there, then try again.';
       } else {
         tmp = 'Up to date.';
       }
@@ -6961,7 +7139,7 @@ function erpNext(_this__u8e3s4, team, erp, show) {
   }
   el(_this__u8e3s4, 'p', 'note', tmp).setAttribute('role', 'status');
   // Inline function 'kotlin.collections.isNotEmpty' call
-  if (!erp.bq_1.j()) {
+  if (!erp.mq_1.j()) {
     el(_this__u8e3s4, 'div', 'list', VOID, erpNext$lambda_1(erp));
   }
   el(_this__u8e3s4, 'div', 'list', VOID, erpNext$lambda_2(erp, show, team));
@@ -6973,7 +7151,7 @@ function useErpNext(title, now, start, stop, what, which, use, show) {
 }
 function Choice$ask$lambda(this$0, $name, $pills) {
   return function () {
-    this$0.gq_1 = $name;
+    this$0.rq_1 = $name;
     // Inline function 'kotlin.collections.forEach' call
     var _iterator__ex2g4s = $pills.g();
     while (_iterator__ex2g4s.h()) {
@@ -6984,55 +7162,55 @@ function Choice$ask$lambda(this$0, $name, $pills) {
   };
 }
 function Choice(sheet) {
-  this.fq_1 = el(sheet, 'div', 'pills wrap');
-  this.gq_1 = null;
+  this.qq_1 = el(sheet, 'div', 'pills wrap');
+  this.rq_1 = null;
 }
-protoOf(Choice).hq = function (question, names) {
-  this.fq_1.textContent = '';
-  el(this.fq_1, 'p', 'note', question);
+protoOf(Choice).sq = function (question, names) {
+  this.qq_1.textContent = '';
+  el(this.qq_1, 'p', 'note', question);
   // Inline function 'kotlin.collections.mutableListOf' call
   var pills = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = names.g();
   while (_iterator__ex2g4s.h()) {
     var name = _iterator__ex2g4s.i();
     // Inline function 'kotlin.collections.plusAssign' call
-    var element = button(this.fq_1, name, VOID, VOID, Choice$ask$lambda(this, name, pills));
+    var element = button(this.qq_1, name, VOID, VOID, Choice$ask$lambda(this, name, pills));
     pills.f(element);
   }
 };
 function recordName(r) {
   _init_properties_Main_kt__xi25uv();
   var tmp;
-  switch (r.iq_1) {
+  switch (r.tq_1) {
     case 'item':
-      var tmp1_safe_receiver = get_shop().oc_1.p1(r.jq_1);
-      tmp = tmp1_safe_receiver == null ? null : tmp1_safe_receiver.yd_1;
+      var tmp1_safe_receiver = get_shop().uc_1.p1(r.uq_1);
+      tmp = tmp1_safe_receiver == null ? null : tmp1_safe_receiver.ee_1;
       break;
     case 'customer':
-      var tmp2_safe_receiver = get_shop().nc_1.p1(r.jq_1);
-      tmp = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.uc_1;
+      var tmp2_safe_receiver = get_shop().tc_1.p1(r.uq_1);
+      tmp = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.ad_1;
       break;
     case 'method':
-      var tmp3_safe_receiver = get_shop().sc_1.p1(r.jq_1);
-      tmp = tmp3_safe_receiver == null ? null : tmp3_safe_receiver.se();
+      var tmp3_safe_receiver = get_shop().yc_1.p1(r.uq_1);
+      tmp = tmp3_safe_receiver == null ? null : tmp3_safe_receiver.ye();
       break;
     default:
-      var tmp4_safe_receiver = get_shop().pc_1.p1(r.jq_1);
+      var tmp4_safe_receiver = get_shop().vc_1.p1(r.uq_1);
       var tmp_0;
       if (tmp4_safe_receiver == null) {
         tmp_0 = null;
       } else {
         // Inline function 'kotlin.let' call
-        var tmp_1 = formatMoney(tmp4_safe_receiver.cd());
-        var tmp0_safe_receiver = get_shop().nc_1.p1(tmp4_safe_receiver.fc_1);
-        tmp_0 = 'Sale of ' + tmp_1 + ' to ' + (tmp0_safe_receiver == null ? null : tmp0_safe_receiver.uc_1);
+        var tmp_1 = formatMoney(tmp4_safe_receiver.id());
+        var tmp0_safe_receiver = get_shop().tc_1.p1(tmp4_safe_receiver.lc_1);
+        tmp_0 = 'Sale of ' + tmp_1 + ' to ' + (tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ad_1);
       }
 
       tmp = tmp_0;
       break;
   }
   var tmp5_elvis_lhs = tmp;
-  return tmp5_elvis_lhs == null ? 'A ' + r.iq_1 : tmp5_elvis_lhs;
+  return tmp5_elvis_lhs == null ? 'A ' + r.tq_1 : tmp5_elvis_lhs;
 }
 function connectErpNext(team, show) {
   _init_properties_Main_kt__xi25uv();
@@ -7062,7 +7240,7 @@ function offerSafety() {
   if (!(get_team() == null) || !(window.navigator.onLine === true)) {
     tmp_0 = true;
   } else {
-    var tmp0 = get_shop().pc_1.r1();
+    var tmp0 = get_shop().vc_1.r1();
     var tmp$ret$0;
     $l$block_0: {
       // Inline function 'kotlin.collections.none' call
@@ -7079,7 +7257,7 @@ function offerSafety() {
       var _iterator__ex2g4s = tmp0.g();
       while (_iterator__ex2g4s.h()) {
         var element = _iterator__ex2g4s.i();
-        if (!element.ve()) {
+        if (!element.bf()) {
           tmp$ret$0 = false;
           break $l$block_0;
         }
@@ -7122,7 +7300,7 @@ function stopSharing() {
 }
 function cutOff(team, phone) {
   _init_properties_Main_kt__xi25uv();
-  return sheet(phone.mq_1, cutOff$lambda(phone, team));
+  return sheet(phone.xq_1, cutOff$lambda(phone, team));
 }
 function pdfReport() {
   _init_properties_Main_kt__xi25uv();
@@ -7210,14 +7388,14 @@ function restore(text, $completion) {
 function sharer$slambda(resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(sharer$slambda).gr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(sharer$slambda).rr = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(sharer$slambda).f8 = function ($completion) {
-  return this.gr($completion);
+  return this.rr($completion);
 };
 protoOf(sharer$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -7250,13 +7428,13 @@ protoOf(sharer$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(sharer$slambda).hr = function (completion) {
+protoOf(sharer$slambda).sr = function (completion) {
   return new sharer$slambda(completion);
 };
 function sharer$slambda_0(resultContinuation) {
   var i = new sharer$slambda(resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.gr($completion);
+    return i.rr($completion);
   }, 0);
 }
 function newVersion$lambda() {
@@ -7267,14 +7445,14 @@ function newVersion$lambda() {
 function reload$slambda(resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(reload$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(reload$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(reload$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(reload$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -7294,13 +7472,13 @@ protoOf(reload$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(reload$slambda).hr = function (completion) {
+protoOf(reload$slambda).sr = function (completion) {
   return new reload$slambda(completion);
 };
 function reload$slambda_0(resultContinuation) {
   var i = new reload$slambda(resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function followKeyboard$fit(view) {
@@ -7394,14 +7572,14 @@ function main$slambda$lambda$lambda(it) {
 function main$slambda$lambda$slambda(resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(main$slambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(main$slambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(main$slambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(main$slambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -7434,13 +7612,13 @@ protoOf(main$slambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(main$slambda$lambda$slambda).hr = function (completion) {
+protoOf(main$slambda$lambda$slambda).sr = function (completion) {
   return new main$slambda$lambda$slambda(completion);
 };
 function main$slambda$lambda$slambda_0(resultContinuation) {
   var i = new main$slambda$lambda$slambda(resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function main$slambda$lambda_1() {
@@ -7454,14 +7632,14 @@ function main$slambda$lambda$lambda_0(it) {
 function main$slambda$lambda$slambda_1(resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(main$slambda$lambda$slambda_1).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(main$slambda$lambda$slambda_1).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(main$slambda$lambda$slambda_1).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(main$slambda$lambda$slambda_1).j7 = function () {
   var suspendResult = this.d7_1;
@@ -7494,13 +7672,13 @@ protoOf(main$slambda$lambda$slambda_1).j7 = function () {
     }
    while (true);
 };
-protoOf(main$slambda$lambda$slambda_1).hr = function (completion) {
+protoOf(main$slambda$lambda$slambda_1).sr = function (completion) {
   return new main$slambda$lambda$slambda_1(completion);
 };
 function main$slambda$lambda$slambda_2(resultContinuation) {
   var i = new main$slambda$lambda$slambda_1(resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function main$slambda$lambda_2() {
@@ -7510,14 +7688,14 @@ function main$slambda$lambda_2() {
 function main$slambda(resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(main$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(main$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(main$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(main$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -7545,7 +7723,7 @@ protoOf(main$slambda).j7 = function () {
           }
 
           this.b7_1 = 1;
-          suspendResult = get_db().pi(listOf_0(new Sql('schema', 'PRAGMA user_version')), this);
+          suspendResult = get_db().vi(listOf_0(new Sql('schema', 'PRAGMA user_version')), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -7557,7 +7735,7 @@ protoOf(main$slambda).j7 = function () {
           var it = migrate(version);
           if (!it.j()) {
             this.b7_1 = 2;
-            suspendResult = get_db().pi(it, this);
+            suspendResult = get_db().vi(it, this);
             if (suspendResult === get_COROUTINE_SUSPENDED()) {
               return suspendResult;
             }
@@ -7579,7 +7757,7 @@ protoOf(main$slambda).j7 = function () {
 
           continue $sm;
         case 4:
-          var this_0 = get_shop().nc_1;
+          var this_0 = get_shop().tc_1;
           if (!(isInterface(this_0, KtMap) ? this_0 : THROW_CCE()).n1('walk-in')) {
             this.b7_1 = 5;
             var tmp_5 = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -7595,7 +7773,7 @@ protoOf(main$slambda).j7 = function () {
 
         case 5:
           this.b7_1 = 6;
-          suspendResult = save(get_shop().cg(mapOf_0(to('walk-in', new Customer('walk-in', 'Walk-in')))), this);
+          suspendResult = save(get_shop().ig(mapOf_0(to('walk-in', new Customer('walk-in', 'Walk-in')))), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -7628,7 +7806,7 @@ protoOf(main$slambda).j7 = function () {
 
           render();
           if (!(get_team() == null)) {
-            get_sharer().tp(0);
+            get_sharer().eq(0);
           }
 
           return Unit_instance;
@@ -7646,13 +7824,13 @@ protoOf(main$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(main$slambda).hr = function (completion) {
+protoOf(main$slambda).sr = function (completion) {
   return new main$slambda(completion);
 };
 function main$slambda_0(resultContinuation) {
   var i = new main$slambda(resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function load$lambda(it) {
@@ -7664,17 +7842,17 @@ function store$lambda(it) {
   return toJson(it);
 }
 function share$slambda($out, resultContinuation) {
-  this.xs_1 = $out;
+  this.it_1 = $out;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(share$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(share$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(share$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(share$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -7688,7 +7866,7 @@ protoOf(share$slambda).j7 = function () {
           var tmp_1 = get_sync();
           var _destruct__k2r9zo = prepare(tmp_0, tmp_1, 25, newId$ref());
           var ready = _destruct__k2r9zo.v9();
-          this.ys_1 = _destruct__k2r9zo.w9();
+          this.jt_1 = _destruct__k2r9zo.w9();
           this.b7_1 = 1;
           suspendResult = store(get_shop(), ready, VOID, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
@@ -7697,7 +7875,7 @@ protoOf(share$slambda).j7 = function () {
 
           continue $sm;
         case 1:
-          this.xs_1._v = this.ys_1;
+          this.it_1._v = this.jt_1;
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -7713,27 +7891,27 @@ protoOf(share$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(share$slambda).hr = function (completion) {
-  return new share$slambda(this.xs_1, completion);
+protoOf(share$slambda).sr = function (completion) {
+  return new share$slambda(this.it_1, completion);
 };
 function share$slambda_0($out, resultContinuation) {
   var i = new share$slambda($out, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function share$slambda_1($team, resultContinuation) {
-  this.ht_1 = $team;
+  this.st_1 = $team;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(share$slambda_1).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(share$slambda_1).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(share$slambda_1).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(share$slambda_1).j7 = function () {
   var suspendResult = this.d7_1;
@@ -7752,7 +7930,7 @@ protoOf(share$slambda_1).j7 = function () {
           continue $sm;
         case 1:
           render();
-          toast('No longer sharing ' + this.ht_1.it_1 + '. Sales stay here.');
+          toast('No longer sharing ' + this.st_1.tt_1 + '. Sales stay here.');
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -7768,28 +7946,28 @@ protoOf(share$slambda_1).j7 = function () {
     }
    while (true);
 };
-protoOf(share$slambda_1).hr = function (completion) {
-  return new share$slambda_1(this.ht_1, completion);
+protoOf(share$slambda_1).sr = function (completion) {
+  return new share$slambda_1(this.st_1, completion);
 };
 function share$slambda_2($team, resultContinuation) {
   var i = new share$slambda_1($team, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function share$slambda_3($team, $answer, resultContinuation) {
-  this.tt_1 = $team;
-  this.ut_1 = $answer;
+  this.eu_1 = $team;
+  this.fu_1 = $answer;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(share$slambda_3).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(share$slambda_3).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(share$slambda_3).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(share$slambda_3).j7 = function () {
   var suspendResult = this.d7_1;
@@ -7799,31 +7977,43 @@ protoOf(share$slambda_3).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 6;
-          if (!equals(get_team(), this.tt_1))
+          if (!equals(get_team(), this.eu_1))
             return Unit_instance;
-          this.wt_1 = get_shop();
+          var _iterator__ex2g4s = get_counting().s1().g();
+          while (_iterator__ex2g4s.h()) {
+            var _destruct__k2r9zo = _iterator__ex2g4s.i();
+            var what = _destruct__k2r9zo.l1();
+            var n = _destruct__k2r9zo.m1();
+            var tmp0 = get_counts();
+            var tmp0_elvis_lhs = get_counts().p1(what);
+            var value = (tmp0_elvis_lhs == null ? 0 : tmp0_elvis_lhs) - n | 0;
+            tmp0.j3(what, value);
+          }
+
+          set_counting(emptyMap());
+          this.hu_1 = get_shop();
           var tmp_0 = get_shop();
           var tmp_1 = get_sync();
-          var _destruct__k2r9zo = settle(tmp_0, tmp_1, this.ut_1.zt_1, this.ut_1.au_1, this.ut_1.bu_1, newId$ref());
-          this.vt_1 = _destruct__k2r9zo.v9();
-          var state = _destruct__k2r9zo.w9();
+          var _destruct__k2r9zo_0 = settle(tmp_0, tmp_1, this.fu_1.ku_1, this.fu_1.lu_1, this.fu_1.mu_1, newId$ref());
+          this.gu_1 = _destruct__k2r9zo_0.v9();
+          var state = _destruct__k2r9zo_0.w9();
           this.b7_1 = 1;
-          suspendResult = store(this.vt_1, state, VOID, this);
+          suspendResult = store(this.gu_1, state, VOID, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          this.xt_1 = get_rules();
-          var tmp0_safe_receiver = this.ut_1.eu_1;
-          if (tmp0_safe_receiver == null) {
-            this.yt_1 = null;
+          this.iu_1 = get_rules();
+          var tmp1_safe_receiver = this.fu_1.pu_1;
+          if (tmp1_safe_receiver == null) {
+            this.ju_1 = null;
             this.b7_1 = 3;
             continue $sm;
           } else {
             this.b7_1 = 2;
-            suspendResult = setRules(tmp0_safe_receiver, this);
+            suspendResult = setRules(tmp1_safe_receiver, this);
             if (suspendResult === get_COROUTINE_SUSPENDED()) {
               return suspendResult;
             }
@@ -7832,33 +8022,33 @@ protoOf(share$slambda_3).j7 = function () {
 
         case 2:
           var tmp_2 = this;
-          tmp_2.yt_1 = Unit_instance;
+          tmp_2.ju_1 = Unit_instance;
           this.b7_1 = 3;
           continue $sm;
         case 3:
           var tmp_3;
-          if (!get_rules().equals(this.xt_1)) {
+          if (!get_rules().equals(this.iu_1)) {
             tmp_3 = true;
           } else {
-            tmp_3 = !changedRecords(this.wt_1, this.vt_1).j();
+            tmp_3 = !changedRecords(this.hu_1, this.gu_1).j();
           }
 
           if (tmp_3) {
             refresh();
           }
 
-          var tmp1_safe_receiver = firstOrNull(this.wt_1.kg(this.vt_1));
-          if (tmp1_safe_receiver == null)
+          var tmp2_safe_receiver = firstOrNull(this.hu_1.qg(this.gu_1));
+          if (tmp2_safe_receiver == null)
             null;
           else {
-            var tmp0_safe_receiver_0 = this.vt_1.nc_1.p1(tmp1_safe_receiver.fc_1);
-            var name = tmp0_safe_receiver_0 == null ? null : tmp0_safe_receiver_0.uc_1;
-            toast('Another phone recorded ' + formatMoney(tmp1_safe_receiver.cd()) + ' for ' + name + ' as ' + this.vt_1.ud(tmp1_safe_receiver) + '. Paid twice?', 'OK');
+            var tmp0_safe_receiver = this.gu_1.tc_1.p1(tmp2_safe_receiver.lc_1);
+            var name = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ad_1;
+            toast('Another phone recorded ' + formatMoney(tmp2_safe_receiver.id()) + ' for ' + name + ' as ' + this.gu_1.ae(tmp2_safe_receiver) + '. Paid twice?', 'OK');
           }
 
-          if (!(this.ut_1.du_1 == null) && !(this.ut_1.du_1 == get_forgot())) {
+          if (!(this.fu_1.ou_1 == null) && !(this.fu_1.ou_1 == get_forgot())) {
             this.b7_1 = 4;
-            suspendResult = forgetUsers(this.ut_1.du_1, this);
+            suspendResult = forgetUsers(this.fu_1.ou_1, this);
             if (suspendResult === get_COROUTINE_SUSPENDED()) {
               return suspendResult;
             }
@@ -7887,28 +8077,28 @@ protoOf(share$slambda_3).j7 = function () {
     }
    while (true);
 };
-protoOf(share$slambda_3).hr = function (completion) {
-  return new share$slambda_3(this.tt_1, this.ut_1, completion);
+protoOf(share$slambda_3).sr = function (completion) {
+  return new share$slambda_3(this.eu_1, this.fu_1, completion);
 };
 function share$slambda_4($team, $answer, resultContinuation) {
   var i = new share$slambda_3($team, $answer, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function acted$lambda$lambda$slambda($block, $done, resultContinuation) {
-  this.nu_1 = $block;
-  this.ou_1 = $done;
+  this.yu_1 = $block;
+  this.zu_1 = $done;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(acted$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(acted$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(acted$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(acted$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -7919,14 +8109,14 @@ protoOf(acted$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = this.nu_1(this);
+          suspendResult = this.yu_1(this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          this.ou_1(null);
+          this.zu_1(null);
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -7942,13 +8132,13 @@ protoOf(acted$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(acted$lambda$lambda$slambda).hr = function (completion) {
-  return new acted$lambda$lambda$slambda(this.nu_1, this.ou_1, completion);
+protoOf(acted$lambda$lambda$slambda).sr = function (completion) {
+  return new acted$lambda$lambda$slambda(this.yu_1, this.zu_1, completion);
 };
 function acted$lambda$lambda$slambda_0($block, $done, resultContinuation) {
   var i = new acted$lambda$lambda$slambda($block, $done, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function acted$lambda$lambda($block) {
@@ -7972,6 +8162,7 @@ function acted$lambda_1(it) {
 }
 function act$lambda$lambda$lambda($done) {
   return function (e) {
+    note('error');
     var tmp0_elvis_lhs = e.message;
     toast(tmp0_elvis_lhs == null ? 'That did not work' : tmp0_elvis_lhs);
     $done(null);
@@ -7979,18 +8170,18 @@ function act$lambda$lambda$lambda($done) {
   };
 }
 function act$lambda$lambda$slambda($block, $done, resultContinuation) {
-  this.xu_1 = $block;
-  this.yu_1 = $done;
+  this.iv_1 = $block;
+  this.jv_1 = $done;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(act$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(act$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(act$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(act$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -8001,14 +8192,14 @@ protoOf(act$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = this.xu_1(this);
+          suspendResult = this.iv_1(this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          this.yu_1(null);
+          this.jv_1(null);
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -8024,13 +8215,13 @@ protoOf(act$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(act$lambda$lambda$slambda).hr = function (completion) {
-  return new act$lambda$lambda$slambda(this.xu_1, this.yu_1, completion);
+protoOf(act$lambda$lambda$slambda).sr = function (completion) {
+  return new act$lambda$lambda$slambda(this.iv_1, this.jv_1, completion);
 };
 function act$lambda$lambda$slambda_0($block, $done, resultContinuation) {
   var i = new act$lambda$lambda$slambda($block, $done, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function act$lambda$lambda($block) {
@@ -8232,7 +8423,7 @@ function render$lambda($this$el) {
     var t = _iterator__ex2g4s.i();
     var tmp = t.equals(get_tab()) ? 'on' : '';
     // Inline function 'kotlin.also' call
-    var this_0 = button($this$el, t.tk_1, tmp, VOID, render$lambda$lambda(t));
+    var this_0 = button($this$el, t.zk_1, tmp, VOID, render$lambda$lambda(t));
     if (t.equals(get_tab())) {
       this_0.setAttribute('aria-current', 'page');
     }
@@ -8243,9 +8434,15 @@ function render$lambda$lambda($t) {
   return function () {
     set_tab($t);
     set_reportDay(null);
+    note($t.t1_1);
     render();
     return Unit_instance;
   };
+}
+function render$lambda_0() {
+  _init_properties_Main_kt__xi25uv();
+  askForPlan();
+  return Unit_instance;
 }
 function header$lambda(_this__u8e3s4) {
   _init_properties_Main_kt__xi25uv();
@@ -8339,19 +8536,19 @@ function submit$lambda($action) {
   };
 }
 function editUser$lambda$slambda($who, $pin, $close, resultContinuation) {
-  this.hv_1 = $who;
-  this.iv_1 = $pin;
-  this.jv_1 = $close;
+  this.sv_1 = $who;
+  this.tv_1 = $pin;
+  this.uv_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(editUser$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(editUser$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(editUser$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(editUser$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -8362,16 +8559,16 @@ protoOf(editUser$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = setPin(this.hv_1, this.iv_1.kp_1, this);
+          suspendResult = setPin(this.sv_1, this.tv_1.qp_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          this.jv_1();
+          this.uv_1();
           render();
-          toast('New PIN saved for ' + this.hv_1.mk_1);
+          toast('New PIN saved for ' + this.sv_1.sk_1);
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -8387,28 +8584,28 @@ protoOf(editUser$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(editUser$lambda$slambda).hr = function (completion) {
-  return new editUser$lambda$slambda(this.hv_1, this.iv_1, this.jv_1, completion);
+protoOf(editUser$lambda$slambda).sr = function (completion) {
+  return new editUser$lambda$slambda(this.sv_1, this.tv_1, this.uv_1, completion);
 };
 function editUser$lambda$slambda_0($who, $pin, $close, resultContinuation) {
   var i = new editUser$lambda$slambda($who, $pin, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function editUser$lambda$lambda$lambda$slambda($who, $done, resultContinuation) {
-  this.sv_1 = $who;
-  this.tv_1 = $done;
+  this.dw_1 = $who;
+  this.ew_1 = $done;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(editUser$lambda$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(editUser$lambda$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(editUser$lambda$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(editUser$lambda$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -8419,15 +8616,15 @@ protoOf(editUser$lambda$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = get_db().pi(listOf_0(new Sql('user', 'DELETE FROM user WHERE id = ?', listOf_0(this.sv_1.lk_1))), this);
+          suspendResult = get_db().vi(listOf_0(new Sql('user', 'DELETE FROM user WHERE id = ?', listOf_0(this.dw_1.rk_1))), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          set_users(minus_0(get_users(), this.sv_1));
-          this.tv_1();
+          set_users(minus_0(get_users(), this.dw_1));
+          this.ew_1();
           render();
           return Unit_instance;
         case 2:
@@ -8444,13 +8641,13 @@ protoOf(editUser$lambda$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(editUser$lambda$lambda$lambda$slambda).hr = function (completion) {
-  return new editUser$lambda$lambda$lambda$slambda(this.sv_1, this.tv_1, completion);
+protoOf(editUser$lambda$lambda$lambda$slambda).sr = function (completion) {
+  return new editUser$lambda$lambda$lambda$slambda(this.dw_1, this.ew_1, completion);
 };
 function editUser$lambda$lambda$lambda$slambda_0($who, $done, resultContinuation) {
   var i = new editUser$lambda$lambda$lambda$slambda($who, $done, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function editUser$lambda$lambda$lambda($who) {
@@ -8462,7 +8659,7 @@ function editUser$lambda$lambda$lambda($who) {
 }
 function editUser$lambda$lambda($who) {
   return function () {
-    var tmp = 'Remove ' + $who.mk_1 + '?';
+    var tmp = 'Remove ' + $who.sk_1 + '?';
     sheet(tmp, editUser$lambda$lambda$lambda($who));
     return Unit_instance;
   };
@@ -8473,8 +8670,8 @@ function editUser$lambda($who) {
     submit($this$sheet, 'Save', editUser$lambda$slambda_0($who, pin, close, null));
     var tmp;
     var tmp0_safe_receiver = get_user();
-    if (!($who.lk_1 === (tmp0_safe_receiver == null ? null : tmp0_safe_receiver.lk_1))) {
-      var tmp_0 = 'Remove ' + $who.mk_1;
+    if (!($who.rk_1 === (tmp0_safe_receiver == null ? null : tmp0_safe_receiver.rk_1))) {
+      var tmp_0 = 'Remove ' + $who.sk_1;
       button($this$sheet, tmp_0, 'link wide', VOID, editUser$lambda$lambda($who));
       tmp = Unit_instance;
     }
@@ -8487,7 +8684,7 @@ function firstUser$lambda($this$el) {
   if (get_inIphoneBrowser()) {
     el($this$el, 'p', 'tip', 'First tap Share, then Add to Home Screen. Open Mii from the icon: what you add here does not move there.');
   }
-  el($this$el, 'p', VOID, get_shop().oc_1.j() ? 'Add yourself to start selling.' : 'Your items and sales are here. Add yourself.');
+  el($this$el, 'p', VOID, get_shop().uc_1.j() ? 'Add yourself to start selling.' : 'Your items and sales are here. Add yourself.');
   el($this$el, 'form', 'stack', VOID, firstUser$lambda$lambda);
   restoreButton($this$el, 'link');
   return Unit_instance;
@@ -8506,18 +8703,18 @@ function firstUser$lambda$lambda$lambda(it) {
   return Unit_instance;
 }
 function firstUser$lambda$lambda$slambda($name, $pin, resultContinuation) {
-  this.cw_1 = $name;
-  this.dw_1 = $pin;
+  this.nw_1 = $name;
+  this.ow_1 = $pin;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(firstUser$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(firstUser$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(firstUser$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(firstUser$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -8528,7 +8725,7 @@ protoOf(firstUser$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = addUser(this.cw_1.value, this.dw_1.kp_1, this);
+          suspendResult = addUser(this.nw_1.value, this.ow_1.qp_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -8553,18 +8750,18 @@ protoOf(firstUser$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(firstUser$lambda$lambda$slambda).hr = function (completion) {
-  return new firstUser$lambda$lambda$slambda(this.cw_1, this.dw_1, completion);
+protoOf(firstUser$lambda$lambda$slambda).sr = function (completion) {
+  return new firstUser$lambda$lambda$slambda(this.nw_1, this.ow_1, completion);
 };
 function firstUser$lambda$lambda$slambda_0($name, $pin, resultContinuation) {
   var i = new firstUser$lambda$lambda$slambda($name, $pin, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function lock$lambda$lambda$lambda($u) {
   return function () {
-    set_lockName($u.lk_1);
+    set_lockName($u.rk_1);
     render();
     return Unit_instance;
   };
@@ -8575,25 +8772,25 @@ function lock$lambda$lambda($who) {
     while (_iterator__ex2g4s.h()) {
       var u = _iterator__ex2g4s.i();
       var tmp = u.equals($who) ? 'pill on' : 'pill';
-      button($this$el, u.mk_1, tmp, VOID, lock$lambda$lambda$lambda(u));
+      button($this$el, u.sk_1, tmp, VOID, lock$lambda$lambda$lambda(u));
     }
     return Unit_instance;
   };
 }
 function lock$lambda$lambda$slambda($entered, $who, $pad, resultContinuation) {
-  this.mw_1 = $entered;
-  this.nw_1 = $who;
-  this.ow_1 = $pad;
+  this.xw_1 = $entered;
+  this.yw_1 = $who;
+  this.zw_1 = $pad;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(lock$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(lock$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(lock$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(lock$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -8604,19 +8801,19 @@ protoOf(lock$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = hashPin(this.mw_1, this.nw_1.nk_1, this);
+          suspendResult = hashPin(this.xw_1, this.yw_1.tk_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          var right = suspendResult === this.nw_1.ok_1;
+          var right = suspendResult === this.yw_1.uk_1;
           if (right) {
-            set_user(this.nw_1);
+            set_user(this.yw_1);
           } else {
             toast('Wrong PIN');
-            this.ow_1.m2();
+            this.zw_1.m2();
           }
 
           render();
@@ -8639,13 +8836,13 @@ protoOf(lock$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(lock$lambda$lambda$slambda).hr = function (completion) {
-  return new lock$lambda$lambda$slambda(this.mw_1, this.nw_1, this.ow_1, completion);
+protoOf(lock$lambda$lambda$slambda).sr = function (completion) {
+  return new lock$lambda$lambda$slambda(this.xw_1, this.yw_1, this.zw_1, completion);
 };
 function lock$lambda$lambda$slambda_0($entered, $who, $pad, resultContinuation) {
   var i = new lock$lambda$lambda$slambda($entered, $who, $pad, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function lock$lambda$lambda_0($who) {
@@ -8704,7 +8901,7 @@ function keypad$lambda$lambda$lambda($key, $pad, $changed) {
       } else {
         tmp_2 = $pad._v;
       }
-      tmp_1.lp(dropLast(tmp_2.kp_1, 1));
+      tmp_1.rp(dropLast(tmp_2.qp_1, 1));
       tmp = Unit_instance;
     } else {
       var tmp_3;
@@ -8713,7 +8910,7 @@ function keypad$lambda$lambda$lambda($key, $pad, $changed) {
       } else {
         tmp_3 = $pad._v;
       }
-      if (tmp_3.kp_1.length < 4) {
+      if (tmp_3.qp_1.length < 4) {
         var tmp_4;
         if ($pad._v == null) {
           throwUninitializedPropertyAccessException('pad');
@@ -8721,7 +8918,7 @@ function keypad$lambda$lambda$lambda($key, $pad, $changed) {
           tmp_4 = $pad._v;
         }
         var _receiver__tnumb7 = tmp_4;
-        _receiver__tnumb7.lp(_receiver__tnumb7.kp_1 + $key);
+        _receiver__tnumb7.rp(_receiver__tnumb7.qp_1 + $key);
         tmp = Unit_instance;
       } else {
         return Unit_instance;
@@ -8733,7 +8930,7 @@ function keypad$lambda$lambda$lambda($key, $pad, $changed) {
     } else {
       tmp_5 = $pad._v;
     }
-    var tmp_6 = tmp_5.kp_1;
+    var tmp_6 = tmp_5.qp_1;
     var tmp_7;
     if ($pad._v == null) {
       throwUninitializedPropertyAccessException('pad');
@@ -8798,7 +8995,7 @@ function newPin$lambda_0($pad) {
       tmp_1 = false;
     }
     if (tmp_1) {
-      tmp_0 = $pad.kp_1.length < 4;
+      tmp_0 = $pad.qp_1.length < 4;
     } else {
       tmp_0 = false;
     }
@@ -8814,7 +9011,7 @@ function sell$lambda$tile$lambda($item) {
   return function () {
     var tmp;
     if (Date.now() > get_quietUntil()) {
-      tap($item.xd_1, 1);
+      tap($item.de_1, 1);
       tmp = Unit_instance;
     }
     return Unit_instance;
@@ -8822,7 +9019,7 @@ function sell$lambda$tile$lambda($item) {
 }
 function sell$lambda$tile$lambda_0($item) {
   return function ($this$el) {
-    $this$el.setAttribute('src', $item.ce_1);
+    $this$el.setAttribute('src', $item.ie_1);
     $this$el.setAttribute('alt', '');
     return Unit_instance;
   };
@@ -8834,19 +9031,19 @@ function sell$lambda$lambda($this$el) {
   $this$el.dataset['scroll'] = 'customers';
   $this$el.setAttribute('aria-label', 'Customers');
   button($this$el, '+', 'pill', 'New customer', sell$lambda$lambda$lambda);
-  var _iterator__ex2g4s = get_shop().vf().g();
+  var _iterator__ex2g4s = get_shop().bg().g();
   while (_iterator__ex2g4s.h()) {
     var c = _iterator__ex2g4s.i();
-    var tmp = c.tc_1 === get_customerId() ? 'pill on' : 'pill';
+    var tmp = c.zc_1 === get_customerId() ? 'pill on' : 'pill';
     // Inline function 'kotlin.also' call
-    var this_0 = button($this$el, c.uc_1, tmp, VOID, sell$lambda$lambda$lambda_0(c));
-    this_0.setAttribute('aria-pressed', '' + (c.tc_1 === get_customerId()));
-    var tmp0_safe_receiver = get_shop().uf(c.tc_1);
+    var this_0 = button($this$el, c.ad_1, tmp, VOID, sell$lambda$lambda$lambda_0(c));
+    this_0.setAttribute('aria-pressed', '' + (c.zc_1 === get_customerId()));
+    var tmp0_safe_receiver = get_shop().ag(c.zc_1);
     if (tmp0_safe_receiver == null)
       null;
     else {
       // Inline function 'kotlin.let' call
-      el(this_0, 'small', VOID, formatMoney(tmp0_safe_receiver.cd()));
+      el(this_0, 'small', VOID, formatMoney(tmp0_safe_receiver.id()));
     }
   }
   return Unit_instance;
@@ -8864,7 +9061,7 @@ function sell$lambda$lambda$lambda$lambda(it) {
 }
 function sell$lambda$lambda$lambda_0($c) {
   return function () {
-    set_customerId($c.tc_1);
+    set_customerId($c.zc_1);
     clearToast();
     render();
     return Unit_instance;
@@ -8922,7 +9119,7 @@ function sell$lambda$lambda_0($shown, $tabs) {
   };
 }
 function invoke$tile(_this__u8e3s4, sale, counted, balances, item) {
-  var tmp1_safe_receiver = sale == null ? null : sale.gc_1;
+  var tmp1_safe_receiver = sale == null ? null : sale.mc_1;
   var tmp;
   if (tmp1_safe_receiver == null) {
     tmp = null;
@@ -8933,7 +9130,7 @@ function invoke$tile(_this__u8e3s4, sale, counted, balances, item) {
     var _iterator__ex2g4s = tmp1_safe_receiver.g();
     while (_iterator__ex2g4s.h()) {
       var element = _iterator__ex2g4s.i();
-      if (element.wc_1 === item.xd_1) {
+      if (element.cd_1 === item.de_1) {
         destination.f(element);
       }
     }
@@ -8950,7 +9147,7 @@ function invoke$tile(_this__u8e3s4, sale, counted, balances, item) {
     while (_iterator__ex2g4s_0.h()) {
       var element_0 = _iterator__ex2g4s_0.i();
       var tmp_1 = sum;
-      sum = tmp_1 + element_0.ad_1 | 0;
+      sum = tmp_1 + element_0.gd_1 | 0;
     }
     tmp_0 = sum;
   }
@@ -8960,14 +9157,14 @@ function invoke$tile(_this__u8e3s4, sale, counted, balances, item) {
   // Inline function 'kotlin.apply' call
   var this_0 = button(_this__u8e3s4, '', tmp_2, VOID, sell$lambda$tile$lambda(item));
   // Inline function 'kotlin.text.isNotEmpty' call
-  var this_1 = item.ce_1;
+  var this_1 = item.ie_1;
   if (charSequenceLength(this_1) > 0) {
     el(this_0, 'img', VOID, VOID, sell$lambda$tile$lambda_0(item));
   }
-  el(this_0, 'b', VOID, item.yd_1);
-  el(this_0, 'span', VOID, formatMoney(item.be_1));
-  if (!get_rules().lb_1 || counted.l(item.xd_1)) {
-    el(this_0, 'small', VOID, left(getValue(balances, item.xd_1)));
+  el(this_0, 'b', VOID, item.ee_1);
+  el(this_0, 'span', VOID, formatMoney(item.he_1));
+  if (!get_rules().lb_1 || counted.l(item.de_1)) {
+    el(this_0, 'small', VOID, left(getValue(balances, item.de_1)));
   }
   if (qty > 0) {
     el(this_0, 'em', VOID, '' + qty);
@@ -9008,7 +9205,7 @@ function sell$lambda$lambda$lambda_4($g, $best) {
     // Inline function 'kotlin.js.asDynamic' call
     $this$el.dataset['group'] = $g;
     el($this$el, 'h2', VOID, $g);
-    var tmp0 = get_shop().wf();
+    var tmp0 = get_shop().cg();
     var tmp$ret$2;
     $l$block: {
       // Inline function 'kotlin.collections.count' call
@@ -9026,7 +9223,7 @@ function sell$lambda$lambda$lambda_4($g, $best) {
       var _iterator__ex2g4s = tmp0.g();
       while (_iterator__ex2g4s.h()) {
         var element = _iterator__ex2g4s.i();
-        if (element.zd_1 === $g) {
+        if (element.fe_1 === $g) {
           count = count + 1 | 0;
           checkCountOverflow(count);
         }
@@ -9095,13 +9292,13 @@ function sell$lambda$lambda_1($shown, $groups, $sale, $counted, $balances, $tabs
     var tmp_0;
     if (!($shown == null)) {
       // Inline function 'kotlin.collections.filter' call
-      var tmp0 = get_shop().wf();
+      var tmp0 = get_shop().cg();
       // Inline function 'kotlin.collections.filterTo' call
       var destination = ArrayList_init_$Create$_0();
       var _iterator__ex2g4s = tmp0.g();
       while (_iterator__ex2g4s.h()) {
         var element = _iterator__ex2g4s.i();
-        if (element.zd_1 === $shown) {
+        if (element.fe_1 === $shown) {
           destination.f(element);
         }
       }
@@ -9114,7 +9311,7 @@ function sell$lambda$lambda_1($shown, $groups, $sale, $counted, $balances, $tabs
       tmp_0 = Unit_instance;
     } else {
       // Inline function 'kotlin.collections.iterator' call
-      var _iterator__ex2g4s_1 = get_shop().zf(startOfToday()).s1().g();
+      var _iterator__ex2g4s_1 = get_shop().fg(startOfToday()).s1().g();
       while (_iterator__ex2g4s_1.h()) {
         var _destruct__k2r9zo = _iterator__ex2g4s_1.i();
         // Inline function 'kotlin.collections.component1' call
@@ -9139,31 +9336,31 @@ function sell$lambda$lambda_1($shown, $groups, $sale, $counted, $balances, $tabs
 }
 function sell$lambda$lambda$lambda$lambda$lambda$lambda($line) {
   return function () {
-    tap($line.wc_1, -1, $line.zc_1);
+    tap($line.cd_1, -1, $line.fd_1);
     return Unit_instance;
   };
 }
 function sell$lambda$lambda$lambda$lambda$lambda$lambda_0($line) {
   return function () {
-    tap($line.wc_1, 1, $line.zc_1);
+    tap($line.cd_1, 1, $line.fd_1);
     return Unit_instance;
   };
 }
 function sell$lambda$lambda$lambda$lambda$lambda($line) {
   return function ($this$el) {
-    var tmp = 'One less ' + $line.xc_1;
+    var tmp = 'One less ' + $line.dd_1;
     button($this$el, '\u2212', '', tmp, sell$lambda$lambda$lambda$lambda$lambda$lambda($line));
-    el($this$el, 'b', VOID, '' + $line.ad_1);
-    var tmp_0 = 'One more ' + $line.xc_1;
+    el($this$el, 'b', VOID, '' + $line.gd_1);
+    var tmp_0 = 'One more ' + $line.dd_1;
     button($this$el, '+', '', tmp_0, sell$lambda$lambda$lambda$lambda$lambda$lambda_0($line));
     return Unit_instance;
   };
 }
 function sell$lambda$lambda$lambda$lambda_4($line) {
   return function ($this$el) {
-    el($this$el, 'span', 'name', $line.xc_1);
+    el($this$el, 'span', 'name', $line.dd_1);
     el($this$el, 'span', 'step', VOID, sell$lambda$lambda$lambda$lambda$lambda($line));
-    el($this$el, 'span', 'amount', formatMoney($line.bd()));
+    el($this$el, 'span', 'amount', formatMoney($line.hd()));
     return Unit_instance;
   };
 }
@@ -9172,7 +9369,7 @@ function sell$lambda$lambda$lambda_8($sale) {
     // Inline function 'org.w3c.dom.set' call
     // Inline function 'kotlin.js.asDynamic' call
     $this$el.dataset['scroll'] = 'cart';
-    var _iterator__ex2g4s = $sale.gc_1.g();
+    var _iterator__ex2g4s = $sale.mc_1.g();
     while (_iterator__ex2g4s.h()) {
       var line = _iterator__ex2g4s.i();
       el($this$el, 'li', VOID, VOID, sell$lambda$lambda$lambda$lambda_4(line));
@@ -9188,24 +9385,24 @@ function sell$lambda$lambda$lambda$lambda_5($this$el) {
 function sell$lambda$lambda$lambda_9($sale) {
   return function ($this$el) {
     el($this$el, 'span', VOID, 'Total');
-    var tmp = formatMoney($sale.cd());
+    var tmp = formatMoney($sale.id());
     el($this$el, 'strong', VOID, tmp, sell$lambda$lambda$lambda$lambda_5);
     return Unit_instance;
   };
 }
 function sell$lambda$lambda$lambda$whole$slambda($sale, $then, resultContinuation) {
-  this.xw_1 = $sale;
-  this.yw_1 = $then;
+  this.ix_1 = $sale;
+  this.jx_1 = $then;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(sell$lambda$lambda$lambda$whole$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(sell$lambda$lambda$lambda$whole$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(sell$lambda$lambda$lambda$whole$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(sell$lambda$lambda$lambda$whole$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -9214,11 +9411,11 @@ protoOf(sell$lambda$lambda$lambda$whole$slambda).j7 = function () {
       var tmp = this.b7_1;
       if (tmp === 0) {
         this.c7_1 = 1;
-        var tmp0_safe_receiver = get_shop().uf(this.xw_1.fc_1);
+        var tmp0_safe_receiver = get_shop().ag(this.ix_1.lc_1);
         if (tmp0_safe_receiver == null)
           null;
         else {
-          this.yw_1(tmp0_safe_receiver);
+          this.jx_1(tmp0_safe_receiver);
         }
         return Unit_instance;
       } else if (tmp === 1) {
@@ -9230,13 +9427,13 @@ protoOf(sell$lambda$lambda$lambda$whole$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(sell$lambda$lambda$lambda$whole$slambda).hr = function (completion) {
-  return new sell$lambda$lambda$lambda$whole$slambda(this.xw_1, this.yw_1, completion);
+protoOf(sell$lambda$lambda$lambda$whole$slambda).sr = function (completion) {
+  return new sell$lambda$lambda$lambda$whole$slambda(this.ix_1, this.jx_1, completion);
 };
 function sell$lambda$lambda$lambda$whole$slambda_0($sale, $then, resultContinuation) {
   var i = new sell$lambda$lambda$lambda$whole$slambda($sale, $then, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function invoke$whole(sale, then) {
@@ -9285,7 +9482,7 @@ function sell$lambda$lambda_2($sale) {
 function sell$lambda($sale) {
   return function ($this$el) {
     el($this$el, 'div', 'pills', VOID, sell$lambda$lambda);
-    var groups = get_shop().xf();
+    var groups = get_shop().dg();
     var tmp;
     if (!contains_1(groups, get_group())) {
       set_group(null);
@@ -9296,7 +9493,7 @@ function sell$lambda($sale) {
     var tabs = plus(groups.m() > 1 ? listOf_0(null) : emptyList(), groups);
     el($this$el, 'div', 'groups', VOID, sell$lambda$lambda_0(shown, tabs));
     // Inline function 'kotlin.collections.associate' call
-    var this_0 = get_shop().rg();
+    var this_0 = get_shop().xg();
     var capacity = coerceAtLeast(mapCapacity(collectionSizeOrDefault(this_0, 10)), 16);
     // Inline function 'kotlin.collections.associateTo' call
     var destination = LinkedHashMap_init_$Create$_0(capacity);
@@ -9304,11 +9501,11 @@ function sell$lambda($sale) {
     while (_iterator__ex2g4s.h()) {
       var element = _iterator__ex2g4s.i();
       // Inline function 'kotlin.collections.plusAssign' call
-      var pair = to(element.jf_1.xd_1, element.mf());
+      var pair = to(element.pf_1.de_1, element.sf());
       destination.j3(pair.q9_1, pair.r9_1);
     }
     var balances = destination;
-    var counted = get_shop().qg();
+    var counted = get_shop().wg();
     var tmp_0 = shown == null ? 'grid few' : get_asList() ? 'grid rows' : 'grid';
     el($this$el, 'div', tmp_0, VOID, sell$lambda$lambda_1(shown, groups, $sale, counted, balances, tabs));
     var tmp_1;
@@ -9432,20 +9629,20 @@ function gestures$lambda_2($then, $from, $swipe) {
   };
 }
 function tap$slambda($to, $code, $delta, $rate, resultContinuation) {
-  this.hx_1 = $to;
-  this.ix_1 = $code;
-  this.jx_1 = $delta;
-  this.kx_1 = $rate;
+  this.sx_1 = $to;
+  this.tx_1 = $code;
+  this.ux_1 = $delta;
+  this.vx_1 = $rate;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(tap$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(tap$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(tap$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(tap$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -9456,7 +9653,7 @@ protoOf(tap$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = save(get_shop().dg(this.hx_1, this.ix_1, this.jx_1, stamp(), this.kx_1), this);
+          suspendResult = save(get_shop().jg(this.sx_1, this.tx_1, this.ux_1, stamp(), this.vx_1), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -9480,22 +9677,22 @@ protoOf(tap$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(tap$slambda).hr = function (completion) {
-  return new tap$slambda(this.hx_1, this.ix_1, this.jx_1, this.kx_1, completion);
+protoOf(tap$slambda).sr = function (completion) {
+  return new tap$slambda(this.sx_1, this.tx_1, this.ux_1, this.vx_1, completion);
 };
 function tap$slambda_0($to, $code, $delta, $rate, resultContinuation) {
   var i = new tap$slambda($to, $code, $delta, $rate, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function methodRow$lambda($m) {
   return function ($this$el) {
-    el($this$el, 'b', VOID, $m.ne_1.equals(PayType_CASH_getInstance()) ? $m.ne_1.ke_1 : $m.oe_1);
+    el($this$el, 'b', VOID, $m.te_1.equals(PayType_CASH_getInstance()) ? $m.te_1.qe_1 : $m.ue_1);
     var tmp;
-    if (!$m.ne_1.equals(PayType_CASH_getInstance())) {
+    if (!$m.te_1.equals(PayType_CASH_getInstance())) {
       // Inline function 'kotlin.collections.filter' call
-      var tmp0 = listOf([$m.pe_1, $m.qe_1]);
+      var tmp0 = listOf([$m.ve_1, $m.we_1]);
       // Inline function 'kotlin.collections.filterTo' call
       var destination = ArrayList_init_$Create$_0();
       var _iterator__ex2g4s = tmp0.g();
@@ -9521,7 +9718,7 @@ function askMethod$lambda$lambda($this$el) {
 function askMethod$lambda$lambda_0($received, $sale, $change) {
   return function (it) {
     var tmp0_safe_receiver = parseMoney($received.value);
-    var back = tmp0_safe_receiver == null ? null : subtract(tmp0_safe_receiver, $sale.cd());
+    var back = tmp0_safe_receiver == null ? null : subtract(tmp0_safe_receiver, $sale.id());
     $change.hidden = back == null;
     var tmp;
     if (!(back == null)) {
@@ -9532,15 +9729,15 @@ function askMethod$lambda$lambda_0($received, $sale, $change) {
   };
 }
 function invoke$changeFor(received, $sale, m) {
-  if (!m.ne_1.equals(PayType_CASH_getInstance()) || received == null || isBlank(received.value))
+  if (!m.te_1.equals(PayType_CASH_getInstance()) || received == null || isBlank(received.value))
     return new Long(0, 0);
   var given = parseMoney(received.value);
   if (given == null) {
     toast('Enter the cash received');
-  } else if (compare(given, $sale.cd()) < 0) {
-    toast(formatMoney(subtract($sale.cd(), given)) + ' short');
+  } else if (compare(given, $sale.id()) < 0) {
+    toast(formatMoney(subtract($sale.id(), given)) + ' short');
   }
-  var tmp1_safe_receiver = given == null ? null : subtract(given, $sale.cd());
+  var tmp1_safe_receiver = given == null ? null : subtract(given, $sale.id());
   var tmp;
   if (tmp1_safe_receiver == null) {
     tmp = null;
@@ -9584,7 +9781,7 @@ function askMethod$lambda$lambda$lambda_1($this$el) {
 }
 function askMethod$lambda$lambda_1($unpaid, $close, $then, $received, $sale) {
   return function ($this$el) {
-    var _iterator__ex2g4s = get_shop().eg().g();
+    var _iterator__ex2g4s = get_shop().kg().g();
     while (_iterator__ex2g4s.h()) {
       var m = _iterator__ex2g4s.i();
       methodRow($this$el, m, askMethod$lambda$lambda$lambda(m, $close, $then, $received, $sale));
@@ -9612,7 +9809,7 @@ function askMethod$lambda$lambda_2($sale, $unpaid, $title, $then) {
 }
 function askMethod$lambda($sale, $unpaid, $then, $title) {
   return function ($this$sheet, close) {
-    var tmp0 = get_shop().eg();
+    var tmp0 = get_shop().kg();
     var tmp$ret$0;
     $l$block_0: {
       // Inline function 'kotlin.collections.any' call
@@ -9629,7 +9826,7 @@ function askMethod$lambda($sale, $unpaid, $then, $title) {
       var _iterator__ex2g4s = tmp0.g();
       while (_iterator__ex2g4s.h()) {
         var element = _iterator__ex2g4s.i();
-        if (element.ne_1.equals(PayType_CASH_getInstance())) {
+        if (element.te_1.equals(PayType_CASH_getInstance())) {
           tmp$ret$0 = true;
           break $l$block_0;
         }
@@ -9657,23 +9854,23 @@ function pay$lambda($sale) {
 }
 function pay$lambda_0($sale) {
   return function (m, change) {
-    finish($sale, m.me_1, change);
+    finish($sale, m.se_1, change);
     return Unit_instance;
   };
 }
 function closeUnpaid$lambda$slambda($sale, $id, resultContinuation) {
-  this.tx_1 = $sale;
-  this.ux_1 = $id;
+  this.ey_1 = $sale;
+  this.fy_1 = $id;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(closeUnpaid$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(closeUnpaid$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(closeUnpaid$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(closeUnpaid$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -9684,14 +9881,14 @@ protoOf(closeUnpaid$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = save(get_shop().mg(this.tx_1.ec_1, this.ux_1), this);
+          suspendResult = save(get_shop().sg(this.ey_1.kc_1, this.fy_1), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          var tmp0_safe_receiver = get_shop().uf(this.ux_1);
+          var tmp0_safe_receiver = get_shop().ag(this.fy_1);
           if (tmp0_safe_receiver == null)
             null;
           else {
@@ -9713,13 +9910,13 @@ protoOf(closeUnpaid$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(closeUnpaid$lambda$slambda).hr = function (completion) {
-  return new closeUnpaid$lambda$slambda(this.tx_1, this.ux_1, completion);
+protoOf(closeUnpaid$lambda$slambda).sr = function (completion) {
+  return new closeUnpaid$lambda$slambda(this.ey_1, this.fy_1, completion);
 };
 function closeUnpaid$lambda$slambda_0($sale, $id, resultContinuation) {
   var i = new closeUnpaid$lambda$slambda($sale, $id, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function closeUnpaid$lambda($sale) {
@@ -9729,17 +9926,17 @@ function closeUnpaid$lambda($sale) {
   };
 }
 function settle$lambda$slambda$lambda$slambda($sale, resultContinuation) {
-  this.dy_1 = $sale;
+  this.oy_1 = $sale;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(settle$lambda$slambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(settle$lambda$slambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(settle$lambda$slambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(settle$lambda$slambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -9750,7 +9947,7 @@ protoOf(settle$lambda$slambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = save(get_shop().ig(this.dy_1.ec_1), this);
+          suspendResult = save(get_shop().og(this.oy_1.kc_1), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -9773,13 +9970,13 @@ protoOf(settle$lambda$slambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(settle$lambda$slambda$lambda$slambda).hr = function (completion) {
-  return new settle$lambda$slambda$lambda$slambda(this.dy_1, completion);
+protoOf(settle$lambda$slambda$lambda$slambda).sr = function (completion) {
+  return new settle$lambda$slambda$lambda$slambda(this.oy_1, completion);
 };
 function settle$lambda$slambda$lambda$slambda_0($sale, resultContinuation) {
   var i = new settle$lambda$slambda$lambda$slambda($sale, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function settle$lambda$slambda$lambda($sale) {
@@ -9789,19 +9986,19 @@ function settle$lambda$slambda$lambda($sale) {
   };
 }
 function settle$lambda$slambda($sale, $m, $change, resultContinuation) {
-  this.my_1 = $sale;
-  this.ny_1 = $m;
-  this.oy_1 = $change;
+  this.xy_1 = $sale;
+  this.yy_1 = $m;
+  this.zy_1 = $change;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(settle$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(settle$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(settle$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(settle$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -9812,7 +10009,7 @@ protoOf(settle$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = save(get_shop().hg(this.my_1.ec_1, this.ny_1.me_1, numberToLong(Date.now())), this);
+          suspendResult = save(get_shop().ng(this.xy_1.kc_1, this.yy_1.se_1, numberToLong(Date.now())), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -9820,8 +10017,8 @@ protoOf(settle$lambda$slambda).j7 = function () {
           continue $sm;
         case 1:
           render();
-          var tmp_0 = 'Paid ' + formatMoney(this.my_1.cd()) + ', ' + this.ny_1.se() + changeText(this.oy_1);
-          toast(tmp_0, 'Undo', settle$lambda$slambda$lambda(this.my_1));
+          var tmp_0 = 'Paid ' + formatMoney(this.xy_1.id()) + ', ' + this.yy_1.ye() + changeText(this.zy_1);
+          toast(tmp_0, 'Undo', settle$lambda$slambda$lambda(this.xy_1));
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -9837,13 +10034,13 @@ protoOf(settle$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(settle$lambda$slambda).hr = function (completion) {
-  return new settle$lambda$slambda(this.my_1, this.ny_1, this.oy_1, completion);
+protoOf(settle$lambda$slambda).sr = function (completion) {
+  return new settle$lambda$slambda(this.xy_1, this.yy_1, this.zy_1, completion);
 };
 function settle$lambda$slambda_0($sale, $m, $change, resultContinuation) {
   var i = new settle$lambda$slambda($sale, $m, $change, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function settle$lambda($sale) {
@@ -9881,7 +10078,7 @@ function invoke$show(types, type, details, networks, network, number) {
   while (_iterator__ex2g4s.h()) {
     var t = _iterator__ex2g4s.i();
     var tmp = t.equals(type._v) ? 'pill on' : 'pill';
-    button(types, t.ke_1, tmp, VOID, editMethod$lambda$show$lambda(type, t, types, details, networks, network, number)).setAttribute('aria-pressed', '' + t.equals(type._v));
+    button(types, t.qe_1, tmp, VOID, editMethod$lambda$show$lambda(type, t, types, details, networks, network, number)).setAttribute('aria-pressed', '' + t.equals(type._v));
   }
   details.hidden = type._v.equals(PayType_CASH_getInstance());
   networks.hidden = !type._v.equals(PayType_MOBILE_getInstance());
@@ -9895,23 +10092,23 @@ function invoke$store($method, type, network, title, number, $close, $then, hide
   return tmp.j7();
 }
 function editMethod$lambda$slambda($method, $type, $network, $title, $number, $close, $then, resultContinuation) {
-  this.nz_1 = $method;
-  this.oz_1 = $type;
-  this.pz_1 = $network;
-  this.qz_1 = $title;
-  this.rz_1 = $number;
-  this.sz_1 = $close;
-  this.tz_1 = $then;
+  this.yz_1 = $method;
+  this.zz_1 = $type;
+  this.a10_1 = $network;
+  this.b10_1 = $title;
+  this.c10_1 = $number;
+  this.d10_1 = $close;
+  this.e10_1 = $then;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(editMethod$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(editMethod$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(editMethod$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(editMethod$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -9922,9 +10119,9 @@ protoOf(editMethod$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          var tmp0_safe_receiver = this.nz_1;
-          var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.re_1;
-          suspendResult = invoke$store(this.nz_1, this.oz_1, this.pz_1, this.qz_1, this.rz_1, this.sz_1, this.tz_1, tmp1_elvis_lhs == null ? false : tmp1_elvis_lhs, this);
+          var tmp0_safe_receiver = this.yz_1;
+          var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.xe_1;
+          suspendResult = invoke$store(this.yz_1, this.zz_1, this.a10_1, this.b10_1, this.c10_1, this.d10_1, this.e10_1, tmp1_elvis_lhs == null ? false : tmp1_elvis_lhs, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -9946,33 +10143,33 @@ protoOf(editMethod$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(editMethod$lambda$slambda).hr = function (completion) {
-  return new editMethod$lambda$slambda(this.nz_1, this.oz_1, this.pz_1, this.qz_1, this.rz_1, this.sz_1, this.tz_1, completion);
+protoOf(editMethod$lambda$slambda).sr = function (completion) {
+  return new editMethod$lambda$slambda(this.yz_1, this.zz_1, this.a10_1, this.b10_1, this.c10_1, this.d10_1, this.e10_1, completion);
 };
 function editMethod$lambda$slambda_0($method, $type, $network, $title, $number, $close, $then, resultContinuation) {
   var i = new editMethod$lambda$slambda($method, $type, $network, $title, $number, $close, $then, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function editMethod$lambda$lambda$slambda($method, $type, $network, $title, $number, $close, $then, resultContinuation) {
-  this.c10_1 = $method;
-  this.d10_1 = $type;
-  this.e10_1 = $network;
-  this.f10_1 = $title;
-  this.g10_1 = $number;
-  this.h10_1 = $close;
-  this.i10_1 = $then;
+  this.n10_1 = $method;
+  this.o10_1 = $type;
+  this.p10_1 = $network;
+  this.q10_1 = $title;
+  this.r10_1 = $number;
+  this.s10_1 = $close;
+  this.t10_1 = $then;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(editMethod$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(editMethod$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(editMethod$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(editMethod$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -9983,7 +10180,7 @@ protoOf(editMethod$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = invoke$store(this.c10_1, this.d10_1, this.e10_1, this.f10_1, this.g10_1, this.h10_1, this.i10_1, !this.c10_1.re_1, this);
+          suspendResult = invoke$store(this.n10_1, this.o10_1, this.p10_1, this.q10_1, this.r10_1, this.s10_1, this.t10_1, !this.n10_1.xe_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -10005,13 +10202,13 @@ protoOf(editMethod$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(editMethod$lambda$lambda$slambda).hr = function (completion) {
-  return new editMethod$lambda$lambda$slambda(this.c10_1, this.d10_1, this.e10_1, this.f10_1, this.g10_1, this.h10_1, this.i10_1, completion);
+protoOf(editMethod$lambda$lambda$slambda).sr = function (completion) {
+  return new editMethod$lambda$lambda$slambda(this.n10_1, this.o10_1, this.p10_1, this.q10_1, this.r10_1, this.s10_1, this.t10_1, completion);
 };
 function editMethod$lambda$lambda$slambda_0($method, $type, $network, $title, $number, $close, $then, resultContinuation) {
   var i = new editMethod$lambda$lambda$slambda($method, $type, $network, $title, $number, $close, $then, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function editMethod$lambda$lambda_0($method, $type, $network, $title, $number, $close, $then) {
@@ -10022,14 +10219,14 @@ function editMethod$lambda$lambda_0($method, $type, $network, $title, $number, $
 }
 function $invoke$storeCOROUTINE$($method, type, network, title, number, $close, $then, hide, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.xy_1 = $method;
-  this.yy_1 = type;
-  this.zy_1 = network;
-  this.az_1 = title;
-  this.bz_1 = number;
-  this.cz_1 = $close;
-  this.dz_1 = $then;
-  this.ez_1 = hide;
+  this.iz_1 = $method;
+  this.jz_1 = type;
+  this.kz_1 = network;
+  this.lz_1 = title;
+  this.mz_1 = number;
+  this.nz_1 = $close;
+  this.oz_1 = $then;
+  this.pz_1 = hide;
 }
 protoOf($invoke$storeCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -10041,18 +10238,18 @@ protoOf($invoke$storeCOROUTINE$).j7 = function () {
           this.c7_1 = 2;
           this.b7_1 = 1;
           var tmp_0 = get_shop();
-          var tmp0_safe_receiver = this.xy_1;
-          var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.me_1;
-          suspendResult = save(tmp_0.fg(new PayMethod(tmp1_elvis_lhs == null ? newId() : tmp1_elvis_lhs, this.yy_1._v, this.zy_1.value, this.az_1.value, this.bz_1.value, this.ez_1)), this);
+          var tmp0_safe_receiver = this.iz_1;
+          var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.se_1;
+          suspendResult = save(tmp_0.lg(new PayMethod(tmp1_elvis_lhs == null ? newId() : tmp1_elvis_lhs, this.jz_1._v, this.kz_1.value, this.lz_1.value, this.mz_1.value, this.pz_1)), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          this.cz_1();
+          this.nz_1();
           render();
-          this.dz_1();
+          this.oz_1();
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -10071,25 +10268,25 @@ protoOf($invoke$storeCOROUTINE$).j7 = function () {
 function editMethod$lambda($method, $then) {
   return function ($this$sheet, close) {
     var tmp0_safe_receiver = $method;
-    var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ne_1;
+    var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.te_1;
     var type = {_v: tmp1_elvis_lhs == null ? PayType_CASH_getInstance() : tmp1_elvis_lhs};
     var types = el($this$sheet, 'div', 'pills wrap');
     var details = el($this$sheet, 'div', 'stack');
     var tmp2_safe_receiver = $method;
-    var tmp3_elvis_lhs = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.oe_1;
+    var tmp3_elvis_lhs = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.ue_1;
     var network = field(details, 'Network', tmp3_elvis_lhs == null ? '' : tmp3_elvis_lhs);
     var networks = el(details, 'div', 'pills wrap', VOID, editMethod$lambda$lambda(network));
     var tmp4_safe_receiver = $method;
-    var tmp5_elvis_lhs = tmp4_safe_receiver == null ? null : tmp4_safe_receiver.pe_1;
+    var tmp5_elvis_lhs = tmp4_safe_receiver == null ? null : tmp4_safe_receiver.ve_1;
     var title = field(details, 'Account title', tmp5_elvis_lhs == null ? '' : tmp5_elvis_lhs);
     var tmp6_safe_receiver = $method;
-    var tmp7_elvis_lhs = tmp6_safe_receiver == null ? null : tmp6_safe_receiver.qe_1;
+    var tmp7_elvis_lhs = tmp6_safe_receiver == null ? null : tmp6_safe_receiver.we_1;
     var number = field(details, 'Account ID', tmp7_elvis_lhs == null ? '' : tmp7_elvis_lhs, 'tel');
     invoke$show(types, type, details, networks, network, number);
     submit($this$sheet, 'Save', editMethod$lambda$slambda_0($method, type, network, title, number, close, $then, null));
     var tmp;
     if (!($method == null)) {
-      var tmp_0 = $method.re_1 ? 'Use again' : 'Stop using';
+      var tmp_0 = $method.xe_1 ? 'Use again' : 'Stop using';
       button($this$sheet, tmp_0, 'link wide', VOID, editMethod$lambda$lambda_0($method, type, network, title, number, close, $then));
       tmp = Unit_instance;
     }
@@ -10097,17 +10294,17 @@ function editMethod$lambda($method, $then) {
   };
 }
 function finish$slambda$lambda$slambda($current, resultContinuation) {
-  this.r10_1 = $current;
+  this.c11_1 = $current;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(finish$slambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(finish$slambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(finish$slambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(finish$slambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -10118,14 +10315,14 @@ protoOf(finish$slambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = save(get_shop().lg(this.r10_1.ec_1), this);
+          suspendResult = save(get_shop().rg(this.c11_1.kc_1), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          set_customerId(this.r10_1.fc_1);
+          set_customerId(this.c11_1.lc_1);
           set_tab(Tab_Sell_getInstance());
           render();
           return Unit_instance;
@@ -10143,13 +10340,13 @@ protoOf(finish$slambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(finish$slambda$lambda$slambda).hr = function (completion) {
-  return new finish$slambda$lambda$slambda(this.r10_1, completion);
+protoOf(finish$slambda$lambda$slambda).sr = function (completion) {
+  return new finish$slambda$lambda$slambda(this.c11_1, completion);
 };
 function finish$slambda$lambda$slambda_0($current, resultContinuation) {
   var i = new finish$slambda$lambda$slambda($current, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function finish$slambda$lambda($current) {
@@ -10159,19 +10356,19 @@ function finish$slambda$lambda($current) {
   };
 }
 function finish$slambda($shown, $methodId, $change, resultContinuation) {
-  this.a11_1 = $shown;
-  this.b11_1 = $methodId;
-  this.c11_1 = $change;
+  this.l11_1 = $shown;
+  this.m11_1 = $methodId;
+  this.n11_1 = $change;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(finish$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(finish$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(finish$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(finish$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -10181,15 +10378,15 @@ protoOf(finish$slambda).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 2;
-          this.d11_1 = get_shop().pc_1.p1(this.a11_1.ec_1);
-          if (this.d11_1 == null || !this.d11_1.ve() || !equals(this.d11_1.gc_1, this.a11_1.gc_1)) {
+          this.o11_1 = get_shop().vc_1.p1(this.l11_1.kc_1);
+          if (this.o11_1 == null || !this.o11_1.bf() || !equals(this.o11_1.mc_1, this.l11_1.mc_1)) {
             render();
             toast('Another phone changed this sale. Check it.');
             return Unit_instance;
           }
 
           this.b7_1 = 1;
-          suspendResult = save(get_shop().gg(this.d11_1.ec_1, this.b11_1, numberToLong(Date.now())), this);
+          suspendResult = save(get_shop().mg(this.o11_1.kc_1, this.m11_1, numberToLong(Date.now())), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -10198,8 +10395,8 @@ protoOf(finish$slambda).j7 = function () {
         case 1:
           set_customerId('walk-in');
           render();
-          var what = this.b11_1 === 'unpaid' ? 'Unpaid: ' + formatMoney(this.d11_1.cd()) + ', ' + getValue(get_shop().nc_1, this.d11_1.fc_1).uc_1 : 'Paid ' + formatMoney(this.d11_1.cd()) + ', ' + getValue(get_shop().sc_1, this.b11_1).se() + changeText(this.c11_1);
-          toast(what, 'Undo', finish$slambda$lambda(this.d11_1));
+          var what = this.m11_1 === 'unpaid' ? 'Unpaid: ' + formatMoney(this.o11_1.id()) + ', ' + getValue(get_shop().tc_1, this.o11_1.lc_1).ad_1 : 'Paid ' + formatMoney(this.o11_1.id()) + ', ' + getValue(get_shop().yc_1, this.m11_1).ye() + changeText(this.n11_1);
+          toast(what, 'Undo', finish$slambda$lambda(this.o11_1));
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -10215,13 +10412,13 @@ protoOf(finish$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(finish$slambda).hr = function (completion) {
-  return new finish$slambda(this.a11_1, this.b11_1, this.c11_1, completion);
+protoOf(finish$slambda).sr = function (completion) {
+  return new finish$slambda(this.l11_1, this.m11_1, this.n11_1, completion);
 };
 function finish$slambda_0($shown, $methodId, $change, resultContinuation) {
   var i = new finish$slambda($shown, $methodId, $change, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function later$done(name) {
@@ -10230,18 +10427,18 @@ function later$done(name) {
   toast('Kept open for ' + name);
 }
 function later$lambda$slambda($sale, $id, resultContinuation) {
-  this.m11_1 = $sale;
-  this.n11_1 = $id;
+  this.x11_1 = $sale;
+  this.y11_1 = $id;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(later$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(later$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(later$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(later$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -10252,14 +10449,14 @@ protoOf(later$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = save(get_shop().mg(this.m11_1.ec_1, this.n11_1), this);
+          suspendResult = save(get_shop().sg(this.x11_1.kc_1, this.y11_1), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          later$done(getValue(get_shop().nc_1, this.n11_1).uc_1);
+          later$done(getValue(get_shop().tc_1, this.y11_1).ad_1);
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -10275,13 +10472,13 @@ protoOf(later$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(later$lambda$slambda).hr = function (completion) {
-  return new later$lambda$slambda(this.m11_1, this.n11_1, completion);
+protoOf(later$lambda$slambda).sr = function (completion) {
+  return new later$lambda$slambda(this.x11_1, this.y11_1, completion);
 };
 function later$lambda$slambda_0($sale, $id, resultContinuation) {
   var i = new later$lambda$slambda($sale, $id, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function later$lambda($sale) {
@@ -10293,25 +10490,25 @@ function later$lambda($sale) {
 function pickName$lambda$suggest$lambda($close, $then, $c) {
   return function () {
     $close();
-    $then($c.tc_1);
+    $then($c.zc_1);
     return Unit_instance;
   };
 }
 function invoke$suggest(found, name, $close, $then) {
   found.textContent = '';
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = get_shop().vf();
+  var tmp0 = get_shop().bg();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
     var tmp;
-    if (!(element.tc_1 === 'walk-in')) {
+    if (!(element.zc_1 === 'walk-in')) {
       // Inline function 'kotlin.text.trim' call
       var this_0 = name.value;
       var tmp$ret$3 = toString(trim(isCharSequence(this_0) ? this_0 : THROW_CCE()));
-      tmp = contains_0(element.uc_1, tmp$ret$3, true);
+      tmp = contains_0(element.ad_1, tmp$ret$3, true);
     } else {
       tmp = false;
     }
@@ -10323,7 +10520,7 @@ function invoke$suggest(found, name, $close, $then) {
   var _iterator__ex2g4s_0 = take_0(destination, 8).g();
   while (_iterator__ex2g4s_0.h()) {
     var element_0 = _iterator__ex2g4s_0.i();
-    button(found, element_0.uc_1, VOID, VOID, pickName$lambda$suggest$lambda($close, $then, element_0));
+    button(found, element_0.ad_1, VOID, VOID, pickName$lambda$suggest$lambda($close, $then, element_0));
   }
 }
 function pickName$lambda$lambda($found, $name, $close, $then) {
@@ -10333,19 +10530,19 @@ function pickName$lambda$lambda($found, $name, $close, $then) {
   };
 }
 function pickName$lambda$slambda($name, $close, $then, resultContinuation) {
-  this.w11_1 = $name;
-  this.x11_1 = $close;
-  this.y11_1 = $then;
+  this.h12_1 = $name;
+  this.i12_1 = $close;
+  this.j12_1 = $then;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(pickName$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(pickName$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(pickName$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(pickName$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -10355,11 +10552,11 @@ protoOf(pickName$lambda$slambda).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 3;
-          this.a12_1 = get_shop().bg(this.w11_1.value);
-          this.z11_1 = stamp();
-          if (this.a12_1 == null) {
+          this.l12_1 = get_shop().hg(this.h12_1.value);
+          this.k12_1 = stamp();
+          if (this.l12_1 == null) {
             this.b7_1 = 1;
-            suspendResult = save(get_shop().ag(this.w11_1.value, this.z11_1), this);
+            suspendResult = save(get_shop().gg(this.h12_1.value, this.k12_1), this);
             if (suspendResult === get_COROUTINE_SUSPENDED()) {
               return suspendResult;
             }
@@ -10373,10 +10570,10 @@ protoOf(pickName$lambda$slambda).j7 = function () {
           this.b7_1 = 2;
           continue $sm;
         case 2:
-          this.x11_1();
-          var tmp0_safe_receiver = this.a12_1;
-          var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.tc_1;
-          this.y11_1(tmp1_elvis_lhs == null ? this.z11_1.kd_1 : tmp1_elvis_lhs);
+          this.i12_1();
+          var tmp0_safe_receiver = this.l12_1;
+          var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.zc_1;
+          this.j12_1(tmp1_elvis_lhs == null ? this.k12_1.qd_1 : tmp1_elvis_lhs);
           return Unit_instance;
         case 3:
           throw this.e7_1;
@@ -10392,13 +10589,13 @@ protoOf(pickName$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(pickName$lambda$slambda).hr = function (completion) {
-  return new pickName$lambda$slambda(this.w11_1, this.x11_1, this.y11_1, completion);
+protoOf(pickName$lambda$slambda).sr = function (completion) {
+  return new pickName$lambda$slambda(this.h12_1, this.i12_1, this.j12_1, completion);
 };
 function pickName$lambda$slambda_0($name, $close, $then, resultContinuation) {
   var i = new pickName$lambda$slambda($name, $close, $then, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function pickName$lambda($then) {
@@ -10416,13 +10613,13 @@ function itemRows$lambda(it) {
   _init_properties_Main_kt__xi25uv();
   // Inline function 'kotlin.text.lowercase' call
   // Inline function 'kotlin.js.asDynamic' call
-  return it.zd_1.toLowerCase();
+  return it.fe_1.toLowerCase();
 }
 function itemRows$lambda_0(it) {
   _init_properties_Main_kt__xi25uv();
   // Inline function 'kotlin.text.lowercase' call
   // Inline function 'kotlin.js.asDynamic' call
-  return it.yd_1.toLowerCase();
+  return it.ee_1.toLowerCase();
 }
 function itemRows$lambda$lambda($open, $item) {
   return function () {
@@ -10432,15 +10629,15 @@ function itemRows$lambda$lambda($open, $item) {
 }
 function itemRows$lambda$lambda_0($item) {
   return function ($this$el) {
-    $this$el.setAttribute('src', $item.ce_1);
+    $this$el.setAttribute('src', $item.ie_1);
     $this$el.setAttribute('alt', '');
     return Unit_instance;
   };
 }
 function itemRows$lambda$lambda_1($item) {
   return function ($this$el) {
-    el($this$el, 'b', VOID, $item.yd_1);
-    el($this$el, 'small', VOID, $item.ae_1);
+    el($this$el, 'b', VOID, $item.ee_1);
+    el($this$el, 'small', VOID, $item.ge_1);
     return Unit_instance;
   };
 }
@@ -10452,7 +10649,7 @@ function itemRows$lambda_1($list, $right, $open) {
       // Inline function 'kotlin.apply' call
       var this_0 = button($this$el, '', 'item', VOID, itemRows$lambda$lambda($open, item));
       // Inline function 'kotlin.text.isNotEmpty' call
-      var this_1 = item.ce_1;
+      var this_1 = item.ie_1;
       if (charSequenceLength(this_1) > 0) {
         el(this_0, 'img', VOID, VOID, itemRows$lambda$lambda_0(item));
       }
@@ -10474,20 +10671,20 @@ function items$lambda$lambda() {
 }
 function items$lambda_0($this$page) {
   _init_properties_Main_kt__xi25uv();
-  if (get_shop().oc_1.j()) {
+  if (get_shop().uc_1.j()) {
     el($this$page, 'p', 'empty', 'No items yet. Tap + to add one.');
   }
-  var tmp = get_shop().wf();
+  var tmp = get_shop().cg();
   var tmp_0 = items$lambda$lambda_0;
   itemRows($this$page, tmp, tmp_0, editItem$ref());
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = get_shop().oc_1.r1();
+  var tmp0 = get_shop().uc_1.r1();
   // Inline function 'kotlin.collections.filterTo' call
   var destination = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s = tmp0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    if (element.de_1) {
+    if (element.je_1) {
       destination.f(element);
     }
   }
@@ -10501,7 +10698,7 @@ function items$lambda_0($this$page) {
 }
 function items$lambda$lambda_0(it) {
   _init_properties_Main_kt__xi25uv();
-  return formatMoney(it.be_1);
+  return formatMoney(it.he_1);
 }
 function editItem$ref() {
   return constructCallableReference(function (p0) {
@@ -10520,7 +10717,7 @@ function items$lambda$lambda_1($hidden) {
     var _iterator__ex2g4s = $hidden.g();
     while (_iterator__ex2g4s.h()) {
       var i = _iterator__ex2g4s.i();
-      button($this$el, i.yd_1, 'item', VOID, items$lambda$lambda$lambda(i));
+      button($this$el, i.ee_1, 'item', VOID, items$lambda$lambda$lambda(i));
     }
     return Unit_instance;
   };
@@ -10533,7 +10730,7 @@ function editItem$lambda$lambda$lambda($category, $g) {
 }
 function editItem$lambda$lambda($category) {
   return function ($this$el) {
-    var _iterator__ex2g4s = distinct(plus(get_shop().xf(), listOf(['Drinks', 'Food']))).g();
+    var _iterator__ex2g4s = distinct(plus(get_shop().dg(), listOf(['Drinks', 'Food']))).g();
     while (_iterator__ex2g4s.h()) {
       var g = _iterator__ex2g4s.i();
       button($this$el, g, VOID, VOID, editItem$lambda$lambda$lambda($category, g));
@@ -10572,20 +10769,20 @@ function editItem$lambda$lambda$lambda_1($file) {
   };
 }
 function editItem$lambda$lambda$lambda$slambda($image, $f, $preview, $choose, resultContinuation) {
-  this.j12_1 = $image;
-  this.k12_1 = $f;
-  this.l12_1 = $preview;
-  this.m12_1 = $choose;
+  this.u12_1 = $image;
+  this.v12_1 = $f;
+  this.w12_1 = $preview;
+  this.x12_1 = $choose;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(editItem$lambda$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(editItem$lambda$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(editItem$lambda$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(editItem$lambda$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -10596,7 +10793,7 @@ protoOf(editItem$lambda$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = thumbnail(this.k12_1, this);
+          suspendResult = thumbnail(this.v12_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -10604,10 +10801,10 @@ protoOf(editItem$lambda$lambda$lambda$slambda).j7 = function () {
           continue $sm;
         case 1:
           var ARGUMENT = suspendResult;
-          this.j12_1._v = ARGUMENT;
-          this.l12_1.setAttribute('src', this.j12_1._v);
-          this.l12_1.hidden = false;
-          this.m12_1.textContent = 'Change photo';
+          this.u12_1._v = ARGUMENT;
+          this.w12_1.setAttribute('src', this.u12_1._v);
+          this.w12_1.hidden = false;
+          this.x12_1.textContent = 'Change photo';
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -10623,13 +10820,13 @@ protoOf(editItem$lambda$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(editItem$lambda$lambda$lambda$slambda).hr = function (completion) {
-  return new editItem$lambda$lambda$lambda$slambda(this.j12_1, this.k12_1, this.l12_1, this.m12_1, completion);
+protoOf(editItem$lambda$lambda$lambda$slambda).sr = function (completion) {
+  return new editItem$lambda$lambda$lambda$slambda(this.u12_1, this.v12_1, this.w12_1, this.x12_1, completion);
 };
 function editItem$lambda$lambda$lambda$slambda_0($image, $f, $preview, $choose, resultContinuation) {
   var i = new editItem$lambda$lambda$lambda$slambda($image, $f, $preview, $choose, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function editItem$lambda$lambda$lambda_2($file, $image, $preview, $choose) {
@@ -10685,25 +10882,25 @@ function invoke$store_0($item, name, category, uom, price, image, opening, order
   return tmp.j7();
 }
 function editItem$lambda$slambda($close, $item, $name, $category, $uom, $price, $image, $opening, $order, resultContinuation) {
-  this.m13_1 = $close;
-  this.n13_1 = $item;
-  this.o13_1 = $name;
-  this.p13_1 = $category;
-  this.q13_1 = $uom;
-  this.r13_1 = $price;
-  this.s13_1 = $image;
-  this.t13_1 = $opening;
-  this.u13_1 = $order;
+  this.x13_1 = $close;
+  this.y13_1 = $item;
+  this.z13_1 = $name;
+  this.a14_1 = $category;
+  this.b14_1 = $uom;
+  this.c14_1 = $price;
+  this.d14_1 = $image;
+  this.e14_1 = $opening;
+  this.f14_1 = $order;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(editItem$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(editItem$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(editItem$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(editItem$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -10714,14 +10911,14 @@ protoOf(editItem$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = invoke$store_0(this.n13_1, this.o13_1, this.p13_1, this.q13_1, this.r13_1, this.s13_1, this.t13_1, this.u13_1, VOID, this);
+          suspendResult = invoke$store_0(this.y13_1, this.z13_1, this.a14_1, this.b14_1, this.c14_1, this.d14_1, this.e14_1, this.f14_1, VOID, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          this.m13_1();
+          this.x13_1();
           render();
           return Unit_instance;
         case 2:
@@ -10738,34 +10935,34 @@ protoOf(editItem$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(editItem$lambda$slambda).hr = function (completion) {
-  return new editItem$lambda$slambda(this.m13_1, this.n13_1, this.o13_1, this.p13_1, this.q13_1, this.r13_1, this.s13_1, this.t13_1, this.u13_1, completion);
+protoOf(editItem$lambda$slambda).sr = function (completion) {
+  return new editItem$lambda$slambda(this.x13_1, this.y13_1, this.z13_1, this.a14_1, this.b14_1, this.c14_1, this.d14_1, this.e14_1, this.f14_1, completion);
 };
 function editItem$lambda$slambda_0($close, $item, $name, $category, $uom, $price, $image, $opening, $order, resultContinuation) {
   var i = new editItem$lambda$slambda($close, $item, $name, $category, $uom, $price, $image, $opening, $order, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function editItem$lambda$lambda$slambda($item, $name, $category, $uom, $price, $image, $opening, $order, resultContinuation) {
-  this.d14_1 = $item;
-  this.e14_1 = $name;
-  this.f14_1 = $category;
-  this.g14_1 = $uom;
-  this.h14_1 = $price;
-  this.i14_1 = $image;
-  this.j14_1 = $opening;
-  this.k14_1 = $order;
+  this.o14_1 = $item;
+  this.p14_1 = $name;
+  this.q14_1 = $category;
+  this.r14_1 = $uom;
+  this.s14_1 = $price;
+  this.t14_1 = $image;
+  this.u14_1 = $opening;
+  this.v14_1 = $order;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(editItem$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(editItem$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(editItem$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(editItem$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -10776,7 +10973,7 @@ protoOf(editItem$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = invoke$store_0(this.d14_1, this.e14_1, this.f14_1, this.g14_1, this.h14_1, this.i14_1, this.j14_1, this.k14_1, VOID, this);
+          suspendResult = invoke$store_0(this.o14_1, this.p14_1, this.q14_1, this.r14_1, this.s14_1, this.t14_1, this.u14_1, this.v14_1, VOID, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -10800,13 +10997,13 @@ protoOf(editItem$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(editItem$lambda$lambda$slambda).hr = function (completion) {
-  return new editItem$lambda$lambda$slambda(this.d14_1, this.e14_1, this.f14_1, this.g14_1, this.h14_1, this.i14_1, this.j14_1, this.k14_1, completion);
+protoOf(editItem$lambda$lambda$slambda).sr = function (completion) {
+  return new editItem$lambda$lambda$slambda(this.o14_1, this.p14_1, this.q14_1, this.r14_1, this.s14_1, this.t14_1, this.u14_1, this.v14_1, completion);
 };
 function editItem$lambda$lambda$slambda_0($item, $name, $category, $uom, $price, $image, $opening, $order, resultContinuation) {
   var i = new editItem$lambda$lambda$slambda($item, $name, $category, $uom, $price, $image, $opening, $order, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function editItem$lambda$lambda_2($item, $name, $category, $uom, $price, $image, $opening, $order) {
@@ -10816,25 +11013,25 @@ function editItem$lambda$lambda_2($item, $name, $category, $uom, $price, $image,
   };
 }
 function editItem$lambda$lambda$slambda_1($item, $close, $name, $category, $uom, $price, $image, $opening, $order, resultContinuation) {
-  this.t14_1 = $item;
-  this.u14_1 = $close;
-  this.v14_1 = $name;
-  this.w14_1 = $category;
-  this.x14_1 = $uom;
-  this.y14_1 = $price;
-  this.z14_1 = $image;
-  this.a15_1 = $opening;
-  this.b15_1 = $order;
+  this.e15_1 = $item;
+  this.f15_1 = $close;
+  this.g15_1 = $name;
+  this.h15_1 = $category;
+  this.i15_1 = $uom;
+  this.j15_1 = $price;
+  this.k15_1 = $image;
+  this.l15_1 = $opening;
+  this.m15_1 = $order;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(editItem$lambda$lambda$slambda_1).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(editItem$lambda$lambda$slambda_1).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(editItem$lambda$lambda$slambda_1).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(editItem$lambda$lambda$slambda_1).j7 = function () {
   var suspendResult = this.d7_1;
@@ -10845,14 +11042,14 @@ protoOf(editItem$lambda$lambda$slambda_1).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = invoke$store_0(this.t14_1, this.v14_1, this.w14_1, this.x14_1, this.y14_1, this.z14_1, this.a15_1, this.b15_1, !this.t14_1.de_1, this);
+          suspendResult = invoke$store_0(this.e15_1, this.g15_1, this.h15_1, this.i15_1, this.j15_1, this.k15_1, this.l15_1, this.m15_1, !this.e15_1.je_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          this.u14_1();
+          this.f15_1();
           render();
           return Unit_instance;
         case 2:
@@ -10869,13 +11066,13 @@ protoOf(editItem$lambda$lambda$slambda_1).j7 = function () {
     }
    while (true);
 };
-protoOf(editItem$lambda$lambda$slambda_1).hr = function (completion) {
-  return new editItem$lambda$lambda$slambda_1(this.t14_1, this.u14_1, this.v14_1, this.w14_1, this.x14_1, this.y14_1, this.z14_1, this.a15_1, this.b15_1, completion);
+protoOf(editItem$lambda$lambda$slambda_1).sr = function (completion) {
+  return new editItem$lambda$lambda$slambda_1(this.e15_1, this.f15_1, this.g15_1, this.h15_1, this.i15_1, this.j15_1, this.k15_1, this.l15_1, this.m15_1, completion);
 };
 function editItem$lambda$lambda$slambda_2($item, $close, $name, $category, $uom, $price, $image, $opening, $order, resultContinuation) {
   var i = new editItem$lambda$lambda$slambda_1($item, $close, $name, $category, $uom, $price, $image, $opening, $order, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function editItem$lambda$lambda_3($item, $close, $name, $category, $uom, $price, $image, $opening, $order) {
@@ -10886,15 +11083,15 @@ function editItem$lambda$lambda_3($item, $close, $name, $category, $uom, $price,
 }
 function $invoke$storeCOROUTINE$_0($item, name, category, uom, price, image, opening, order, hide, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.v12_1 = $item;
-  this.w12_1 = name;
-  this.x12_1 = category;
-  this.y12_1 = uom;
-  this.z12_1 = price;
-  this.a13_1 = image;
-  this.b13_1 = opening;
-  this.c13_1 = order;
-  this.d13_1 = hide;
+  this.g13_1 = $item;
+  this.h13_1 = name;
+  this.i13_1 = category;
+  this.j13_1 = uom;
+  this.k13_1 = price;
+  this.l13_1 = image;
+  this.m13_1 = opening;
+  this.n13_1 = order;
+  this.o13_1 = hide;
 }
 protoOf($invoke$storeCOROUTINE$_0).j7 = function () {
   var suspendResult = this.d7_1;
@@ -10905,10 +11102,10 @@ protoOf($invoke$storeCOROUTINE$_0).j7 = function () {
         case 0:
           this.c7_1 = 2;
           var tmp_0 = get_shop();
-          var tmp0_safe_receiver = this.v12_1;
-          var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.xd_1;
-          var next = tmp_0.ng(new Item(tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs, this.w12_1.value, this.x12_1.value, this.y12_1.value, price(this.z12_1, 'selling price'), this.a13_1._v, this.d13_1));
-          var tmp2_safe_receiver = this.b13_1;
+          var tmp0_safe_receiver = this.g13_1;
+          var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.de_1;
+          var next = tmp_0.tg(new Item(tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs, this.h13_1.value, this.i13_1.value, this.j13_1.value, price(this.k13_1, 'selling price'), this.l13_1._v, this.o13_1));
+          var tmp2_safe_receiver = this.m13_1;
           var tmp3_safe_receiver = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.value;
           var tmp_1;
           if (tmp3_safe_receiver == null) {
@@ -10924,8 +11121,8 @@ protoOf($invoke$storeCOROUTINE$_0).j7 = function () {
           if (charSequenceLength(qty) === 0) {
             tmp_2 = next;
           } else {
-            var this_0 = this.w12_1.value;
-            tmp_2 = next.og(toString(trim(isCharSequence(this_0) ? this_0 : THROW_CCE())), count(qty), orderPrice(ensureNotNull(this.c13_1)), price(this.z12_1, 'selling price'), stamp());
+            var this_0 = this.h13_1.value;
+            tmp_2 = next.ug(toString(trim(isCharSequence(this_0) ? this_0 : THROW_CCE())), count(qty), orderPrice(ensureNotNull(this.n13_1)), price(this.k13_1, 'selling price'), stamp());
           }
 
           suspendResult = save(tmp_2, this);
@@ -10935,7 +11132,7 @@ protoOf($invoke$storeCOROUTINE$_0).j7 = function () {
 
           continue $sm;
         case 1:
-          var this_1 = this.x12_1.value;
+          var this_1 = this.i13_1.value;
           set_lastCategory(toString(trim(isCharSequence(this_1) ? this_1 : THROW_CCE())));
           return Unit_instance;
         case 2:
@@ -10955,7 +11152,7 @@ protoOf($invoke$storeCOROUTINE$_0).j7 = function () {
 function editItem$lambda($item) {
   return function ($this$sheet, close) {
     var tmp0_safe_receiver = $item;
-    var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ce_1;
+    var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ie_1;
     var image = {_v: tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs};
     var theirs = get_rules().kb_1 && !($item == null);
     var tmp;
@@ -10964,7 +11161,7 @@ function editItem$lambda($item) {
       tmp = Unit_instance;
     }
     var tmp2_safe_receiver = $item;
-    var tmp3_elvis_lhs = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.yd_1;
+    var tmp3_elvis_lhs = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.ee_1;
     var name = field($this$sheet, 'Item name', tmp3_elvis_lhs == null ? '' : tmp3_elvis_lhs, VOID, 'Coke 500ml, Chicken & Chips');
     var tmp4_safe_receiver = $item;
     var tmp_0;
@@ -10972,12 +11169,12 @@ function editItem$lambda($item) {
       tmp_0 = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp_0 = priceText(tmp4_safe_receiver.be_1);
+      tmp_0 = priceText(tmp4_safe_receiver.he_1);
     }
     var tmp5_elvis_lhs = tmp_0;
     var price = field($this$sheet, 'Selling price', tmp5_elvis_lhs == null ? '' : tmp5_elvis_lhs, 'decimal');
     var tmp6_safe_receiver = $item;
-    var tmp7_elvis_lhs = tmp6_safe_receiver == null ? null : tmp6_safe_receiver.zd_1;
+    var tmp7_elvis_lhs = tmp6_safe_receiver == null ? null : tmp6_safe_receiver.fe_1;
     var category = field($this$sheet, 'Category', tmp7_elvis_lhs == null ? get_lastCategory() : tmp7_elvis_lhs, VOID, 'Drinks, Food');
     var tmp_1;
     if (!theirs) {
@@ -10985,7 +11182,7 @@ function editItem$lambda($item) {
       tmp_1 = Unit_instance;
     }
     var tmp8_safe_receiver = $item;
-    var tmp9_elvis_lhs = tmp8_safe_receiver == null ? null : tmp8_safe_receiver.ae_1;
+    var tmp9_elvis_lhs = tmp8_safe_receiver == null ? null : tmp8_safe_receiver.ge_1;
     var uom = field($this$sheet, 'Unit', tmp9_elvis_lhs == null ? 'Nos' : tmp9_elvis_lhs);
     var _iterator__ex2g4s = listOf([name, price, category, uom]).g();
     while (_iterator__ex2g4s.h()) {
@@ -10996,7 +11193,7 @@ function editItem$lambda($item) {
     var opening = counts ? field($this$sheet, 'Opening stock (optional)', VOID, 'numeric', 'How many you have now') : null;
     var order = counts ? field($this$sheet, 'Order price (optional)', VOID, 'decimal', 'What one costs you') : null;
     var tmp10_safe_receiver = $item;
-    var tmp11_elvis_lhs = tmp10_safe_receiver == null ? null : tmp10_safe_receiver.xd_1;
+    var tmp11_elvis_lhs = tmp10_safe_receiver == null ? null : tmp10_safe_receiver.de_1;
     var code = field($this$sheet, 'Item code (same as the name)', tmp11_elvis_lhs == null ? '' : tmp11_elvis_lhs);
     code.disabled = true;
     var tmp_2;
@@ -11009,7 +11206,7 @@ function editItem$lambda($item) {
     if ($item == null) {
       button($this$sheet, 'Save and add another', 'pill wide', VOID, editItem$lambda$lambda_2($item, name, category, uom, price, image, opening, order));
     } else {
-      var tmp_3 = $item.de_1 ? 'Show in menu' : 'Hide from menu';
+      var tmp_3 = $item.je_1 ? 'Show in menu' : 'Hide from menu';
       button($this$sheet, tmp_3, 'link wide', VOID, editItem$lambda$lambda_3($item, close, name, category, uom, price, image, opening, order));
     }
     var tmp_4;
@@ -11022,52 +11219,52 @@ function editItem$lambda($item) {
 }
 function stock$lambda($this$page) {
   _init_properties_Main_kt__xi25uv();
-  if (get_shop().wf().j()) {
+  if (get_shop().cg().j()) {
     el($this$page, 'p', 'empty', 'Add items first, then count them here.');
   }
   // Inline function 'kotlin.collections.associateBy' call
-  var this_0 = get_shop().rg();
+  var this_0 = get_shop().xg();
   var capacity = coerceAtLeast(mapCapacity(collectionSizeOrDefault(this_0, 10)), 16);
   // Inline function 'kotlin.collections.associateByTo' call
   var destination = LinkedHashMap_init_$Create$_0(capacity);
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var tmp$ret$2 = element.jf_1.xd_1;
+    var tmp$ret$2 = element.pf_1.de_1;
     destination.j3(tmp$ret$2, element);
   }
   var lines = destination;
-  var tmp = get_shop().wf();
+  var tmp = get_shop().cg();
   var tmp_0 = stock$lambda$lambda(lines);
   itemRows($this$page, tmp, tmp_0, stock$lambda$lambda_0);
   return Unit_instance;
 }
 function stock$lambda$lambda($lines) {
   return function (it) {
-    return left(getValue($lines, it.xd_1).mf());
+    return left(getValue($lines, it.de_1).sf());
   };
 }
 function stock$lambda$lambda_0(item) {
   _init_properties_Main_kt__xi25uv();
-  sheet(item.yd_1, stock$lambda$lambda$lambda(item));
+  sheet(item.ee_1, stock$lambda$lambda$lambda(item));
   return Unit_instance;
 }
 function stock$lambda$lambda$lambda$slambda($item, $qty, $order, $selling, $close, resultContinuation) {
-  this.k15_1 = $item;
-  this.l15_1 = $qty;
-  this.m15_1 = $order;
-  this.n15_1 = $selling;
-  this.o15_1 = $close;
+  this.v15_1 = $item;
+  this.w15_1 = $qty;
+  this.x15_1 = $order;
+  this.y15_1 = $selling;
+  this.z15_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(stock$lambda$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(stock$lambda$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(stock$lambda$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(stock$lambda$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -11078,14 +11275,14 @@ protoOf(stock$lambda$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = save(get_shop().og(this.k15_1.xd_1, count(this.l15_1.value), orderPrice(this.m15_1), price(this.n15_1, 'selling price'), stamp()), this);
+          suspendResult = save(get_shop().ug(this.v15_1.de_1, count(this.w15_1.value), orderPrice(this.x15_1), price(this.y15_1, 'selling price'), stamp()), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          this.o15_1();
+          this.z15_1();
           render();
           return Unit_instance;
         case 2:
@@ -11102,27 +11299,27 @@ protoOf(stock$lambda$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(stock$lambda$lambda$lambda$slambda).hr = function (completion) {
-  return new stock$lambda$lambda$lambda$slambda(this.k15_1, this.l15_1, this.m15_1, this.n15_1, this.o15_1, completion);
+protoOf(stock$lambda$lambda$lambda$slambda).sr = function (completion) {
+  return new stock$lambda$lambda$lambda$slambda(this.v15_1, this.w15_1, this.x15_1, this.y15_1, this.z15_1, completion);
 };
 function stock$lambda$lambda$lambda$slambda_0($item, $qty, $order, $selling, $close, resultContinuation) {
   var i = new stock$lambda$lambda$lambda$slambda($item, $qty, $order, $selling, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function stock$lambda$lambda$lambda($item) {
   return function ($this$sheet, close) {
-    var last = get_shop().pg($item.xd_1);
+    var last = get_shop().vg($item.de_1);
     el($this$sheet, 'p', 'note', 'Count what you have now.');
-    var qty = field($this$sheet, 'Quantity (' + $item.ae_1 + ')', VOID, 'numeric');
+    var qty = field($this$sheet, 'Quantity (' + $item.ge_1 + ')', VOID, 'numeric');
     var tmp;
     if (last == null) {
       tmp = null;
     } else {
       // Inline function 'kotlin.takeIf' call
       var tmp_0;
-      if (compare(last.bf_1, new Long(0, 0)) > 0) {
+      if (compare(last.hf_1, new Long(0, 0)) > 0) {
         tmp_0 = last;
       } else {
         tmp_0 = null;
@@ -11135,11 +11332,11 @@ function stock$lambda$lambda$lambda($item) {
       tmp_1 = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp_1 = priceText(tmp1_safe_receiver.bf_1);
+      tmp_1 = priceText(tmp1_safe_receiver.hf_1);
     }
     var tmp2_elvis_lhs = tmp_1;
     var order = field($this$sheet, 'Order price (optional)', tmp2_elvis_lhs == null ? '' : tmp2_elvis_lhs, 'decimal');
-    var selling = field($this$sheet, 'Selling price', priceText($item.be_1), 'decimal');
+    var selling = field($this$sheet, 'Selling price', priceText($item.he_1), 'decimal');
     submit($this$sheet, 'Save', stock$lambda$lambda$lambda$slambda_0($item, qty, order, selling, close, null));
     qty.focus();
     return Unit_instance;
@@ -11148,27 +11345,27 @@ function stock$lambda$lambda$lambda($item) {
 function erpStock$lambda($this$page) {
   _init_properties_Main_kt__xi25uv();
   el($this$page, 'p', 'note', 'From ERPNext, less what was just sold. Count it there.');
-  var counted = get_shop().qg();
+  var counted = get_shop().wg();
   // Inline function 'kotlin.collections.associateBy' call
-  var this_0 = get_shop().rg();
+  var this_0 = get_shop().xg();
   var capacity = coerceAtLeast(mapCapacity(collectionSizeOrDefault(this_0, 10)), 16);
   // Inline function 'kotlin.collections.associateByTo' call
   var destination = LinkedHashMap_init_$Create$_0(capacity);
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var element = _iterator__ex2g4s.i();
-    var tmp$ret$2 = element.jf_1.xd_1;
+    var tmp$ret$2 = element.pf_1.de_1;
     destination.j3(tmp$ret$2, element);
   }
   var lines = destination;
   // Inline function 'kotlin.collections.filter' call
-  var tmp0 = get_shop().wf();
+  var tmp0 = get_shop().cg();
   // Inline function 'kotlin.collections.filterTo' call
   var destination_0 = ArrayList_init_$Create$_0();
   var _iterator__ex2g4s_0 = tmp0.g();
   while (_iterator__ex2g4s_0.h()) {
     var element_0 = _iterator__ex2g4s_0.i();
-    if (counted.l(element_0.xd_1)) {
+    if (counted.l(element_0.de_1)) {
       destination_0.f(element_0);
     }
   }
@@ -11178,7 +11375,7 @@ function erpStock$lambda($this$page) {
   var _iterator__ex2g4s_1 = destination_0.g();
   while (_iterator__ex2g4s_1.h()) {
     var element_1 = _iterator__ex2g4s_1.i();
-    var key = element_1.zd_1;
+    var key = element_1.fe_1;
     // Inline function 'kotlin.collections.getOrPut' call
     var value = destination_1.p1(key);
     var tmp;
@@ -11207,8 +11404,8 @@ function erpStock$lambda($this$page) {
 }
 function erpStock$lambda$lambda$lambda($i, $lines) {
   return function ($this$el) {
-    el($this$el, 'span', 'name', $i.yd_1);
-    el($this$el, 'span', 'amount', left(getValue($lines, $i.xd_1).mf()));
+    el($this$el, 'span', 'name', $i.ee_1);
+    el($this$el, 'span', 'amount', left(getValue($lines, $i.de_1).sf()));
     return Unit_instance;
   };
 }
@@ -11233,16 +11430,16 @@ function report$lambda$lambda() {
   return Unit_instance;
 }
 function sam$kotlin_Comparator$0_10(function_0) {
-  this.p15_1 = function_0;
+  this.a16_1 = function_0;
 }
 protoOf(sam$kotlin_Comparator$0_10).c9 = function (a, b) {
-  return this.p15_1(a, b);
+  return this.a16_1(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_10).compare = function (a, b) {
   return this.c9(a, b);
 };
 protoOf(sam$kotlin_Comparator$0_10).d2 = function () {
-  return this.p15_1;
+  return this.a16_1;
 };
 protoOf(sam$kotlin_Comparator$0_10).equals = function (other) {
   var tmp;
@@ -11311,14 +11508,14 @@ function report$lambda$lambda$lambda_1() {
 function report$lambda$lambda$lambda$slambda(resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(report$lambda$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(report$lambda$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(report$lambda$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(report$lambda$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -11351,13 +11548,13 @@ protoOf(report$lambda$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(report$lambda$lambda$lambda$slambda).hr = function (completion) {
+protoOf(report$lambda$lambda$lambda$slambda).sr = function (completion) {
   return new report$lambda$lambda$lambda$slambda(completion);
 };
 function report$lambda$lambda$lambda$slambda_0(resultContinuation) {
   var i = new report$lambda$lambda$lambda$slambda(resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function report$lambda$lambda$lambda_2($title, $list) {
@@ -11370,7 +11567,7 @@ function report$lambda$lambda$lambda_2($title, $list) {
     while (_iterator__ex2g4s.h()) {
       var element = _iterator__ex2g4s.i();
       var tmp = sum;
-      var tmp$ret$1 = element.cd();
+      var tmp$ret$1 = element.id();
       sum = add(tmp, tmp$ret$1);
     }
     var tmp$ret$0 = sum;
@@ -11381,7 +11578,7 @@ function report$lambda$lambda$lambda_2($title, $list) {
 }
 function report$lambda$lambda_2($sold) {
   return function ($this$el) {
-    var _iterator__ex2g4s = listOf([to('Paid', $sold.gd_1), to('Unpaid', $sold.hd_1), to('Total', $sold.pd())]).g();
+    var _iterator__ex2g4s = listOf([to('Paid', $sold.md_1), to('Unpaid', $sold.nd_1), to('Total', $sold.vd())]).g();
     while (_iterator__ex2g4s.h()) {
       var _destruct__k2r9zo = _iterator__ex2g4s.i();
       var title = _destruct__k2r9zo.v9();
@@ -11409,10 +11606,10 @@ function report$lambda$lambda$lambda_3($this$el) {
 function invoke$line(wide, $this_el, name, part) {
   var tmp;
   if (!wide) {
-    tmp = amounts($this_el, name, longArrayOf([part.nd(), part.od(), part.cd()]));
+    tmp = amounts($this_el, name, longArrayOf([part.td(), part.ud(), part.id()]));
   } else {
     el($this_el, 'tr', 'who', VOID, report$lambda$lambda$line$lambda(name));
-    tmp = amounts($this_el, '', longArrayOf([part.nd(), part.od(), part.cd()]));
+    tmp = amounts($this_el, '', longArrayOf([part.td(), part.ud(), part.id()]));
   }
   return tmp;
 }
@@ -11445,7 +11642,7 @@ function report$lambda$lambda_4($methods, $sold) {
     }
     var tmp;
     if ($methods.m() > 1) {
-      amounts($this$el, 'Total', longArrayOf([$sold.nd()])).className = 'sum';
+      amounts($this$el, 'Total', longArrayOf([$sold.td()])).className = 'sum';
       tmp = Unit_instance;
     }
     return Unit_instance;
@@ -11469,10 +11666,10 @@ function report$lambda$lambda$lambda_5($who) {
 function report$lambda$lambda$lambda_6(a, b) {
   _init_properties_Main_kt__xi25uv();
   // Inline function 'kotlin.comparisons.compareValuesBy' call
-  var tmp0_elvis_lhs = b.mc();
-  var tmp = tmp0_elvis_lhs == null ? b.jc_1 : tmp0_elvis_lhs;
-  var tmp0_elvis_lhs_0 = a.mc();
-  var tmp$ret$2 = tmp0_elvis_lhs_0 == null ? a.jc_1 : tmp0_elvis_lhs_0;
+  var tmp0_elvis_lhs = b.sc();
+  var tmp = tmp0_elvis_lhs == null ? b.pc_1 : tmp0_elvis_lhs;
+  var tmp0_elvis_lhs_0 = a.sc();
+  var tmp$ret$2 = tmp0_elvis_lhs_0 == null ? a.pc_1 : tmp0_elvis_lhs_0;
   return compareValues(tmp, tmp$ret$2);
 }
 function report$lambda$lambda_5($people) {
@@ -11487,7 +11684,7 @@ function report$lambda$lambda_5($people) {
         el($this$el, 'tr', 'who', VOID, report$lambda$lambda$lambda_5(who));
       }
       // Inline function 'kotlin.collections.sortedByDescending' call
-      var this_0 = part.pd();
+      var this_0 = part.vd();
       // Inline function 'kotlin.comparisons.compareByDescending' call
       var tmp = report$lambda$lambda$lambda_6;
       var tmp$ret$1 = new sam$kotlin_Comparator$0_10(tmp);
@@ -11496,7 +11693,7 @@ function report$lambda$lambda_5($people) {
         var s = _iterator__ex2g4s_0.i();
         soldRow($this$el, s);
       }
-      amounts($this$el, $people.m() > 1 ? 'Sub-total' : 'Total', longArrayOf([part.nd(), part.od()])).className = 'sum';
+      amounts($this$el, $people.m() > 1 ? 'Sub-total' : 'Total', longArrayOf([part.td(), part.ud()])).className = 'sum';
     }
     return Unit_instance;
   };
@@ -11506,7 +11703,7 @@ function report$lambda$lambda_6($earlier) {
     var _iterator__ex2g4s = $earlier.g();
     while (_iterator__ex2g4s.h()) {
       var s = _iterator__ex2g4s.i();
-      soldRow($this$el, s, localDateTime(ensureNotNull(s.jc_1)).q9_1);
+      soldRow($this$el, s, localDateTime(ensureNotNull(s.pc_1)).q9_1);
     }
     var tmp = new Long(0, 0);
     // Inline function 'kotlin.collections.sumOf' call
@@ -11516,7 +11713,7 @@ function report$lambda$lambda_6($earlier) {
     while (_iterator__ex2g4s_0.h()) {
       var element = _iterator__ex2g4s_0.i();
       var tmp_0 = sum;
-      var tmp$ret$1 = element.cd();
+      var tmp$ret$1 = element.id();
       sum = add(tmp_0, tmp$ret$1);
     }
     var tmp$ret$0 = sum;
@@ -11526,12 +11723,12 @@ function report$lambda$lambda_6($earlier) {
 }
 function report$lambda$lambda_7($this$el) {
   _init_properties_Main_kt__xi25uv();
-  var counted = get_shop().qg();
+  var counted = get_shop().wg();
   el($this$el, 'tr', VOID, VOID, report$lambda$lambda$lambda_7);
-  var _iterator__ex2g4s = get_shop().rg().g();
+  var _iterator__ex2g4s = get_shop().xg().g();
   while (_iterator__ex2g4s.h()) {
     var line = _iterator__ex2g4s.i();
-    if (!get_rules().lb_1 || counted.l(line.jf_1.xd_1)) {
+    if (!get_rules().lb_1 || counted.l(line.pf_1.de_1)) {
       el($this$el, 'tr', VOID, VOID, report$lambda$lambda$lambda_8(line));
     }
   }
@@ -11548,8 +11745,8 @@ function report$lambda$lambda$lambda_7($this$el) {
 }
 function report$lambda$lambda$lambda_8($line) {
   return function ($this$el) {
-    el($this$el, 'td', VOID, $line.jf_1.yd_1);
-    var _iterator__ex2g4s = (get_rules().lb_1 ? listOf_0($line.mf()) : listOf([$line.kf_1, $line.lf_1, $line.mf()])).g();
+    el($this$el, 'td', VOID, $line.pf_1.ee_1);
+    var _iterator__ex2g4s = (get_rules().lb_1 ? listOf_0($line.sf()) : listOf([$line.qf_1, $line.rf_1, $line.sf()])).g();
     while (_iterator__ex2g4s.h()) {
       var n = _iterator__ex2g4s.i();
       el($this$el, 'td', VOID, '' + n);
@@ -11565,7 +11762,7 @@ function report$lambda_0($isToday, $today, $day) {
     if ($isToday) {
       var tmp_1 = get_shop();
       var tmp_2 = get_lastBackup();
-      tmp_0 = tmp_1.tg(tmp_2, $today, SyncState$hasSale$ref(get_sync()));
+      tmp_0 = tmp_1.zg(tmp_2, $today, SyncState$hasSale$ref(get_sync()));
     } else {
       tmp_0 = false;
     }
@@ -11573,19 +11770,19 @@ function report$lambda_0($isToday, $today, $day) {
       el($this$page, 'div', 'row remind', VOID, report$lambda$lambda_1);
       tmp = Unit_instance;
     }
-    var sold = get_shop().fd($day, startOfDay($day, 1));
-    var open = get_shop().jd();
-    var earlier = $isToday ? minus(get_shop().id(), toSet(sold.hd_1)) : emptyList();
-    var tmp_3 = sold.nd();
-    var tmp_4 = sold.od();
-    var tmp_5 = sold.cd();
+    var sold = get_shop().ld($day, startOfDay($day, 1));
+    var open = get_shop().pd();
+    var earlier = $isToday ? minus(get_shop().od(), toSet(sold.nd_1)) : emptyList();
+    var tmp_3 = sold.td();
+    var tmp_4 = sold.ud();
+    var tmp_5 = sold.id();
     // Inline function 'kotlin.collections.sumOf' call
     var sum = new Long(0, 0);
     var _iterator__ex2g4s = earlier.g();
     while (_iterator__ex2g4s.h()) {
       var element = _iterator__ex2g4s.i();
       var tmp_6 = sum;
-      var tmp$ret$1 = element.cd();
+      var tmp$ret$1 = element.id();
       sum = add(tmp_6, tmp$ret$1);
     }
     var tmp$ret$0 = sum;
@@ -11632,14 +11829,14 @@ function report$lambda_0($isToday, $today, $day) {
       while (_iterator__ex2g4s_1.h()) {
         var element_1 = _iterator__ex2g4s_1.i();
         var tmp_12 = sum_0;
-        var tmp$ret$6 = element_1.cd();
+        var tmp$ret$6 = element_1.id();
         sum_0 = add(tmp_12, tmp$ret$6);
       }
       var tmp$ret$5 = sum_0;
       el($this$page, 'p', 'note', 'Still open: ' + tmp_11 + ', ' + formatMoney(tmp$ret$5) + ', not counted.');
       tmp_9 = Unit_instance;
     }
-    var people = sold.qd();
+    var people = sold.wd();
     var tmp_13;
     // Inline function 'kotlin.collections.isNotEmpty' call
     if (!people.j()) {
@@ -11649,8 +11846,8 @@ function report$lambda_0($isToday, $today, $day) {
     }
     var tmp_14;
     // Inline function 'kotlin.collections.isNotEmpty' call
-    if (!sold.gd_1.j()) {
-      var methods = get_shop().rd(sold.gd_1);
+    if (!sold.md_1.j()) {
+      var methods = get_shop().xd(sold.md_1);
       el($this$page, 'h2', VOID, 'Paid by');
       el($this$page, 'table', VOID, VOID, report$lambda$lambda_4(methods, sold));
       tmp_14 = Unit_instance;
@@ -11697,7 +11894,7 @@ function amounts$lambda($name, $sums) {
 function soldRow$lambda$lambda$lambda($s) {
   return function () {
     var tmp;
-    if ($s.ed()) {
+    if ($s.kd()) {
       settle_0($s);
       tmp = Unit_instance;
     } else {
@@ -11709,18 +11906,18 @@ function soldRow$lambda$lambda$lambda($s) {
 }
 function soldRow$lambda$lambda$lambda_0(it) {
   _init_properties_Main_kt__xi25uv();
-  return '' + it.ad_1 + ' ' + it.xc_1;
+  return '' + it.gd_1 + ' ' + it.dd_1;
 }
 function soldRow$lambda$lambda($s, $time) {
   return function ($this$el) {
     // Inline function 'kotlin.apply' call
     var this_0 = button($this$el, '', 'sale', VOID, soldRow$lambda$lambda$lambda($s));
-    var tmp0_safe_receiver = get_shop().nc_1.p1($s.fc_1);
-    var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.uc_1;
+    var tmp0_safe_receiver = get_shop().tc_1.p1($s.lc_1);
+    var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.ad_1;
     el(this_0, 'b', VOID, tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs);
-    var tmp = $s.ed() ? '' : get_shop().ud($s);
+    var tmp = $s.kd() ? '' : get_shop().ae($s);
     // Inline function 'kotlin.collections.filter' call
-    var tmp0 = listOf([$time, tmp, joinToString($s.gc_1, VOID, VOID, VOID, VOID, VOID, soldRow$lambda$lambda$lambda_0)]);
+    var tmp0 = listOf([$time, tmp, joinToString($s.mc_1, VOID, VOID, VOID, VOID, VOID, soldRow$lambda$lambda$lambda_0)]);
     // Inline function 'kotlin.collections.filterTo' call
     var destination = ArrayList_init_$Create$_0();
     var _iterator__ex2g4s = tmp0.g();
@@ -11738,21 +11935,21 @@ function soldRow$lambda$lambda($s, $time) {
 function soldRow$lambda($s, $time) {
   return function ($this$el) {
     el($this$el, 'td', VOID, VOID, soldRow$lambda$lambda($s, $time));
-    el($this$el, 'td', VOID, $s.ed() ? '' : formatMoney($s.cd()));
-    el($this$el, 'td', VOID, $s.ed() ? formatMoney($s.cd()) : '');
+    el($this$el, 'td', VOID, $s.kd() ? '' : formatMoney($s.id()));
+    el($this$el, 'td', VOID, $s.kd() ? formatMoney($s.id()) : '');
     return Unit_instance;
   };
 }
 function saleDetails$lambda$lambda$lambda($l) {
   return function ($this$el) {
-    el($this$el, 'span', 'name', '' + $l.ad_1 + ' \xD7 ' + $l.xc_1);
-    el($this$el, 'span', 'amount', formatMoney($l.bd()));
+    el($this$el, 'span', 'name', '' + $l.gd_1 + ' \xD7 ' + $l.dd_1);
+    el($this$el, 'span', 'amount', formatMoney($l.hd()));
     return Unit_instance;
   };
 }
 function saleDetails$lambda$lambda($sale) {
   return function ($this$el) {
-    var _iterator__ex2g4s = $sale.gc_1.g();
+    var _iterator__ex2g4s = $sale.mc_1.g();
     while (_iterator__ex2g4s.h()) {
       var l = _iterator__ex2g4s.i();
       el($this$el, 'div', 'item', VOID, saleDetails$lambda$lambda$lambda(l));
@@ -11763,24 +11960,24 @@ function saleDetails$lambda$lambda($sale) {
 function saleDetails$lambda$lambda_0($sale) {
   return function ($this$el) {
     el($this$el, 'span', VOID, 'Total');
-    el($this$el, 'strong', VOID, formatMoney($sale.cd()));
+    el($this$el, 'strong', VOID, formatMoney($sale.id()));
     return Unit_instance;
   };
 }
 function saleDetails$lambda$lambda$slambda($date, $time, $sale, resultContinuation) {
-  this.g16_1 = $date;
-  this.h16_1 = $time;
-  this.i16_1 = $sale;
+  this.r16_1 = $date;
+  this.s16_1 = $time;
+  this.t16_1 = $sale;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(saleDetails$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(saleDetails$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(saleDetails$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(saleDetails$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -11790,10 +11987,11 @@ protoOf(saleDetails$lambda$lambda$slambda).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 2;
+          note('receipt');
           this.b7_1 = 1;
-          var tmp_0 = 'receipt-' + this.g16_1 + '-' + replace(take(this.h16_1, 5), ':', 'h') + '.pdf';
+          var tmp_0 = 'receipt-' + this.r16_1 + '-' + replace(take(this.s16_1, 5), ':', 'h') + '.pdf';
           var tmp_1 = get_shop();
-          suspendResult = saveFile(tmp_0, 'application/pdf', receipt(tmp_1, this.i16_1, localDateTime$ref()), this);
+          suspendResult = saveFile(tmp_0, 'application/pdf', receipt(tmp_1, this.t16_1, localDateTime$ref()), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -11815,13 +12013,13 @@ protoOf(saleDetails$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(saleDetails$lambda$lambda$slambda).hr = function (completion) {
-  return new saleDetails$lambda$lambda$slambda(this.g16_1, this.h16_1, this.i16_1, completion);
+protoOf(saleDetails$lambda$lambda$slambda).sr = function (completion) {
+  return new saleDetails$lambda$lambda$slambda(this.r16_1, this.s16_1, this.t16_1, completion);
 };
 function saleDetails$lambda$lambda$slambda_0($date, $time, $sale, resultContinuation) {
   var i = new saleDetails$lambda$lambda$slambda($date, $time, $sale, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function saleDetails$lambda$lambda_1($date, $time, $sale) {
@@ -11831,18 +12029,18 @@ function saleDetails$lambda$lambda_1($date, $time, $sale) {
   };
 }
 function saleDetails$lambda$lambda$lambda$slambda($sale, $m, resultContinuation) {
-  this.r16_1 = $sale;
-  this.s16_1 = $m;
+  this.c17_1 = $sale;
+  this.d17_1 = $m;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(saleDetails$lambda$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(saleDetails$lambda$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(saleDetails$lambda$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(saleDetails$lambda$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -11853,7 +12051,7 @@ protoOf(saleDetails$lambda$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = save(get_shop().jg(this.r16_1.ec_1, this.s16_1.me_1), this);
+          suspendResult = save(get_shop().pg(this.c17_1.kc_1, this.d17_1.se_1), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -11861,7 +12059,7 @@ protoOf(saleDetails$lambda$lambda$lambda$slambda).j7 = function () {
           continue $sm;
         case 1:
           render();
-          toast('Changed to ' + this.s16_1.se());
+          toast('Changed to ' + this.d17_1.ye());
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -11877,13 +12075,13 @@ protoOf(saleDetails$lambda$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(saleDetails$lambda$lambda$lambda$slambda).hr = function (completion) {
-  return new saleDetails$lambda$lambda$lambda$slambda(this.r16_1, this.s16_1, completion);
+protoOf(saleDetails$lambda$lambda$lambda$slambda).sr = function (completion) {
+  return new saleDetails$lambda$lambda$lambda$slambda(this.c17_1, this.d17_1, completion);
 };
 function saleDetails$lambda$lambda$lambda$slambda_0($sale, $m, resultContinuation) {
   var i = new saleDetails$lambda$lambda$lambda$slambda($sale, $m, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function saleDetails$lambda$lambda$lambda_0($sale) {
@@ -11899,18 +12097,18 @@ function saleDetails$lambda$lambda_2($sale) {
   };
 }
 function saleDetails$lambda$lambda$slambda_1($sale, $close, resultContinuation) {
-  this.b17_1 = $sale;
-  this.c17_1 = $close;
+  this.m17_1 = $sale;
+  this.n17_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(saleDetails$lambda$lambda$slambda_1).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(saleDetails$lambda$lambda$slambda_1).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(saleDetails$lambda$lambda$slambda_1).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(saleDetails$lambda$lambda$slambda_1).j7 = function () {
   var suspendResult = this.d7_1;
@@ -11921,15 +12119,15 @@ protoOf(saleDetails$lambda$lambda$slambda_1).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = save(get_shop().lg(this.b17_1.ec_1), this);
+          suspendResult = save(get_shop().rg(this.m17_1.kc_1), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          this.c17_1();
-          set_customerId(this.b17_1.fc_1);
+          this.n17_1();
+          set_customerId(this.m17_1.lc_1);
           set_tab(Tab_Sell_getInstance());
           render();
           return Unit_instance;
@@ -11947,13 +12145,13 @@ protoOf(saleDetails$lambda$lambda$slambda_1).j7 = function () {
     }
    while (true);
 };
-protoOf(saleDetails$lambda$lambda$slambda_1).hr = function (completion) {
-  return new saleDetails$lambda$lambda$slambda_1(this.b17_1, this.c17_1, completion);
+protoOf(saleDetails$lambda$lambda$slambda_1).sr = function (completion) {
+  return new saleDetails$lambda$lambda$slambda_1(this.m17_1, this.n17_1, completion);
 };
 function saleDetails$lambda$lambda$slambda_2($sale, $close, resultContinuation) {
   var i = new saleDetails$lambda$lambda$slambda_1($sale, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function saleDetails$lambda$lambda_3($sale, $close) {
@@ -11964,11 +12162,11 @@ function saleDetails$lambda$lambda_3($sale, $close) {
 }
 function saleDetails$lambda($sale) {
   return function ($this$sheet, close) {
-    var _destruct__k2r9zo = localDateTime(ensureNotNull($sale.mc()));
+    var _destruct__k2r9zo = localDateTime(ensureNotNull($sale.sc()));
     var date = _destruct__k2r9zo.v9();
     var time = _destruct__k2r9zo.w9();
     // Inline function 'kotlin.collections.filter' call
-    var tmp0 = listOf([date + ' ' + take(time, 5), get_shop().ud($sale), $sale.ic_1]);
+    var tmp0 = listOf([date + ' ' + take(time, 5), get_shop().ae($sale), $sale.oc_1]);
     // Inline function 'kotlin.collections.filterTo' call
     var destination = ArrayList_init_$Create$_0();
     var _iterator__ex2g4s = tmp0.g();
@@ -12006,7 +12204,7 @@ function more$lambda_0($this$page) {
   el($this$page, 'h2', VOID, 'Payment methods');
   el($this$page, 'div', 'list', VOID, more$lambda$lambda_1);
   button($this$page, 'Add payment method', VOID, VOID, more$lambda$lambda_2);
-  if (get_shop().pc_1.j() && !get_rules().kb_1 && !get_rules().lb_1) {
+  if (get_shop().vc_1.j() && !get_rules().kb_1 && !get_rules().lb_1) {
     el($this$page, 'h2', VOID, 'Currency');
     var tmp0 = get_CURRENCIES();
     var tmp$ret$0;
@@ -12069,7 +12267,7 @@ function more$lambda$lambda$lambda() {
 }
 function more$lambda$lambda_1($this$el) {
   _init_properties_Main_kt__xi25uv();
-  var tmp = get_shop().sc_1.r1();
+  var tmp = get_shop().yc_1.r1();
   var tmp_0 = more$lambda$lambda$lambda_0;
   var tmp_1 = more$lambda$lambda$lambda_1;
   var tmp_2 = more$lambda$lambda$lambda_2;
@@ -12080,7 +12278,7 @@ function more$lambda$lambda_1($this$el) {
   var _iterator__ex2g4s = this_0.g();
   while (_iterator__ex2g4s.h()) {
     var e = _iterator__ex2g4s.i();
-    var key = e.se();
+    var key = e.ye();
     if (set.f(key)) {
       list.f(e);
     }
@@ -12090,7 +12288,7 @@ function more$lambda$lambda_1($this$el) {
     var m = _iterator__ex2g4s_0.i();
     // Inline function 'kotlin.apply' call
     var this_1 = methodRow($this$el, m, more$lambda$lambda$lambda_4(m));
-    if (m.re_1) {
+    if (m.xe_1) {
       el(this_1, 'span', 'note', 'Not in use');
     }
   }
@@ -12098,19 +12296,19 @@ function more$lambda$lambda_1($this$el) {
 }
 function more$lambda$lambda$lambda_0(it) {
   _init_properties_Main_kt__xi25uv();
-  return it.re_1;
+  return it.xe_1;
 }
 function more$lambda$lambda$lambda_1(it) {
   _init_properties_Main_kt__xi25uv();
-  return it.ne_1;
+  return it.te_1;
 }
 function more$lambda$lambda$lambda_2(it) {
   _init_properties_Main_kt__xi25uv();
-  return it.se();
+  return it.ye();
 }
 function more$lambda$lambda$lambda_3(it) {
   _init_properties_Main_kt__xi25uv();
-  return it.me_1;
+  return it.se_1;
 }
 function more$lambda$lambda$lambda$lambda() {
   _init_properties_Main_kt__xi25uv();
@@ -12157,7 +12355,7 @@ function more$lambda$lambda_4($this$el) {
     var u = _iterator__ex2g4s.i();
     // Inline function 'kotlin.apply' call
     var this_0 = button($this$el, '', 'item', VOID, more$lambda$lambda$lambda_7(u));
-    el(this_0, 'b', VOID, u.mk_1);
+    el(this_0, 'b', VOID, u.sk_1);
   }
   return Unit_instance;
 }
@@ -12181,19 +12379,19 @@ function more$lambda$lambda$lambda_8($this$sheet, close) {
   return Unit_instance;
 }
 function more$lambda$lambda$lambda$slambda($name, $pin, $close, resultContinuation) {
-  this.l17_1 = $name;
-  this.m17_1 = $pin;
-  this.n17_1 = $close;
+  this.w17_1 = $name;
+  this.x17_1 = $pin;
+  this.y17_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(more$lambda$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(more$lambda$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(more$lambda$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(more$lambda$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -12204,14 +12402,14 @@ protoOf(more$lambda$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = addUser(this.l17_1.value, this.m17_1.kp_1, this);
+          suspendResult = addUser(this.w17_1.value, this.x17_1.qp_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          this.n17_1();
+          this.y17_1();
           render();
           return Unit_instance;
         case 2:
@@ -12228,13 +12426,13 @@ protoOf(more$lambda$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(more$lambda$lambda$lambda$slambda).hr = function (completion) {
-  return new more$lambda$lambda$lambda$slambda(this.l17_1, this.m17_1, this.n17_1, completion);
+protoOf(more$lambda$lambda$lambda$slambda).sr = function (completion) {
+  return new more$lambda$lambda$lambda$slambda(this.w17_1, this.x17_1, this.y17_1, completion);
 };
 function more$lambda$lambda$lambda$slambda_0($name, $pin, $close, resultContinuation) {
   var i = new more$lambda$lambda$lambda$slambda($name, $pin, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function more$lambda$lambda_6($this$el) {
@@ -12253,14 +12451,14 @@ function more$lambda$lambda$lambda_9() {
 function more$lambda$lambda$lambda$slambda_1(resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(more$lambda$lambda$lambda$slambda_1).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(more$lambda$lambda$lambda$slambda_1).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(more$lambda$lambda$lambda$slambda_1).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(more$lambda$lambda$lambda$slambda_1).j7 = function () {
   var suspendResult = this.d7_1;
@@ -12293,13 +12491,13 @@ protoOf(more$lambda$lambda$lambda$slambda_1).j7 = function () {
     }
    while (true);
 };
-protoOf(more$lambda$lambda$lambda$slambda_1).hr = function (completion) {
+protoOf(more$lambda$lambda$lambda$slambda_1).sr = function (completion) {
   return new more$lambda$lambda$lambda$slambda_1(completion);
 };
 function more$lambda$lambda$lambda$slambda_2(resultContinuation) {
   var i = new more$lambda$lambda$lambda$slambda_1(resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function more$lambda$lambda_7() {
@@ -12316,14 +12514,14 @@ function more$lambda$lambda$lambda_10(it) {
 function more$lambda$lambda$slambda(resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(more$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(more$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(more$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(more$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -12362,14 +12560,329 @@ protoOf(more$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(more$lambda$lambda$slambda).hr = function (completion) {
+protoOf(more$lambda$lambda$slambda).sr = function (completion) {
   return new more$lambda$lambda$slambda(completion);
 };
 function more$lambda$lambda$slambda_0(resultContinuation) {
   var i = new more$lambda$lambda$slambda(resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
+}
+function choosePlan$lambda($this$sheet, close) {
+  _init_properties_Main_kt__xi25uv();
+  var tmp0_elvis_lhs = get_team();
+  var tmp;
+  if (tmp0_elvis_lhs == null) {
+    return Unit_instance;
+  } else {
+    tmp = tmp0_elvis_lhs;
+  }
+  var team = tmp;
+  el($this$sheet, 'p', VOID, "Mii is free if we may analyse what your shop shares. If you'd rather keep that private, you pay for it.");
+  var place = el($this$sheet, 'div', 'plans', VOID, choosePlan$lambda$lambda);
+  var tmp_0 = choosePlan$lambda$lambda_0(place);
+  launch(tmp_0, choosePlan$lambda$slambda_0(team, place, close, null));
+  button($this$sheet, 'Not now', 'link wide', VOID, choosePlan$lambda$lambda_1(close));
+  return Unit_instance;
+}
+function choosePlan$lambda$lambda($this$el) {
+  _init_properties_Main_kt__xi25uv();
+  el($this$el, 'p', 'note', 'Loading.');
+  return Unit_instance;
+}
+function choosePlan$lambda$lambda_0($place) {
+  return function (it) {
+    $place.textContent = '';
+    var tmp0_elvis_lhs = it.message;
+    el($place, 'p', 'note', tmp0_elvis_lhs == null ? 'That did not work' : tmp0_elvis_lhs);
+    return Unit_instance;
+  };
+}
+function choosePlan$lambda$slambda$lambda$lambda($o) {
+  return function ($this$el) {
+    el($this$el, 'h3', VOID, $o.sp_1);
+    var tmp;
+    // Inline function 'kotlin.text.isNotEmpty' call
+    var this_0 = $o.tp_1;
+    if (charSequenceLength(this_0) > 0) {
+      el($this$el, 'b', VOID, $o.tp_1);
+      tmp = Unit_instance;
+    }
+    return Unit_instance;
+  };
+}
+function choosePlan$lambda$slambda$lambda$lambda$slambda($team, $o, $close, $offers, resultContinuation) {
+  this.x18_1 = $team;
+  this.y18_1 = $o;
+  this.z18_1 = $close;
+  this.a19_1 = $offers;
+  CoroutineImpl.call(this, resultContinuation);
+}
+protoOf(choosePlan$lambda$slambda$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
+  tmp.d7_1 = Unit_instance;
+  tmp.e7_1 = null;
+  return tmp.j7();
+};
+protoOf(choosePlan$lambda$slambda$lambda$lambda$slambda).f8 = function ($completion) {
+  return this.bs($completion);
+};
+protoOf(choosePlan$lambda$slambda$lambda$lambda$slambda).j7 = function () {
+  var suspendResult = this.d7_1;
+  $sm: do
+    try {
+      var tmp = this.b7_1;
+      switch (tmp) {
+        case 0:
+          this.c7_1 = 3;
+          this.b7_1 = 1;
+          var tmp0_safe_receiver = get_user();
+          var tmp1_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.sk_1;
+          suspendResult = choosePlan_0(this.x18_1, this.y18_1.sp_1, tmp1_elvis_lhs == null ? '' : tmp1_elvis_lhs, this);
+          if (suspendResult === get_COROUTINE_SUSPENDED()) {
+            return suspendResult;
+          }
+
+          continue $sm;
+        case 1:
+          var ARGUMENT = suspendResult;
+          this.b7_1 = 2;
+          suspendResult = setRules(ARGUMENT, this);
+          if (suspendResult === get_COROUTINE_SUSPENDED()) {
+            return suspendResult;
+          }
+
+          continue $sm;
+        case 2:
+          this.z18_1();
+          render();
+          if (this.y18_1.up_1) {
+            toast('Thank you. You can change this in More.');
+          } else {
+            howToPay(this.y18_1, this.a19_1);
+          }
+
+          return Unit_instance;
+        case 3:
+          throw this.e7_1;
+      }
+    } catch ($p) {
+      var e = $p;
+      if (this.c7_1 === 3) {
+        throw e;
+      } else {
+        this.b7_1 = this.c7_1;
+        this.e7_1 = e;
+      }
+    }
+   while (true);
+};
+protoOf(choosePlan$lambda$slambda$lambda$lambda$slambda).sr = function (completion) {
+  return new choosePlan$lambda$slambda$lambda$lambda$slambda(this.x18_1, this.y18_1, this.z18_1, this.a19_1, completion);
+};
+function choosePlan$lambda$slambda$lambda$lambda$slambda_0($team, $o, $close, $offers, resultContinuation) {
+  var i = new choosePlan$lambda$slambda$lambda$lambda$slambda($team, $o, $close, $offers, resultContinuation);
+  return constructCallableReference(function ($completion) {
+    return i.bs($completion);
+  }, 0);
+}
+function choosePlan$lambda$slambda$lambda$lambda_0($team, $o, $close, $offers) {
+  return function () {
+    act(choosePlan$lambda$slambda$lambda$lambda$slambda_0($team, $o, $close, $offers, null));
+    return Unit_instance;
+  };
+}
+function choosePlan$lambda$slambda$lambda($o, $team, $close, $offers) {
+  return function ($this$el) {
+    $this$el.setAttribute('aria-label', $o.sp_1);
+    el($this$el, 'div', 'row', VOID, choosePlan$lambda$slambda$lambda$lambda($o));
+    el($this$el, 'p', VOID, $o.vp_1);
+    el($this$el, 'p', 'note', $o.wp_1);
+    if ($o.sp_1 === get_rules().mb_1.nb_1 && !get_rules().mb_1.ob_1)
+      el($this$el, 'p', 'note', 'Your plan');
+    else {
+      var tmp = $o.up_1 ? 'Agree and use for free' : 'Choose ' + $o.sp_1;
+      button($this$el, tmp, 'pill wide', VOID, choosePlan$lambda$slambda$lambda$lambda_0($team, $o, $close, $offers));
+    }
+    return Unit_instance;
+  };
+}
+function choosePlan$lambda$slambda$lambda_0($this$el) {
+  $this$el.setAttribute('href', '/privacy');
+  $this$el.setAttribute('target', '_blank');
+  return Unit_instance;
+}
+function choosePlan$lambda$slambda($team, $place, $close, resultContinuation) {
+  this.j19_1 = $team;
+  this.k19_1 = $place;
+  this.l19_1 = $close;
+  CoroutineImpl.call(this, resultContinuation);
+}
+protoOf(choosePlan$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
+  tmp.d7_1 = Unit_instance;
+  tmp.e7_1 = null;
+  return tmp.j7();
+};
+protoOf(choosePlan$lambda$slambda).f8 = function ($completion) {
+  return this.bs($completion);
+};
+protoOf(choosePlan$lambda$slambda).j7 = function () {
+  var suspendResult = this.d7_1;
+  $sm: do
+    try {
+      var tmp = this.b7_1;
+      switch (tmp) {
+        case 0:
+          this.c7_1 = 2;
+          this.b7_1 = 1;
+          suspendResult = offers(this.j19_1, this);
+          if (suspendResult === get_COROUTINE_SUSPENDED()) {
+            return suspendResult;
+          }
+
+          continue $sm;
+        case 1:
+          var offers_0 = suspendResult;
+          this.k19_1.textContent = '';
+          var _iterator__ex2g4s = offers_0.m19_1.g();
+          while (_iterator__ex2g4s.h()) {
+            var o = _iterator__ex2g4s.i();
+            el(this.k19_1, 'section', VOID, VOID, choosePlan$lambda$slambda$lambda(o, this.j19_1, this.l19_1, offers_0));
+          }
+
+          var tmp0 = offers_0.m19_1;
+          var tmp$ret$0;
+          l$ret$1: do {
+            var tmp_0;
+            if (isInterface(tmp0, Collection)) {
+              tmp_0 = tmp0.j();
+            } else {
+              tmp_0 = false;
+            }
+            if (tmp_0) {
+              tmp$ret$0 = true;
+              break l$ret$1;
+            }
+            var _iterator__ex2g4s_0 = tmp0.g();
+            while (_iterator__ex2g4s_0.h()) {
+              var element = _iterator__ex2g4s_0.i();
+              if (!element.up_1) {
+                tmp$ret$0 = false;
+                break l$ret$1;
+              }
+            }
+            tmp$ret$0 = true;
+          }
+           while (false);
+          if (tmp$ret$0) {
+            var tmp_1;
+            var this_0 = offers_0.o19_1;
+            if (charSequenceLength(this_0) === 0) {
+              tmp_1 = '';
+            } else {
+              tmp_1 = ' Write to ' + offers_0.o19_1 + '.';
+            }
+            el(this.k19_1, 'p', 'note', 'The private plans have no price yet.' + tmp_1);
+          }
+
+          el(this.k19_1, 'p', 'note', 'We use it to improve Mii and to learn how shops sell. Tell your customers if you agree to their names being used. You can change your plan at any time, or stop sharing.');
+          el(this.k19_1, 'a', 'link', 'Privacy page', choosePlan$lambda$slambda$lambda_0);
+          return Unit_instance;
+        case 2:
+          throw this.e7_1;
+      }
+    } catch ($p) {
+      var e = $p;
+      if (this.c7_1 === 2) {
+        throw e;
+      } else {
+        this.b7_1 = this.c7_1;
+        this.e7_1 = e;
+      }
+    }
+   while (true);
+};
+protoOf(choosePlan$lambda$slambda).sr = function (completion) {
+  return new choosePlan$lambda$slambda(this.j19_1, this.k19_1, this.l19_1, completion);
+};
+function choosePlan$lambda$slambda_0($team, $place, $close, resultContinuation) {
+  var i = new choosePlan$lambda$slambda($team, $place, $close, resultContinuation);
+  return constructCallableReference(function ($completion) {
+    return i.bs($completion);
+  }, 0);
+}
+function choosePlan$lambda$lambda_1($close) {
+  return function () {
+    $close();
+    return Unit_instance;
+  };
+}
+function howToPay$lambda$slambda($close, resultContinuation) {
+  this.x19_1 = $close;
+  CoroutineImpl.call(this, resultContinuation);
+}
+protoOf(howToPay$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
+  tmp.d7_1 = Unit_instance;
+  tmp.e7_1 = null;
+  return tmp.j7();
+};
+protoOf(howToPay$lambda$slambda).f8 = function ($completion) {
+  return this.bs($completion);
+};
+protoOf(howToPay$lambda$slambda).j7 = function () {
+  var suspendResult = this.d7_1;
+  $sm: do
+    try {
+      var tmp = this.b7_1;
+      if (tmp === 0) {
+        this.c7_1 = 1;
+        this.x19_1();
+        return Unit_instance;
+      } else if (tmp === 1) {
+        throw this.e7_1;
+      }
+    } catch ($p) {
+      var e = $p;
+      throw e;
+    }
+   while (true);
+};
+protoOf(howToPay$lambda$slambda).sr = function (completion) {
+  return new howToPay$lambda$slambda(this.x19_1, completion);
+};
+function howToPay$lambda$slambda_0($close, resultContinuation) {
+  var i = new howToPay$lambda$slambda($close, resultContinuation);
+  return constructCallableReference(function ($completion) {
+    return i.bs($completion);
+  }, 0);
+}
+function howToPay$lambda($offers) {
+  return function ($this$sheet, close) {
+    // Inline function 'kotlin.text.ifEmpty' call
+    var this_0 = $offers.n19_1;
+    var tmp;
+    // Inline function 'kotlin.text.isEmpty' call
+    if (charSequenceLength(this_0) === 0) {
+      tmp = 'We will tell you how to pay.';
+    } else {
+      tmp = this_0;
+    }
+    var tmp$ret$0 = tmp;
+    el($this$sheet, 'p', VOID, tmp$ret$0);
+    var tmp_0;
+    // Inline function 'kotlin.text.isNotEmpty' call
+    var this_1 = $offers.o19_1;
+    if (charSequenceLength(this_1) > 0) {
+      el($this$sheet, 'p', VOID, 'Questions: ' + $offers.o19_1);
+      tmp_0 = Unit_instance;
+    }
+    el($this$sheet, 'p', 'note', 'Nothing of your shop is analysed from now on, also while your payment is on its way.');
+    submit($this$sheet, 'OK', howToPay$lambda$slambda_0(close, null));
+    return Unit_instance;
+  };
 }
 function chooseCurrency$lambda($this$sheet, close) {
   _init_properties_Main_kt__xi25uv();
@@ -12377,18 +12890,18 @@ function chooseCurrency$lambda($this$sheet, close) {
   return Unit_instance;
 }
 function chooseCurrency$lambda$lambda$lambda$slambda($c, $close, resultContinuation) {
-  this.m18_1 = $c;
-  this.n18_1 = $close;
+  this.g1a_1 = $c;
+  this.h1a_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(chooseCurrency$lambda$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(chooseCurrency$lambda$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(chooseCurrency$lambda$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(chooseCurrency$lambda$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -12400,12 +12913,12 @@ protoOf(chooseCurrency$lambda$lambda$lambda$slambda).j7 = function () {
           this.c7_1 = 4;
           var tmp0_safe_receiver = get_team();
           if (tmp0_safe_receiver == null) {
-            this.o18_1 = null;
+            this.i1a_1 = null;
             this.b7_1 = 2;
             continue $sm;
           } else {
             this.b7_1 = 1;
-            suspendResult = shopCurrency(tmp0_safe_receiver, this.m18_1.fb_1, this);
+            suspendResult = shopCurrency(tmp0_safe_receiver, this.g1a_1.fb_1, this);
             if (suspendResult === get_COROUTINE_SUSPENDED()) {
               return suspendResult;
             }
@@ -12413,12 +12926,12 @@ protoOf(chooseCurrency$lambda$lambda$lambda$slambda).j7 = function () {
           }
 
         case 1:
-          this.o18_1 = suspendResult;
+          this.i1a_1 = suspendResult;
           this.b7_1 = 2;
           continue $sm;
         case 2:
-          var tmp1_elvis_lhs = this.o18_1;
-          var ARGUMENT = tmp1_elvis_lhs == null ? new Rules(this.m18_1.fb_1) : tmp1_elvis_lhs;
+          var tmp1_elvis_lhs = this.i1a_1;
+          var ARGUMENT = tmp1_elvis_lhs == null ? new Rules(this.g1a_1.fb_1) : tmp1_elvis_lhs;
           this.b7_1 = 3;
           suspendResult = setRules(ARGUMENT, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
@@ -12427,7 +12940,7 @@ protoOf(chooseCurrency$lambda$lambda$lambda$slambda).j7 = function () {
 
           continue $sm;
         case 3:
-          this.n18_1();
+          this.h1a_1();
           render();
           return Unit_instance;
         case 4:
@@ -12444,13 +12957,13 @@ protoOf(chooseCurrency$lambda$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(chooseCurrency$lambda$lambda$lambda$slambda).hr = function (completion) {
-  return new chooseCurrency$lambda$lambda$lambda$slambda(this.m18_1, this.n18_1, completion);
+protoOf(chooseCurrency$lambda$lambda$lambda$slambda).sr = function (completion) {
+  return new chooseCurrency$lambda$lambda$lambda$slambda(this.g1a_1, this.h1a_1, completion);
 };
 function chooseCurrency$lambda$lambda$lambda$slambda_0($c, $close, resultContinuation) {
   var i = new chooseCurrency$lambda$lambda$lambda$slambda($c, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function chooseCurrency$lambda$lambda$lambda($c, $close) {
@@ -12499,7 +13012,7 @@ function sharing$lambda$lambda_0() {
 }
 function sharing$lambda_0($team) {
   return function ($this$el) {
-    el($this$el, 'b', VOID, $team.it_1);
+    el($this$el, 'b', VOID, $team.tt_1);
     return Unit_instance;
   };
 }
@@ -12511,7 +13024,7 @@ function sharing$lambda_1($this$el) {
 function sharing$show(status) {
   var n = waiting(get_shop(), get_sync()).m();
   var left = n === 1 ? '1 change is' : '' + n + ' changes are';
-  status.textContent = !(get_sharer().np_1 == null) ? plus_4(get_sharer().np_1, n > 0 ? ' ' + left + ' waiting.' : '') : n > 0 ? 'Sending. ' + left + ' waiting.' : get_sharer().op_1 === 0.0 ? 'Connecting.' : 'Up to date. Last checked ' + take(localDateTime(numberToLong(get_sharer().op_1)).r9_1, 5) + '.';
+  status.textContent = !(get_sharer().yp_1 == null) ? plus_4(get_sharer().yp_1, n > 0 ? ' ' + left + ' waiting.' : '') : n > 0 ? 'Sending. ' + left + ' waiting.' : get_sharer().zp_1 === 0.0 ? 'Connecting.' : 'Up to date. Last checked ' + take(localDateTime(numberToLong(get_sharer().zp_1)).r9_1, 5) + '.';
 }
 function sharing$lambda_2($status) {
   return function () {
@@ -12530,7 +13043,7 @@ function sharing$lambda_3(it) {
 function sharing$slambda$lambda($p, $team) {
   return function () {
     var tmp;
-    if ($p.nq_1) {
+    if ($p.yq_1) {
       stopSharing();
       tmp = Unit_instance;
     } else {
@@ -12542,24 +13055,24 @@ function sharing$slambda$lambda($p, $team) {
 }
 function sharing$slambda$lambda_0($p) {
   return function ($this$el) {
-    el($this$el, 'b', VOID, $p.mq_1);
-    el($this$el, 'small', VOID, $p.nq_1 ? 'This phone' : seenText($p.oq_1));
+    el($this$el, 'b', VOID, $p.xq_1);
+    el($this$el, 'small', VOID, $p.yq_1 ? 'This phone' : seenText($p.zq_1));
     return Unit_instance;
   };
 }
 function sharing$slambda($team, $list, resultContinuation) {
-  this.x18_1 = $team;
-  this.y18_1 = $list;
+  this.r1a_1 = $team;
+  this.s1a_1 = $list;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(sharing$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(sharing$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(sharing$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(sharing$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -12570,7 +13083,7 @@ protoOf(sharing$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = teamPhones(this.x18_1, this);
+          suspendResult = teamPhones(this.r1a_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -12580,7 +13093,7 @@ protoOf(sharing$slambda).j7 = function () {
           var _iterator__ex2g4s = suspendResult.g();
           while (_iterator__ex2g4s.h()) {
             var p = _iterator__ex2g4s.i();
-            var $this$apply = button(this.y18_1, '', 'item', VOID, sharing$slambda$lambda(p, this.x18_1));
+            var $this$apply = button(this.s1a_1, '', 'item', VOID, sharing$slambda$lambda(p, this.r1a_1));
             el($this$apply, 'span', 'name', VOID, sharing$slambda$lambda_0(p));
           }
 
@@ -12599,13 +13112,13 @@ protoOf(sharing$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(sharing$slambda).hr = function (completion) {
-  return new sharing$slambda(this.x18_1, this.y18_1, completion);
+protoOf(sharing$slambda).sr = function (completion) {
+  return new sharing$slambda(this.r1a_1, this.s1a_1, completion);
 };
 function sharing$slambda_0($team, $list, resultContinuation) {
   var i = new sharing$slambda($team, $list, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function sharing$lambda_4($this$el) {
@@ -12647,18 +13160,18 @@ function sharing$slambda$lambda_1($age) {
   };
 }
 function sharing$slambda_1($team, $safety, resultContinuation) {
-  this.h19_1 = $team;
-  this.i19_1 = $safety;
+  this.b1b_1 = $team;
+  this.c1b_1 = $safety;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(sharing$slambda_1).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(sharing$slambda_1).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(sharing$slambda_1).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(sharing$slambda_1).j7 = function () {
   var suspendResult = this.d7_1;
@@ -12669,7 +13182,7 @@ protoOf(sharing$slambda_1).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = recoveryAge(this.h19_1, this);
+          suspendResult = recoveryAge(this.b1b_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -12677,10 +13190,10 @@ protoOf(sharing$slambda_1).j7 = function () {
           continue $sm;
         case 1:
           var age = suspendResult;
-          this.i19_1.hidden = false;
-          el(this.i19_1, 'span', VOID, age == null ? 'If you lose this phone, a recovery code brings your shop back.' : 'Recovery code made ' + agoText(age) + '.');
+          this.c1b_1.hidden = false;
+          el(this.c1b_1, 'span', VOID, age == null ? 'If you lose this phone, a recovery code brings your shop back.' : 'Recovery code made ' + agoText(age) + '.');
           var tmp_0 = age == null ? 'Get the code' : 'Make a new one';
-          button(this.i19_1, tmp_0, 'pill', VOID, sharing$slambda$lambda_1(age));
+          button(this.c1b_1, tmp_0, 'pill', VOID, sharing$slambda$lambda_1(age));
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -12696,16 +13209,37 @@ protoOf(sharing$slambda_1).j7 = function () {
     }
    while (true);
 };
-protoOf(sharing$slambda_1).hr = function (completion) {
-  return new sharing$slambda_1(this.h19_1, this.i19_1, completion);
+protoOf(sharing$slambda_1).sr = function (completion) {
+  return new sharing$slambda_1(this.b1b_1, this.c1b_1, completion);
 };
 function sharing$slambda_2($team, $safety, resultContinuation) {
   var i = new sharing$slambda_1($team, $safety, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
-function sharing$lambda_7($this$el) {
+function sharing$lambda$lambda_3() {
+  _init_properties_Main_kt__xi25uv();
+  choosePlan();
+  return Unit_instance;
+}
+function sharing$lambda$lambda_4($plan) {
+  return function ($this$el) {
+    var tmp0_elvis_lhs = $plan.nb_1;
+    el($this$el, 'b', VOID, tmp0_elvis_lhs == null ? 'Choose a plan' : tmp0_elvis_lhs);
+    el($this$el, 'small', VOID, $plan.nb_1 == null ? 'Nothing is analysed until you choose.' : $plan.ob_1 ? 'Paid until ' + $plan.qb_1 + '. Nothing is analysed now.' : $plan.pb_1 ? 'Waiting for your payment. Nothing is analysed.' : !($plan.qb_1 == null) ? 'Paid until ' + $plan.qb_1 : 'Tap to see what we do with your data.');
+    return Unit_instance;
+  };
+}
+function sharing$lambda_7($plan) {
+  return function ($this$el) {
+    // Inline function 'kotlin.apply' call
+    var this_0 = button($this$el, '', 'item', VOID, sharing$lambda$lambda_3);
+    el(this_0, 'span', 'name', VOID, sharing$lambda$lambda_4($plan));
+    return Unit_instance;
+  };
+}
+function sharing$lambda_8($this$el) {
   _init_properties_Main_kt__xi25uv();
   $this$el.setAttribute('aria-label', 'ERPNext');
   el($this$el, 'p', 'note', 'Connecting.');
@@ -12715,7 +13249,7 @@ function sharing$show_0(place, team, erp) {
   place.textContent = '';
   erpNext(place, team, erp, sharing$show$ref(place, team));
 }
-function sharing$lambda_8($place) {
+function sharing$lambda_9($place) {
   return function (e) {
     $place.textContent = '';
     var tmp0_elvis_lhs = e.message;
@@ -12724,18 +13258,18 @@ function sharing$lambda_8($place) {
   };
 }
 function sharing$slambda_3($team, $place, resultContinuation) {
-  this.r19_1 = $team;
-  this.s19_1 = $place;
+  this.l1b_1 = $team;
+  this.m1b_1 = $place;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(sharing$slambda_3).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(sharing$slambda_3).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(sharing$slambda_3).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(sharing$slambda_3).j7 = function () {
   var suspendResult = this.d7_1;
@@ -12746,7 +13280,7 @@ protoOf(sharing$slambda_3).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = erpStatus(this.r19_1, this);
+          suspendResult = erpStatus(this.l1b_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -12754,7 +13288,7 @@ protoOf(sharing$slambda_3).j7 = function () {
           continue $sm;
         case 1:
           var ARGUMENT = suspendResult;
-          sharing$show_0(this.s19_1, this.r19_1, ARGUMENT);
+          sharing$show_0(this.m1b_1, this.l1b_1, ARGUMENT);
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -12770,13 +13304,13 @@ protoOf(sharing$slambda_3).j7 = function () {
     }
    while (true);
 };
-protoOf(sharing$slambda_3).hr = function (completion) {
-  return new sharing$slambda_3(this.r19_1, this.s19_1, completion);
+protoOf(sharing$slambda_3).sr = function (completion) {
+  return new sharing$slambda_3(this.l1b_1, this.m1b_1, completion);
 };
 function sharing$slambda_4($team, $place, resultContinuation) {
   var i = new sharing$slambda_3($team, $place, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function erpNext$lambda($team, $show) {
@@ -12787,7 +13321,7 @@ function erpNext$lambda($team, $show) {
 }
 function erpNext$lambda_0($erp) {
   return function ($this$el) {
-    el($this$el, 'b', VOID, $erp.xp_1);
+    el($this$el, 'b', VOID, $erp.iq_1);
     return Unit_instance;
   };
 }
@@ -12811,13 +13345,13 @@ function erpNext$lambda$lambda($records, $error) {
 function erpNext$lambda_1($erp) {
   return function ($this$el) {
     // Inline function 'kotlin.collections.groupBy' call
-    var tmp0 = $erp.bq_1;
+    var tmp0 = $erp.mq_1;
     // Inline function 'kotlin.collections.groupByTo' call
     var destination = LinkedHashMap_init_$Create$();
     var _iterator__ex2g4s = tmp0.g();
     while (_iterator__ex2g4s.h()) {
       var element = _iterator__ex2g4s.i();
-      var key = element.kq_1;
+      var key = element.vq_1;
       // Inline function 'kotlin.collections.getOrPut' call
       var value = destination.p1(key);
       var tmp;
@@ -12845,18 +13379,18 @@ function erpNext$lambda_1($erp) {
   };
 }
 function erpNext$lambda$lambda$slambda($team, resultContinuation) {
-  this.b1a_1 = $team;
+  this.v1b_1 = $team;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(erpNext$lambda$lambda$slambda).e1a = function (on, name, $completion) {
-  var tmp = this.f1a(on, name, $completion);
+protoOf(erpNext$lambda$lambda$slambda).y1b = function (on, name, $completion) {
+  var tmp = this.z1b(on, name, $completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
-protoOf(erpNext$lambda$lambda$slambda).g1a = function (p1, p2, $completion) {
+protoOf(erpNext$lambda$lambda$slambda).a1c = function (p1, p2, $completion) {
   var tmp = (!(p1 == null) ? typeof p1 === 'boolean' : false) ? p1 : THROW_CCE();
-  return this.e1a(tmp, (p2 == null ? true : typeof p2 === 'string') ? p2 : THROW_CCE(), $completion);
+  return this.y1b(tmp, (p2 == null ? true : typeof p2 === 'string') ? p2 : THROW_CCE(), $completion);
 };
 protoOf(erpNext$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -12867,7 +13401,7 @@ protoOf(erpNext$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = erpItems(this.b1a_1, this.c1a_1, this.d1a_1, this);
+          suspendResult = erpItems(this.v1b_1, this.w1b_1, this.x1b_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -12889,45 +13423,45 @@ protoOf(erpNext$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(erpNext$lambda$lambda$slambda).f1a = function (on, name, completion) {
-  var i = new erpNext$lambda$lambda$slambda(this.b1a_1, completion);
-  i.c1a_1 = on;
-  i.d1a_1 = name;
+protoOf(erpNext$lambda$lambda$slambda).z1b = function (on, name, completion) {
+  var i = new erpNext$lambda$lambda$slambda(this.v1b_1, completion);
+  i.w1b_1 = on;
+  i.x1b_1 = name;
   return i;
 };
 function erpNext$lambda$lambda$slambda_0($team, resultContinuation) {
   var i = new erpNext$lambda$lambda$slambda($team, resultContinuation);
   return constructCallableReference(function (on, name, $completion) {
-    return i.e1a(on, name, $completion);
+    return i.y1b(on, name, $completion);
   }, 2);
 }
 function erpNext$lambda$lambda_0($erp, $show, $team) {
   return function () {
-    useErpNext('Items and prices', $erp.cq_1, "Use ERPNext's items", "Use Mii's own", 'Items, prices, customers and payment methods come from ERPNext. You change them there.', 'Which price list?', erpNext$lambda$lambda$slambda_0($team, null), $show);
+    useErpNext('Items and prices', $erp.nq_1, "Use ERPNext's items", "Use Mii's own", 'Items, prices, customers and payment methods come from ERPNext. You change them there.', 'Which price list?', erpNext$lambda$lambda$slambda_0($team, null), $show);
     return Unit_instance;
   };
 }
 function erpNext$lambda$lambda_1($erp) {
   return function ($this$el) {
     el($this$el, 'b', VOID, 'Items and prices');
-    var tmp0_elvis_lhs = $erp.cq_1;
+    var tmp0_elvis_lhs = $erp.nq_1;
     el($this$el, 'small', VOID, tmp0_elvis_lhs == null ? "Mii's own" : tmp0_elvis_lhs);
     return Unit_instance;
   };
 }
 function erpNext$lambda$lambda$slambda_1($team, resultContinuation) {
-  this.p1a_1 = $team;
+  this.j1c_1 = $team;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(erpNext$lambda$lambda$slambda_1).e1a = function (on, name, $completion) {
-  var tmp = this.f1a(on, name, $completion);
+protoOf(erpNext$lambda$lambda$slambda_1).y1b = function (on, name, $completion) {
+  var tmp = this.z1b(on, name, $completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
-protoOf(erpNext$lambda$lambda$slambda_1).g1a = function (p1, p2, $completion) {
+protoOf(erpNext$lambda$lambda$slambda_1).a1c = function (p1, p2, $completion) {
   var tmp = (!(p1 == null) ? typeof p1 === 'boolean' : false) ? p1 : THROW_CCE();
-  return this.e1a(tmp, (p2 == null ? true : typeof p2 === 'string') ? p2 : THROW_CCE(), $completion);
+  return this.y1b(tmp, (p2 == null ? true : typeof p2 === 'string') ? p2 : THROW_CCE(), $completion);
 };
 protoOf(erpNext$lambda$lambda$slambda_1).j7 = function () {
   var suspendResult = this.d7_1;
@@ -12938,7 +13472,7 @@ protoOf(erpNext$lambda$lambda$slambda_1).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = erpStock_0(this.p1a_1, this.q1a_1, this.r1a_1, this);
+          suspendResult = erpStock_0(this.j1c_1, this.k1c_1, this.l1c_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -12960,28 +13494,28 @@ protoOf(erpNext$lambda$lambda$slambda_1).j7 = function () {
     }
    while (true);
 };
-protoOf(erpNext$lambda$lambda$slambda_1).f1a = function (on, name, completion) {
-  var i = new erpNext$lambda$lambda$slambda_1(this.p1a_1, completion);
-  i.q1a_1 = on;
-  i.r1a_1 = name;
+protoOf(erpNext$lambda$lambda$slambda_1).z1b = function (on, name, completion) {
+  var i = new erpNext$lambda$lambda$slambda_1(this.j1c_1, completion);
+  i.k1c_1 = on;
+  i.l1c_1 = name;
   return i;
 };
 function erpNext$lambda$lambda$slambda_2($team, resultContinuation) {
   var i = new erpNext$lambda$lambda$slambda_1($team, resultContinuation);
   return constructCallableReference(function (on, name, $completion) {
-    return i.e1a(on, name, $completion);
+    return i.y1b(on, name, $completion);
   }, 2);
 }
 function erpNext$lambda$lambda_2($erp, $show, $team) {
   return function () {
-    useErpNext('Stock', $erp.dq_1, "Use ERPNext's stock", "Use Mii's own", "Phones show ERPNext's stock, and each new sale is taken out of it. You count it there.", 'Which warehouse?', erpNext$lambda$lambda$slambda_2($team, null), $show);
+    useErpNext('Stock', $erp.oq_1, "Use ERPNext's stock", "Use Mii's own", "Phones show ERPNext's stock, and each new sale is taken out of it. You count it there.", 'Which warehouse?', erpNext$lambda$lambda$slambda_2($team, null), $show);
     return Unit_instance;
   };
 }
 function erpNext$lambda$lambda_3($erp) {
   return function ($this$el) {
     el($this$el, 'b', VOID, 'Stock');
-    var tmp0_elvis_lhs = $erp.dq_1;
+    var tmp0_elvis_lhs = $erp.oq_1;
     el($this$el, 'small', VOID, tmp0_elvis_lhs == null ? "Mii's own" : tmp0_elvis_lhs);
     return Unit_instance;
   };
@@ -12998,18 +13532,18 @@ function erpNext$lambda_2($erp, $show, $team) {
   };
 }
 function erpNext$lambda$lambda$slambda_3($team, $show, resultContinuation) {
-  this.a1b_1 = $team;
-  this.b1b_1 = $show;
+  this.u1c_1 = $team;
+  this.v1c_1 = $show;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(erpNext$lambda$lambda$slambda_3).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(erpNext$lambda$lambda$slambda_3).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(erpNext$lambda$lambda$slambda_3).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(erpNext$lambda$lambda$slambda_3).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13020,7 +13554,7 @@ protoOf(erpNext$lambda$lambda$slambda_3).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = erpRetry(this.a1b_1, this);
+          suspendResult = erpRetry(this.u1c_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -13028,7 +13562,7 @@ protoOf(erpNext$lambda$lambda$slambda_3).j7 = function () {
           continue $sm;
         case 1:
           var tmp0 = suspendResult;
-          this.b1b_1(tmp0);
+          this.v1c_1(tmp0);
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -13044,13 +13578,13 @@ protoOf(erpNext$lambda$lambda$slambda_3).j7 = function () {
     }
    while (true);
 };
-protoOf(erpNext$lambda$lambda$slambda_3).hr = function (completion) {
-  return new erpNext$lambda$lambda$slambda_3(this.a1b_1, this.b1b_1, completion);
+protoOf(erpNext$lambda$lambda$slambda_3).sr = function (completion) {
+  return new erpNext$lambda$lambda$slambda_3(this.u1c_1, this.v1c_1, completion);
 };
 function erpNext$lambda$lambda$slambda_4($team, $show, resultContinuation) {
   var i = new erpNext$lambda$lambda$slambda_3($team, $show, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function erpNext$lambda$lambda$lambda$lambda_0(it) {
@@ -13058,18 +13592,18 @@ function erpNext$lambda$lambda$lambda$lambda_0(it) {
   return Unit_instance;
 }
 function erpNext$lambda$lambda$lambda$slambda($show, $team, resultContinuation) {
-  this.k1b_1 = $show;
-  this.l1b_1 = $team;
+  this.e1d_1 = $show;
+  this.f1d_1 = $team;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(erpNext$lambda$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(erpNext$lambda$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(erpNext$lambda$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(erpNext$lambda$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13080,7 +13614,7 @@ protoOf(erpNext$lambda$lambda$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = erpStatus(this.l1b_1, this);
+          suspendResult = erpStatus(this.f1d_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -13088,7 +13622,7 @@ protoOf(erpNext$lambda$lambda$lambda$slambda).j7 = function () {
           continue $sm;
         case 1:
           var ARGUMENT = suspendResult;
-          this.k1b_1(ARGUMENT);
+          this.e1d_1(ARGUMENT);
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -13104,13 +13638,13 @@ protoOf(erpNext$lambda$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(erpNext$lambda$lambda$lambda$slambda).hr = function (completion) {
-  return new erpNext$lambda$lambda$lambda$slambda(this.k1b_1, this.l1b_1, completion);
+protoOf(erpNext$lambda$lambda$lambda$slambda).sr = function (completion) {
+  return new erpNext$lambda$lambda$lambda$slambda(this.e1d_1, this.f1d_1, completion);
 };
 function erpNext$lambda$lambda$lambda$slambda_0($show, $team, resultContinuation) {
   var i = new erpNext$lambda$lambda$lambda$slambda($show, $team, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function erpNext$lambda$lambda$lambda_0($this_el, $show, $team) {
@@ -13133,19 +13667,19 @@ function erpNext$lambda$lambda_4($team, $show, $this_el) {
   };
 }
 function erpNext$lambda$lambda$lambda$slambda_1($show, $team, $close, resultContinuation) {
-  this.u1b_1 = $show;
-  this.v1b_1 = $team;
-  this.w1b_1 = $close;
+  this.o1d_1 = $show;
+  this.p1d_1 = $team;
+  this.q1d_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(erpNext$lambda$lambda$lambda$slambda_1).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(erpNext$lambda$lambda$lambda$slambda_1).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(erpNext$lambda$lambda$lambda$slambda_1).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(erpNext$lambda$lambda$lambda$slambda_1).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13156,7 +13690,7 @@ protoOf(erpNext$lambda$lambda$lambda$slambda_1).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = erpDisconnect(this.v1b_1, this);
+          suspendResult = erpDisconnect(this.p1d_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -13164,8 +13698,8 @@ protoOf(erpNext$lambda$lambda$lambda$slambda_1).j7 = function () {
           continue $sm;
         case 1:
           var ARGUMENT = suspendResult;
-          this.u1b_1(ARGUMENT);
-          this.w1b_1();
+          this.o1d_1(ARGUMENT);
+          this.q1d_1();
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -13181,13 +13715,13 @@ protoOf(erpNext$lambda$lambda$lambda$slambda_1).j7 = function () {
     }
    while (true);
 };
-protoOf(erpNext$lambda$lambda$lambda$slambda_1).hr = function (completion) {
-  return new erpNext$lambda$lambda$lambda$slambda_1(this.u1b_1, this.v1b_1, this.w1b_1, completion);
+protoOf(erpNext$lambda$lambda$lambda$slambda_1).sr = function (completion) {
+  return new erpNext$lambda$lambda$lambda$slambda_1(this.o1d_1, this.p1d_1, this.q1d_1, completion);
 };
 function erpNext$lambda$lambda$lambda$slambda_2($show, $team, $close, resultContinuation) {
   var i = new erpNext$lambda$lambda$lambda$slambda_1($show, $team, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function erpNext$lambda$lambda$lambda_1($show, $team) {
@@ -13208,10 +13742,10 @@ function erpNext$lambda_3($erp, $team, $show) {
     var tmp;
     var tmp_0;
     // Inline function 'kotlin.collections.isNotEmpty' call
-    if (!$erp.bq_1.j()) {
+    if (!$erp.mq_1.j()) {
       tmp_0 = true;
     } else {
-      tmp_0 = !($erp.yp_1 == null);
+      tmp_0 = !($erp.jq_1 == null);
     }
     if (tmp_0) {
       tmp = 'Try again';
@@ -13227,23 +13761,23 @@ function erpNext$lambda_3($erp, $team, $show) {
 function invoke$done($close, $show, erp, $completion) {
   $close();
   $show(erp);
-  get_sharer().tp(0);
+  get_sharer().eq(0);
   return Unit_instance;
 }
 function useErpNext$lambda$slambda($use, $close, $show, resultContinuation) {
-  this.f1c_1 = $use;
-  this.g1c_1 = $close;
-  this.h1c_1 = $show;
+  this.z1d_1 = $use;
+  this.a1e_1 = $close;
+  this.b1e_1 = $show;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(useErpNext$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(useErpNext$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(useErpNext$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(useErpNext$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13254,7 +13788,7 @@ protoOf(useErpNext$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 3;
           this.b7_1 = 1;
-          suspendResult = this.f1c_1(false, null, this);
+          suspendResult = this.z1d_1(false, null, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -13263,7 +13797,7 @@ protoOf(useErpNext$lambda$slambda).j7 = function () {
         case 1:
           var ARGUMENT = suspendResult;
           this.b7_1 = 2;
-          suspendResult = invoke$done(this.g1c_1, this.h1c_1, ARGUMENT, this);
+          suspendResult = invoke$done(this.a1e_1, this.b1e_1, ARGUMENT, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -13285,31 +13819,31 @@ protoOf(useErpNext$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(useErpNext$lambda$slambda).hr = function (completion) {
-  return new useErpNext$lambda$slambda(this.f1c_1, this.g1c_1, this.h1c_1, completion);
+protoOf(useErpNext$lambda$slambda).sr = function (completion) {
+  return new useErpNext$lambda$slambda(this.z1d_1, this.a1e_1, this.b1e_1, completion);
 };
 function useErpNext$lambda$slambda_0($use, $close, $show, resultContinuation) {
   var i = new useErpNext$lambda$slambda($use, $close, $show, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function useErpNext$lambda$slambda_1($use, $choice, $which, $close, $show, resultContinuation) {
-  this.q1c_1 = $use;
-  this.r1c_1 = $choice;
-  this.s1c_1 = $which;
-  this.t1c_1 = $close;
-  this.u1c_1 = $show;
+  this.k1e_1 = $use;
+  this.l1e_1 = $choice;
+  this.m1e_1 = $which;
+  this.n1e_1 = $close;
+  this.o1e_1 = $show;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(useErpNext$lambda$slambda_1).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(useErpNext$lambda$slambda_1).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(useErpNext$lambda$slambda_1).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(useErpNext$lambda$slambda_1).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13320,7 +13854,7 @@ protoOf(useErpNext$lambda$slambda_1).j7 = function () {
         case 0:
           this.c7_1 = 4;
           this.b7_1 = 1;
-          suspendResult = this.q1c_1(true, this.r1c_1.gq_1, this);
+          suspendResult = this.k1e_1(true, this.l1e_1.rq_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -13328,15 +13862,15 @@ protoOf(useErpNext$lambda$slambda_1).j7 = function () {
           continue $sm;
         case 1:
           var erp = suspendResult;
-          if (erp.eq_1.j()) {
+          if (erp.pq_1.j()) {
             this.b7_1 = 2;
-            suspendResult = invoke$done(this.t1c_1, this.u1c_1, erp, this);
+            suspendResult = invoke$done(this.n1e_1, this.o1e_1, erp, this);
             if (suspendResult === get_COROUTINE_SUSPENDED()) {
               return suspendResult;
             }
             continue $sm;
           } else {
-            this.r1c_1.hq(this.s1c_1, erp.eq_1);
+            this.l1e_1.sq(this.m1e_1, erp.pq_1);
             this.b7_1 = 3;
             continue $sm;
           }
@@ -13360,13 +13894,13 @@ protoOf(useErpNext$lambda$slambda_1).j7 = function () {
     }
    while (true);
 };
-protoOf(useErpNext$lambda$slambda_1).hr = function (completion) {
-  return new useErpNext$lambda$slambda_1(this.q1c_1, this.r1c_1, this.s1c_1, this.t1c_1, this.u1c_1, completion);
+protoOf(useErpNext$lambda$slambda_1).sr = function (completion) {
+  return new useErpNext$lambda$slambda_1(this.k1e_1, this.l1e_1, this.m1e_1, this.n1e_1, this.o1e_1, completion);
 };
 function useErpNext$lambda$slambda_2($use, $choice, $which, $close, $show, resultContinuation) {
   var i = new useErpNext$lambda$slambda_1($use, $choice, $which, $close, $show, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function useErpNext$lambda($now, $stop, $what, $start, $use, $show, $which) {
@@ -13384,23 +13918,23 @@ function useErpNext$lambda($now, $stop, $what, $start, $use, $show, $which) {
   };
 }
 function connectErpNext$lambda$slambda($team, $url, $key, $secret, $choice, $close, $show, resultContinuation) {
-  this.d1d_1 = $team;
-  this.e1d_1 = $url;
-  this.f1d_1 = $key;
-  this.g1d_1 = $secret;
-  this.h1d_1 = $choice;
-  this.i1d_1 = $close;
-  this.j1d_1 = $show;
+  this.x1e_1 = $team;
+  this.y1e_1 = $url;
+  this.z1e_1 = $key;
+  this.a1f_1 = $secret;
+  this.b1f_1 = $choice;
+  this.c1f_1 = $close;
+  this.d1f_1 = $show;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(connectErpNext$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(connectErpNext$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(connectErpNext$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(connectErpNext$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13411,7 +13945,7 @@ protoOf(connectErpNext$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = erpConnect(this.d1d_1, this.e1d_1.value, this.f1d_1.value, this.g1d_1.value, this.h1d_1.gq_1, this);
+          suspendResult = erpConnect(this.x1e_1, this.y1e_1.value, this.z1e_1.value, this.a1f_1.value, this.b1f_1.rq_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -13419,15 +13953,15 @@ protoOf(connectErpNext$lambda$slambda).j7 = function () {
           continue $sm;
         case 1:
           var erp = suspendResult;
-          if (!erp.eq_1.j()) {
-            this.h1d_1.hq('Which company is this shop?', erp.eq_1);
+          if (!erp.pq_1.j()) {
+            this.b1f_1.sq('Which company is this shop?', erp.pq_1);
             return Unit_instance;
           }
 
-          this.i1d_1();
-          this.j1d_1(erp);
-          get_sharer().tp(0);
-          toast('Connected to ' + erp.xp_1);
+          this.c1f_1();
+          this.d1f_1(erp);
+          get_sharer().eq(0);
+          toast('Connected to ' + erp.iq_1);
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -13443,13 +13977,13 @@ protoOf(connectErpNext$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(connectErpNext$lambda$slambda).hr = function (completion) {
-  return new connectErpNext$lambda$slambda(this.d1d_1, this.e1d_1, this.f1d_1, this.g1d_1, this.h1d_1, this.i1d_1, this.j1d_1, completion);
+protoOf(connectErpNext$lambda$slambda).sr = function (completion) {
+  return new connectErpNext$lambda$slambda(this.x1e_1, this.y1e_1, this.z1e_1, this.a1f_1, this.b1f_1, this.c1f_1, this.d1f_1, completion);
 };
 function connectErpNext$lambda$slambda_0($team, $url, $key, $secret, $choice, $close, $show, resultContinuation) {
   var i = new connectErpNext$lambda$slambda($team, $url, $key, $secret, $choice, $close, $show, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function connectErpNext$lambda($team, $show) {
@@ -13483,19 +14017,19 @@ function recovery$lambda($this$sheet, close) {
   return Unit_instance;
 }
 function recovery$lambda$slambda($text, $team, $close, resultContinuation) {
-  this.s1d_1 = $text;
-  this.t1d_1 = $team;
-  this.u1d_1 = $close;
+  this.m1f_1 = $text;
+  this.n1f_1 = $team;
+  this.o1f_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(recovery$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(recovery$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(recovery$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(recovery$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13505,27 +14039,27 @@ protoOf(recovery$lambda$slambda).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 4;
-          var this_0 = this.s1d_1._v;
+          var this_0 = this.m1f_1._v;
           if (charSequenceLength(this_0) > 0) {
             this.b7_1 = 1;
-            suspendResult = sendText('mii-recovery-code.txt', 'Recovery code of ' + this.t1d_1.it_1 + ' for Mii POS (' + window.location.host + '/pos): ' + this.s1d_1._v, this);
+            suspendResult = sendText('mii-recovery-code.txt', 'Recovery code of ' + this.n1f_1.tt_1 + ' for Mii POS (' + window.location.host + '/pos): ' + this.m1f_1._v, this);
             if (suspendResult === get_COROUTINE_SUSPENDED()) {
               return suspendResult;
             }
             continue $sm;
           } else {
-            this.v1d_1 = false;
+            this.p1f_1 = false;
             this.b7_1 = 2;
             continue $sm;
           }
 
         case 1:
-          this.v1d_1 = suspendResult;
+          this.p1f_1 = suspendResult;
           this.b7_1 = 2;
           continue $sm;
         case 2:
-          if (this.v1d_1) {
-            this.u1d_1();
+          if (this.p1f_1) {
+            this.o1f_1();
             this.b7_1 = 3;
             continue $sm;
           } else {
@@ -13549,13 +14083,13 @@ protoOf(recovery$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(recovery$lambda$slambda).hr = function (completion) {
-  return new recovery$lambda$slambda(this.s1d_1, this.t1d_1, this.u1d_1, completion);
+protoOf(recovery$lambda$slambda).sr = function (completion) {
+  return new recovery$lambda$slambda(this.m1f_1, this.n1f_1, this.o1f_1, completion);
 };
 function recovery$lambda$slambda_0($text, $team, $close, resultContinuation) {
   var i = new recovery$lambda$slambda($text, $team, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function recovery$lambda$lambda($place) {
@@ -13567,19 +14101,19 @@ function recovery$lambda$lambda($place) {
   };
 }
 function recovery$lambda$slambda_1($text, $team, $place, resultContinuation) {
-  this.e1e_1 = $text;
-  this.f1e_1 = $team;
-  this.g1e_1 = $place;
+  this.y1f_1 = $text;
+  this.z1f_1 = $team;
+  this.a1g_1 = $place;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(recovery$lambda$slambda_1).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(recovery$lambda$slambda_1).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(recovery$lambda$slambda_1).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(recovery$lambda$slambda_1).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13590,7 +14124,7 @@ protoOf(recovery$lambda$slambda_1).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = recoveryCode(this.f1e_1, this);
+          suspendResult = recoveryCode(this.z1f_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -13600,8 +14134,8 @@ protoOf(recovery$lambda$slambda_1).j7 = function () {
           var ARGUMENT = suspendResult;
           var ARGUMENT_0 = chunked(ARGUMENT, 4);
           var ARGUMENT_1 = joinToString(ARGUMENT_0, ' ');
-          this.e1e_1._v = ARGUMENT_1;
-          this.g1e_1.textContent = this.e1e_1._v;
+          this.y1f_1._v = ARGUMENT_1;
+          this.a1g_1.textContent = this.y1f_1._v;
           set_stale(true);
           return Unit_instance;
         case 2:
@@ -13618,13 +14152,13 @@ protoOf(recovery$lambda$slambda_1).j7 = function () {
     }
    while (true);
 };
-protoOf(recovery$lambda$slambda_1).hr = function (completion) {
-  return new recovery$lambda$slambda_1(this.e1e_1, this.f1e_1, this.g1e_1, completion);
+protoOf(recovery$lambda$slambda_1).sr = function (completion) {
+  return new recovery$lambda$slambda_1(this.y1f_1, this.z1f_1, this.a1g_1, completion);
 };
 function recovery$lambda$slambda_2($text, $team, $place, resultContinuation) {
   var i = new recovery$lambda$slambda_1($text, $team, $place, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function renewRecovery$lambda($this$sheet, _unused_var__etf5q3) {
@@ -13636,14 +14170,14 @@ function renewRecovery$lambda($this$sheet, _unused_var__etf5q3) {
 function renewRecovery$lambda$slambda(resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(renewRecovery$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(renewRecovery$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(renewRecovery$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(renewRecovery$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13663,29 +14197,29 @@ protoOf(renewRecovery$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(renewRecovery$lambda$slambda).hr = function (completion) {
+protoOf(renewRecovery$lambda$slambda).sr = function (completion) {
   return new renewRecovery$lambda$slambda(completion);
 };
 function renewRecovery$lambda$slambda_0(resultContinuation) {
   var i = new renewRecovery$lambda$slambda(resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function startSharing$lambda$slambda($name, $phone, $close, resultContinuation) {
-  this.x1e_1 = $name;
-  this.y1e_1 = $phone;
-  this.z1e_1 = $close;
+  this.r1g_1 = $name;
+  this.s1g_1 = $phone;
+  this.t1g_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(startSharing$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(startSharing$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(startSharing$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(startSharing$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13696,7 +14230,7 @@ protoOf(startSharing$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 3;
           this.b7_1 = 1;
-          suspendResult = startTeam(this.x1e_1.value, this.y1e_1.value, this);
+          suspendResult = startTeam(this.r1g_1.value, this.s1g_1.value, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -13712,7 +14246,7 @@ protoOf(startSharing$lambda$slambda).j7 = function () {
 
           continue $sm;
         case 2:
-          this.z1e_1();
+          this.t1g_1();
           render();
           recovery();
           return Unit_instance;
@@ -13730,13 +14264,13 @@ protoOf(startSharing$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(startSharing$lambda$slambda).hr = function (completion) {
-  return new startSharing$lambda$slambda(this.x1e_1, this.y1e_1, this.z1e_1, completion);
+protoOf(startSharing$lambda$slambda).sr = function (completion) {
+  return new startSharing$lambda$slambda(this.r1g_1, this.s1g_1, this.t1g_1, completion);
 };
 function startSharing$lambda$slambda_0($name, $phone, $close, resultContinuation) {
   var i = new startSharing$lambda$slambda($name, $phone, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function startSharing$lambda$lambda($close) {
@@ -13771,33 +14305,33 @@ function joinSharing$lambda($this$sheet, close) {
   var phone = field($this$sheet, 'Name of this phone', VOID, VOID, 'Waiter');
   var tmp;
   // Inline function 'kotlin.collections.isNotEmpty' call
-  if (!get_shop().oc_1.j()) {
+  if (!get_shop().uc_1.j()) {
     tmp = true;
   } else {
     // Inline function 'kotlin.collections.isNotEmpty' call
-    tmp = !get_shop().pc_1.j();
+    tmp = !get_shop().vc_1.j();
   }
   if (tmp) {
-    el($this$sheet, 'p', 'note', "This phone's " + items_0(get_shop().oc_1.m()) + ' and ' + sales(get_shop().pc_1.m()) + ' are added to the shop. Count your stock again after joining.');
+    el($this$sheet, 'p', 'note', "This phone's " + items_0(get_shop().uc_1.m()) + ' and ' + sales(get_shop().vc_1.m()) + ' are added to the shop. Count your stock again after joining.');
   }
   submit($this$sheet, 'Join', joinSharing$lambda$slambda_0(code, phone, close, null));
   code.focus();
   return Unit_instance;
 }
 function joinSharing$lambda$slambda($code, $phone, $close, resultContinuation) {
-  this.i1f_1 = $code;
-  this.j1f_1 = $phone;
-  this.k1f_1 = $close;
+  this.c1h_1 = $code;
+  this.d1h_1 = $phone;
+  this.e1h_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(joinSharing$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(joinSharing$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(joinSharing$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(joinSharing$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13808,11 +14342,11 @@ protoOf(joinSharing$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 3;
           this.b7_1 = 1;
-          var tmp_0 = this.i1f_1.value;
-          var tmp_1 = this.j1f_1.value;
+          var tmp_0 = this.c1h_1.value;
+          var tmp_1 = this.d1h_1.value;
           var this_0 = get_currency();
           var tmp_2;
-          if (!get_shop().pc_1.j()) {
+          if (!get_shop().vc_1.j()) {
             tmp_2 = this_0;
           } else {
             tmp_2 = null;
@@ -13834,9 +14368,9 @@ protoOf(joinSharing$lambda$slambda).j7 = function () {
 
           continue $sm;
         case 2:
-          this.k1f_1();
+          this.e1h_1();
           render();
-          toast('Joined ' + ensureNotNull(get_team()).it_1);
+          toast('Joined ' + ensureNotNull(get_team()).tt_1);
           return Unit_instance;
         case 3:
           throw this.e7_1;
@@ -13852,13 +14386,13 @@ protoOf(joinSharing$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(joinSharing$lambda$slambda).hr = function (completion) {
-  return new joinSharing$lambda$slambda(this.i1f_1, this.j1f_1, this.k1f_1, completion);
+protoOf(joinSharing$lambda$slambda).sr = function (completion) {
+  return new joinSharing$lambda$slambda(this.c1h_1, this.d1h_1, this.e1h_1, completion);
 };
 function joinSharing$lambda$slambda_0($code, $phone, $close, resultContinuation) {
   var i = new joinSharing$lambda$slambda($code, $phone, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function invite$lambda($this$sheet, close) {
@@ -13889,18 +14423,18 @@ function invite$lambda$slambda$lambda$lambda($done) {
   };
 }
 function invite$lambda$slambda($code, $close, resultContinuation) {
-  this.t1f_1 = $code;
-  this.u1f_1 = $close;
+  this.n1h_1 = $code;
+  this.o1h_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(invite$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(invite$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(invite$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(invite$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -13929,7 +14463,7 @@ protoOf(invite$lambda$slambda).j7 = function () {
           var ARGUMENT = suspendResult;
           var ARGUMENT_0 = chunked(ARGUMENT, 4);
           var ARGUMENT_1 = joinToString(ARGUMENT_0, ' ');
-          this.t1f_1.textContent = ARGUMENT_1;
+          this.n1h_1.textContent = ARGUMENT_1;
           this.b7_1 = 2;
           var tmp1_elvis_lhs = get_team();
           var tmp_1;
@@ -13951,14 +14485,14 @@ protoOf(invite$lambda$slambda).j7 = function () {
           var _iterator__ex2g4s = this_0.g();
           while (_iterator__ex2g4s.h()) {
             var item = _iterator__ex2g4s.i();
-            destination.f(item.lq_1);
+            destination.f(item.wq_1);
           }
 
-          this.x1f_1 = toSet(destination);
+          this.r1h_1 = toSet(destination);
           this.b7_1 = 3;
           continue $sm;
         case 3:
-          if (!this.t1f_1.isConnected) {
+          if (!this.n1h_1.isConnected) {
             this.b7_1 = 11;
             continue $sm;
           }
@@ -13971,7 +14505,7 @@ protoOf(invite$lambda$slambda).j7 = function () {
 
           continue $sm;
         case 4:
-          if (!this.t1f_1.isConnected) {
+          if (!this.n1h_1.isConnected) {
             this.b7_1 = 11;
             continue $sm;
           } else {
@@ -13988,13 +14522,13 @@ protoOf(invite$lambda$slambda).j7 = function () {
             var tmp_2 = this;
             continue $sm;
           } else {
-            this.y1f_1 = tmp2_elvis_lhs;
+            this.s1h_1 = tmp2_elvis_lhs;
             this.b7_1 = 6;
             continue $sm;
           }
 
         case 6:
-          var ARGUMENT_2 = this.y1f_1;
+          var ARGUMENT_2 = this.s1h_1;
           this.b7_1 = 7;
           suspendResult = teamPhones(ARGUMENT_2, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
@@ -14010,7 +14544,7 @@ protoOf(invite$lambda$slambda).j7 = function () {
             var _iterator__ex2g4s_0 = tmp0.g();
             while (_iterator__ex2g4s_0.h()) {
               var element = _iterator__ex2g4s_0.i();
-              if (!this.x1f_1.l(element.lq_1)) {
+              if (!this.r1h_1.l(element.wq_1)) {
                 tmp$ret$0 = element;
                 break l$ret$1;
               }
@@ -14018,7 +14552,7 @@ protoOf(invite$lambda$slambda).j7 = function () {
             tmp$ret$0 = null;
           }
            while (false);
-          tmp_3.w1f_1 = tmp$ret$0;
+          tmp_3.q1h_1 = tmp$ret$0;
           this.c7_1 = 12;
           this.b7_1 = 9;
           continue $sm;
@@ -14028,7 +14562,7 @@ protoOf(invite$lambda$slambda).j7 = function () {
           if (tmp_4 instanceof Refused) {
             var e = this.e7_1;
             var tmp_5 = this;
-            tmp_5.w1f_1 = null;
+            tmp_5.q1h_1 = null;
             this.b7_1 = 9;
             continue $sm;
           } else {
@@ -14037,22 +14571,22 @@ protoOf(invite$lambda$slambda).j7 = function () {
 
         case 9:
           this.c7_1 = 12;
-          var tmp3_elvis_lhs = this.w1f_1;
+          var tmp3_elvis_lhs = this.q1h_1;
           if (tmp3_elvis_lhs == null) {
             this.b7_1 = 3;
             var tmp_6 = this;
             continue $sm;
           } else {
-            this.v1f_1 = tmp3_elvis_lhs;
+            this.p1h_1 = tmp3_elvis_lhs;
             this.b7_1 = 10;
             continue $sm;
           }
 
         case 10:
-          var new_0 = this.v1f_1;
-          this.u1f_1();
+          var new_0 = this.p1h_1;
+          this.o1h_1();
           render();
-          toast(new_0.mq_1 + ' joined');
+          toast(new_0.xq_1 + ' joined');
           this.b7_1 = 3;
           continue $sm;
         case 11:
@@ -14071,13 +14605,13 @@ protoOf(invite$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(invite$lambda$slambda).hr = function (completion) {
-  return new invite$lambda$slambda(this.t1f_1, this.u1f_1, completion);
+protoOf(invite$lambda$slambda).sr = function (completion) {
+  return new invite$lambda$slambda(this.n1h_1, this.o1h_1, completion);
 };
 function invite$lambda$slambda_0($code, $close, resultContinuation) {
   var i = new invite$lambda$slambda($code, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function stopSharing$lambda($this$sheet, close) {
@@ -14094,17 +14628,17 @@ function stopSharing$lambda$slambda$lambda(it) {
   return Unit_instance;
 }
 function stopSharing$lambda$slambda$slambda($old, resultContinuation) {
-  this.h1g_1 = $old;
+  this.b1i_1 = $old;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(stopSharing$lambda$slambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(stopSharing$lambda$slambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(stopSharing$lambda$slambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(stopSharing$lambda$slambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -14115,7 +14649,7 @@ protoOf(stopSharing$lambda$slambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = removePhone(this.h1g_1, this.h1g_1.jt_1, this);
+          suspendResult = removePhone(this.b1i_1, this.b1i_1.ut_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -14137,27 +14671,27 @@ protoOf(stopSharing$lambda$slambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(stopSharing$lambda$slambda$slambda).hr = function (completion) {
-  return new stopSharing$lambda$slambda$slambda(this.h1g_1, completion);
+protoOf(stopSharing$lambda$slambda$slambda).sr = function (completion) {
+  return new stopSharing$lambda$slambda$slambda(this.b1i_1, completion);
 };
 function stopSharing$lambda$slambda$slambda_0($old, resultContinuation) {
   var i = new stopSharing$lambda$slambda$slambda($old, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function stopSharing$lambda$slambda($close, resultContinuation) {
-  this.q1g_1 = $close;
+  this.k1i_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(stopSharing$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(stopSharing$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(stopSharing$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(stopSharing$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -14167,7 +14701,7 @@ protoOf(stopSharing$lambda$slambda).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 2;
-          this.r1g_1 = get_team();
+          this.l1i_1 = get_team();
           this.b7_1 = 1;
           suspendResult = leaveTeam(this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
@@ -14176,11 +14710,11 @@ protoOf(stopSharing$lambda$slambda).j7 = function () {
 
           continue $sm;
         case 1:
-          this.q1g_1();
+          this.k1i_1();
           render();
-          if (!(this.r1g_1 == null)) {
+          if (!(this.l1i_1 == null)) {
             var tmp_0 = stopSharing$lambda$slambda$lambda;
-            launch(tmp_0, stopSharing$lambda$slambda$slambda_0(this.r1g_1, null));
+            launch(tmp_0, stopSharing$lambda$slambda$slambda_0(this.l1i_1, null));
           }
 
           return Unit_instance;
@@ -14198,29 +14732,29 @@ protoOf(stopSharing$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(stopSharing$lambda$slambda).hr = function (completion) {
-  return new stopSharing$lambda$slambda(this.q1g_1, completion);
+protoOf(stopSharing$lambda$slambda).sr = function (completion) {
+  return new stopSharing$lambda$slambda(this.k1i_1, completion);
 };
 function stopSharing$lambda$slambda_0($close, resultContinuation) {
   var i = new stopSharing$lambda$slambda($close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function cutOff$lambda$slambda($team, $phone, $close, resultContinuation) {
-  this.a1h_1 = $team;
-  this.b1h_1 = $phone;
-  this.c1h_1 = $close;
+  this.u1i_1 = $team;
+  this.v1i_1 = $phone;
+  this.w1i_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(cutOff$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(cutOff$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(cutOff$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(cutOff$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -14231,14 +14765,14 @@ protoOf(cutOff$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = removePhone(this.a1h_1, this.b1h_1.lq_1, this);
+          suspendResult = removePhone(this.u1i_1, this.v1i_1.wq_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          this.c1h_1();
+          this.w1i_1();
           render();
           return Unit_instance;
         case 2:
@@ -14255,19 +14789,19 @@ protoOf(cutOff$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(cutOff$lambda$slambda).hr = function (completion) {
-  return new cutOff$lambda$slambda(this.a1h_1, this.b1h_1, this.c1h_1, completion);
+protoOf(cutOff$lambda$slambda).sr = function (completion) {
+  return new cutOff$lambda$slambda(this.u1i_1, this.v1i_1, this.w1i_1, completion);
 };
 function cutOff$lambda$slambda_0($team, $phone, $close, resultContinuation) {
   var i = new cutOff$lambda$slambda($team, $phone, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function cutOff$lambda($phone, $team) {
   return function ($this$sheet, close) {
     el($this$sheet, 'p', VOID, 'It keeps its sales, but gets nothing new.');
-    var tmp = 'Remove ' + $phone.mq_1;
+    var tmp = 'Remove ' + $phone.xq_1;
     submit($this$sheet, tmp, cutOff$lambda$slambda_0($team, $phone, close, null));
     return Unit_instance;
   };
@@ -14288,21 +14822,21 @@ function pdfReport$lambda($this$sheet, close) {
   return Unit_instance;
 }
 function pdfReport$lambda$lambda$slambda($from, $today, $shown, $close, $label, resultContinuation) {
-  this.l1h_1 = $from;
-  this.m1h_1 = $today;
-  this.n1h_1 = $shown;
-  this.o1h_1 = $close;
-  this.p1h_1 = $label;
+  this.f1j_1 = $from;
+  this.g1j_1 = $today;
+  this.h1j_1 = $shown;
+  this.i1j_1 = $close;
+  this.j1j_1 = $label;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(pdfReport$lambda$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(pdfReport$lambda$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(pdfReport$lambda$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(pdfReport$lambda$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -14312,24 +14846,25 @@ protoOf(pdfReport$lambda$lambda$slambda).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 2;
+          note('pdf');
           var now = stamp();
-          var date = localDateTime(now.ld_1).q9_1;
-          var tmp0_subject = this.l1h_1;
-          var period = equalsLong(tmp0_subject, this.m1h_1) ? date : tmp0_subject.equals(this.n1h_1) ? localDateTime(this.l1h_1).q9_1 : equalsLong(tmp0_subject, new Long(0, 0)) ? 'All sales up to ' + date : localDateTime(this.l1h_1).q9_1 + ' to ' + date;
-          this.o1h_1();
+          var date = localDateTime(now.rd_1).q9_1;
+          var tmp0_subject = this.f1j_1;
+          var period = equalsLong(tmp0_subject, this.g1j_1) ? date : tmp0_subject.equals(this.h1j_1) ? localDateTime(this.f1j_1).q9_1 : equalsLong(tmp0_subject, new Long(0, 0)) ? 'All sales up to ' + date : localDateTime(this.f1j_1).q9_1 + ' to ' + date;
+          this.i1j_1();
           var tmp_0;
-          if (this.l1h_1.equals(this.n1h_1)) {
+          if (this.f1j_1.equals(this.h1j_1)) {
             tmp_0 = 'sales-' + period + '.pdf';
           } else {
-            var this_0 = this.p1h_1;
+            var this_0 = this.j1j_1;
             tmp_0 = 'sales-' + date + '-' + replace_0(this_0.toLowerCase(), _Char___init__impl__6a9atx(32), _Char___init__impl__6a9atx(45)) + '.pdf';
           }
 
           var name = tmp_0;
-          var until = this.l1h_1.equals(this.n1h_1) ? startOfDay(this.l1h_1, 1) : new Long(-1, 2147483647);
+          var until = this.f1j_1.equals(this.h1j_1) ? startOfDay(this.f1j_1, 1) : new Long(-1, 2147483647);
           this.b7_1 = 1;
           var tmp_1 = get_shop();
-          suspendResult = saveFile(name, 'application/pdf', salesReport(tmp_1, period, this.l1h_1, now, until, localDateTime$ref()), this);
+          suspendResult = saveFile(name, 'application/pdf', salesReport(tmp_1, period, this.f1j_1, now, until, localDateTime$ref()), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -14351,13 +14886,13 @@ protoOf(pdfReport$lambda$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(pdfReport$lambda$lambda$slambda).hr = function (completion) {
-  return new pdfReport$lambda$lambda$slambda(this.l1h_1, this.m1h_1, this.n1h_1, this.o1h_1, this.p1h_1, completion);
+protoOf(pdfReport$lambda$lambda$slambda).sr = function (completion) {
+  return new pdfReport$lambda$lambda$slambda(this.f1j_1, this.g1j_1, this.h1j_1, this.i1j_1, this.j1j_1, completion);
 };
 function pdfReport$lambda$lambda$slambda_0($from, $today, $shown, $close, $label, resultContinuation) {
   var i = new pdfReport$lambda$lambda$slambda($from, $today, $shown, $close, $label, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function pdfReport$lambda$lambda($from, $today, $shown, $close, $label) {
@@ -14367,17 +14902,17 @@ function pdfReport$lambda$lambda($from, $today, $shown, $close, $label) {
   };
 }
 function restoreButton$lambda$slambda($f, resultContinuation) {
-  this.y1h_1 = $f;
+  this.s1j_1 = $f;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(restoreButton$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(restoreButton$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(restoreButton$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(restoreButton$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -14388,7 +14923,7 @@ protoOf(restoreButton$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 3;
           this.b7_1 = 1;
-          var tmp_0 = this.y1h_1.text();
+          var tmp_0 = this.s1j_1.text();
           suspendResult = await_0(tmp_0 instanceof Promise ? tmp_0 : THROW_CCE(), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
@@ -14420,13 +14955,13 @@ protoOf(restoreButton$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(restoreButton$lambda$slambda).hr = function (completion) {
-  return new restoreButton$lambda$slambda(this.y1h_1, completion);
+protoOf(restoreButton$lambda$slambda).sr = function (completion) {
+  return new restoreButton$lambda$slambda(this.s1j_1, completion);
 };
 function restoreButton$lambda$slambda_0($f, resultContinuation) {
   var i = new restoreButton$lambda$slambda($f, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function restoreButton$lambda($file) {
@@ -14459,19 +14994,19 @@ function restoreButton$lambda_0($file) {
   };
 }
 function restore$lambda$slambda($next, $money, $close, resultContinuation) {
-  this.h1i_1 = $next;
-  this.i1i_1 = $money;
-  this.j1i_1 = $close;
+  this.b1k_1 = $next;
+  this.c1k_1 = $money;
+  this.d1k_1 = $close;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(restore$lambda$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(restore$lambda$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(restore$lambda$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(restore$lambda$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -14482,7 +15017,7 @@ protoOf(restore$lambda$slambda).j7 = function () {
         case 0:
           this.c7_1 = 3;
           this.b7_1 = 1;
-          suspendResult = save(this.h1i_1, this);
+          suspendResult = save(this.b1k_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -14490,7 +15025,7 @@ protoOf(restore$lambda$slambda).j7 = function () {
           continue $sm;
         case 1:
           this.b7_1 = 2;
-          suspendResult = setRules(new Rules(this.i1i_1), this);
+          suspendResult = setRules(new Rules(this.c1k_1), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -14498,7 +15033,7 @@ protoOf(restore$lambda$slambda).j7 = function () {
           continue $sm;
         case 2:
           set_customerId('walk-in');
-          this.j1i_1();
+          this.d1k_1();
           render();
           toast('Backup restored');
           return Unit_instance;
@@ -14516,18 +15051,18 @@ protoOf(restore$lambda$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(restore$lambda$slambda).hr = function (completion) {
-  return new restore$lambda$slambda(this.h1i_1, this.i1i_1, this.j1i_1, completion);
+protoOf(restore$lambda$slambda).sr = function (completion) {
+  return new restore$lambda$slambda(this.b1k_1, this.c1k_1, this.d1k_1, completion);
 };
 function restore$lambda$slambda_0($next, $money, $close, resultContinuation) {
   var i = new restore$lambda$slambda($next, $money, $close, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function restore$lambda($next, $money) {
   return function ($this$sheet, close) {
-    el($this$sheet, 'p', VOID, items_0(get_shop().oc_1.m()) + ' and ' + sales(get_shop().pc_1.m()) + ' here become ' + items_0($next.oc_1.m()) + ' and ' + sales($next.pc_1.m()) + ' from the backup.');
+    el($this$sheet, 'p', VOID, items_0(get_shop().uc_1.m()) + ' and ' + sales(get_shop().vc_1.m()) + ' here become ' + items_0($next.uc_1.m()) + ' and ' + sales($next.vc_1.m()) + ' from the backup.');
     submit($this$sheet, 'Replace', restore$lambda$slambda_0($next, $money, close, null));
     return Unit_instance;
   };
@@ -14616,7 +15151,7 @@ protoOf($loadCOROUTINE$).j7 = function () {
             destination.f(new Sql(item, 'SELECT * FROM ' + item));
           }
 
-          suspendResult = tmp_0.pi(destination, this);
+          suspendResult = tmp_0.vi(destination, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -14651,7 +15186,7 @@ protoOf($loadCOROUTINE$).j7 = function () {
             destination_1.f(new Sql(item_1, 'SELECT * FROM ' + item_1));
           }
 
-          suspendResult = tmp_8.pi(destination_1, this);
+          suspendResult = tmp_8.vi(destination_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -14714,7 +15249,7 @@ protoOf($loadCOROUTINE$).j7 = function () {
 };
 function $saveCOROUTINE$(next, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.sl_1 = next;
+  this.yl_1 = next;
 }
 protoOf($saveCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -14725,7 +15260,7 @@ protoOf($saveCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = store(this.sl_1, get_team() == null ? get_sync() : get_sync().uh(get_shop(), this.sl_1), VOID, this);
+          suspendResult = store(this.yl_1, get_team() == null ? get_sync() : get_sync().ai(get_shop(), this.yl_1), VOID, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -14733,7 +15268,7 @@ protoOf($saveCOROUTINE$).j7 = function () {
           continue $sm;
         case 1:
           if (!(get_team() == null)) {
-            get_sharer().k1i();
+            get_sharer().e1k();
           }
 
           return Unit_instance;
@@ -14753,9 +15288,9 @@ protoOf($saveCOROUTINE$).j7 = function () {
 };
 function $storeCOROUTINE$(next, state, more, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.bm_1 = next;
-  this.cm_1 = state;
-  this.dm_1 = more;
+  this.hm_1 = next;
+  this.im_1 = state;
+  this.jm_1 = more;
 }
 protoOf($storeCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -14765,12 +15300,12 @@ protoOf($storeCOROUTINE$).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 3;
-          var tmp_0 = changes(get_shop(), this.bm_1);
+          var tmp_0 = changes(get_shop(), this.hm_1);
           var tmp_1 = get_sync();
-          var sql = plus(plus(tmp_0, syncChanges(tmp_1, this.cm_1, store$lambda)), this.dm_1);
+          var sql = plus(plus(tmp_0, syncChanges(tmp_1, this.im_1, store$lambda)), this.jm_1);
           if (!sql.j()) {
             this.b7_1 = 1;
-            suspendResult = get_db().pi(sql, this);
+            suspendResult = get_db().vi(sql, this);
             if (suspendResult === get_COROUTINE_SUSPENDED()) {
               return suspendResult;
             }
@@ -14784,8 +15319,8 @@ protoOf($storeCOROUTINE$).j7 = function () {
           this.b7_1 = 2;
           continue $sm;
         case 2:
-          set_shop(this.bm_1);
-          set_sync(this.cm_1);
+          set_shop(this.hm_1);
+          set_sync(this.im_1);
           return Unit_instance;
         case 3:
           throw this.e7_1;
@@ -14803,7 +15338,7 @@ protoOf($storeCOROUTINE$).j7 = function () {
 };
 function $setRulesCOROUTINE$(new_0, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.mm_1 = new_0;
+  this.sm_1 = new_0;
 }
 protoOf($setRulesCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -14813,11 +15348,11 @@ protoOf($setRulesCOROUTINE$).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 2;
-          if (this.mm_1.equals(get_rules()))
+          if (this.sm_1.equals(get_rules()))
             return Unit_instance;
-          var tmp_0 = to('currency', this.mm_1.jb_1);
+          var tmp_0 = to('currency', this.sm_1.jb_1);
           var tmp_1;
-          if (this.mm_1.kb_1) {
+          if (this.sm_1.kb_1) {
             tmp_1 = 'items';
           } else {
             tmp_1 = null;
@@ -14825,7 +15360,7 @@ protoOf($setRulesCOROUTINE$).j7 = function () {
 
           var tmp_2 = tmp_1;
           var tmp_3;
-          if (this.mm_1.lb_1) {
+          if (this.sm_1.lb_1) {
             tmp_3 = 'stock';
           } else {
             tmp_3 = null;
@@ -14843,15 +15378,15 @@ protoOf($setRulesCOROUTINE$).j7 = function () {
             destination.f(new Sql('setting', 'INSERT OR REPLACE INTO setting VALUES (?,?)', listOf([name, value])));
           }
 
-          suspendResult = tmp_4.pi(destination, this);
+          suspendResult = tmp_4.vi(destination, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          set_rules(this.mm_1);
-          set_currency(this.mm_1.jb_1);
+          set_rules(this.sm_1);
+          set_currency(this.sm_1.jb_1);
           return Unit_instance;
         case 2:
           throw this.e7_1;
@@ -14887,10 +15422,10 @@ protoOf($shareCOROUTINE$).j7 = function () {
             tmp_1 = tmp0_elvis_lhs;
           }
 
-          tmp_0.xm_1 = tmp_1;
-          this.vm_1 = {_v: emptyList()};
+          tmp_0.dn_1 = tmp_1;
+          this.bn_1 = {_v: emptyList()};
           this.b7_1 = 1;
-          suspendResult = acted(share$slambda_0(this.vm_1, null), this);
+          suspendResult = acted(share$slambda_0(this.bn_1, null), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -14899,14 +15434,14 @@ protoOf($shareCOROUTINE$).j7 = function () {
         case 1:
           this.c7_1 = 3;
           this.b7_1 = 2;
-          suspendResult = exchange(this.xm_1, get_sync().ah_1, this.vm_1._v, this);
+          suspendResult = exchange(this.dn_1, get_sync().gh_1, this.bn_1._v, use(), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 2:
-          this.ym_1 = suspendResult;
+          this.en_1 = suspendResult;
           this.c7_1 = 8;
           this.b7_1 = 6;
           continue $sm;
@@ -14914,10 +15449,10 @@ protoOf($shareCOROUTINE$).j7 = function () {
           this.c7_1 = 8;
           var tmp_2 = this.e7_1;
           if (tmp_2 instanceof Refused) {
-            this.zm_1 = this.e7_1;
-            if (this.zm_1.l1i_1 === 'removed') {
+            this.fn_1 = this.e7_1;
+            if (this.fn_1.f1k_1 === 'removed') {
               this.b7_1 = 4;
-              suspendResult = acted(share$slambda_2(this.xm_1, null), this);
+              suspendResult = acted(share$slambda_2(this.dn_1, null), this);
               if (suspendResult === get_COROUTINE_SUSPENDED()) {
                 return suspendResult;
               }
@@ -14935,12 +15470,12 @@ protoOf($shareCOROUTINE$).j7 = function () {
           continue $sm;
         case 5:
           var tmp_3 = this;
-          throw this.zm_1;
+          throw this.fn_1;
         case 6:
           this.c7_1 = 8;
-          this.wm_1 = this.ym_1;
+          this.cn_1 = this.en_1;
           this.b7_1 = 7;
-          suspendResult = acted(share$slambda_4(this.xm_1, this.wm_1, null), this);
+          suspendResult = acted(share$slambda_4(this.dn_1, this.cn_1, null), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -14948,11 +15483,11 @@ protoOf($shareCOROUTINE$).j7 = function () {
           continue $sm;
         case 7:
           var tmp_4;
-          if (this.wm_1.cu_1) {
+          if (this.cn_1.nu_1) {
             tmp_4 = true;
           } else {
             var tmp_5;
-            if (!this.vm_1._v.j()) {
+            if (!this.bn_1._v.j()) {
               tmp_5 = !waiting(get_shop(), get_sync()).j();
             } else {
               tmp_5 = false;
@@ -14977,7 +15512,7 @@ protoOf($shareCOROUTINE$).j7 = function () {
 };
 function $forgetUsersCOROUTINE$(request, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.in_1 = request;
+  this.on_1 = request;
 }
 protoOf($forgetUsersCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -14988,14 +15523,14 @@ protoOf($forgetUsersCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = get_db().pi(listOf([new Sql('user', 'DELETE FROM user'), new Sql('setting', 'INSERT OR REPLACE INTO setting VALUES (?,?)', listOf(['forgot', this.in_1]))]), this);
+          suspendResult = get_db().vi(listOf([new Sql('user', 'DELETE FROM user'), new Sql('setting', 'INSERT OR REPLACE INTO setting VALUES (?,?)', listOf(['forgot', this.on_1]))]), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 1:
-          set_forgot(this.in_1);
+          set_forgot(this.on_1);
           set_users(emptyList());
           set_user(null);
           clearToast();
@@ -15017,7 +15552,7 @@ protoOf($forgetUsersCOROUTINE$).j7 = function () {
 };
 function $enterTeamCOROUTINE$(new_0, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.rn_1 = new_0;
+  this.xn_1 = new_0;
 }
 protoOf($enterTeamCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -15028,7 +15563,7 @@ protoOf($enterTeamCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 3;
           var tmp_0 = this;
-          var this_0 = listOf([to('shop', this.rn_1.it_1), to('phone', this.rn_1.jt_1), to('token', this.rn_1.kt_1)]);
+          var this_0 = listOf([to('shop', this.xn_1.tt_1), to('phone', this.xn_1.ut_1), to('token', this.xn_1.vt_1)]);
           var destination = ArrayList_init_$Create$(collectionSizeOrDefault(this_0, 10));
           var _iterator__ex2g4s = this_0.g();
           while (_iterator__ex2g4s.h()) {
@@ -15038,9 +15573,9 @@ protoOf($enterTeamCOROUTINE$).j7 = function () {
             destination.f(new Sql('setting', 'INSERT OR REPLACE INTO setting VALUES (?,?)', listOf([name, value])));
           }
 
-          tmp_0.sn_1 = destination;
+          tmp_0.yn_1 = destination;
           this.b7_1 = 1;
-          suspendResult = get_db().pi(get_clearSharing(), this);
+          suspendResult = get_db().vi(get_clearSharing(), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -15050,15 +15585,15 @@ protoOf($enterTeamCOROUTINE$).j7 = function () {
           set_forgot(null);
           set_sync(new SyncState());
           this.b7_1 = 2;
-          suspendResult = store(get_shop(), (new SyncState()).uh(new Shop(), get_shop()), this.sn_1, this);
+          suspendResult = store(get_shop(), (new SyncState()).ai(new Shop(), get_shop()), this.yn_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 2:
-          set_team(this.rn_1);
-          get_sharer().tp(0);
+          set_team(this.xn_1);
+          get_sharer().eq(0);
           return Unit_instance;
         case 3:
           throw this.e7_1;
@@ -15085,9 +15620,9 @@ protoOf($leaveTeamCOROUTINE$).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 2;
-          get_sharer().m1i();
+          get_sharer().g1k();
           this.b7_1 = 1;
-          suspendResult = get_db().pi(get_clearSharing(), this);
+          suspendResult = get_db().vi(get_clearSharing(), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -15115,7 +15650,7 @@ protoOf($leaveTeamCOROUTINE$).j7 = function () {
 };
 function $actedCOROUTINE$(block, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.jo_1 = block;
+  this.po_1 = block;
 }
 protoOf($actedCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -15126,7 +15661,7 @@ protoOf($actedCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           var tmp_0 = get_queue();
-          var tmp0 = tmp_0.then(acted$lambda(this.jo_1));
+          var tmp0 = tmp_0.then(acted$lambda(this.po_1));
           var onFulfilled = acted$lambda_0;
           var turn = tmp0.then(onFulfilled);
           set_queue(turn.catch(acted$lambda_1));
@@ -15155,8 +15690,8 @@ protoOf($actedCOROUTINE$).j7 = function () {
 };
 function $addUserCOROUTINE$(name, pin, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.so_1 = name;
-  this.to_1 = pin;
+  this.yo_1 = name;
+  this.zo_1 = pin;
 }
 protoOf($addUserCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -15167,9 +15702,9 @@ protoOf($addUserCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 3;
           var tmp_0 = this;
-          var this_0 = this.so_1;
-          tmp_0.wo_1 = toString(trim(isCharSequence(this_0) ? this_0 : THROW_CCE()));
-          var this_1 = this.wo_1;
+          var this_0 = this.yo_1;
+          tmp_0.cp_1 = toString(trim(isCharSequence(this_0) ? this_0 : THROW_CCE()));
+          var this_1 = this.cp_1;
           if (!(charSequenceLength(this_1) > 0)) {
             var message = 'Enter a name';
             throw IllegalArgumentException_init_$Create$(toString(message));
@@ -15191,7 +15726,7 @@ protoOf($addUserCOROUTINE$).j7 = function () {
             var _iterator__ex2g4s = tmp0.g();
             while (_iterator__ex2g4s.h()) {
               var element = _iterator__ex2g4s.i();
-              if (equals_0(element.mk_1, this.wo_1, true)) {
+              if (equals_0(element.sk_1, this.cp_1, true)) {
                 tmp$ret$0 = false;
                 break l$ret$1;
               }
@@ -15200,18 +15735,18 @@ protoOf($addUserCOROUTINE$).j7 = function () {
           }
            while (false);
           if (!tmp$ret$0) {
-            var message_0 = this.wo_1 + ' is already a user';
+            var message_0 = this.cp_1 + ' is already a user';
             throw IllegalArgumentException_init_$Create$(toString(message_0));
           }
 
-          if (!Regex_init_$Create$('\\d{4}').x8(this.to_1)) {
+          if (!Regex_init_$Create$('\\d{4}').x8(this.zo_1)) {
             var message_1 = 'The PIN must be 4 digits';
             throw IllegalArgumentException_init_$Create$(toString(message_1));
           }
 
-          this.vo_1 = newId();
+          this.bp_1 = newId();
           this.b7_1 = 1;
-          suspendResult = hashPin(this.to_1, this.vo_1, this);
+          suspendResult = hashPin(this.zo_1, this.bp_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -15219,17 +15754,17 @@ protoOf($addUserCOROUTINE$).j7 = function () {
           continue $sm;
         case 1:
           var ARGUMENT = suspendResult;
-          this.uo_1 = new User(this.vo_1, this.wo_1, this.vo_1, ARGUMENT);
+          this.ap_1 = new User(this.bp_1, this.cp_1, this.bp_1, ARGUMENT);
           this.b7_1 = 2;
-          suspendResult = get_db().pi(listOf_0(new Sql('user', 'INSERT INTO user VALUES (?,?,?,?)', listOf([this.uo_1.lk_1, this.uo_1.mk_1, this.uo_1.nk_1, this.uo_1.ok_1]))), this);
+          suspendResult = get_db().vi(listOf_0(new Sql('user', 'INSERT INTO user VALUES (?,?,?,?)', listOf([this.ap_1.rk_1, this.ap_1.sk_1, this.ap_1.tk_1, this.ap_1.uk_1]))), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
 
           continue $sm;
         case 2:
-          set_users(plus_1(get_users(), this.uo_1));
-          return this.uo_1;
+          set_users(plus_1(get_users(), this.ap_1));
+          return this.ap_1;
         case 3:
           throw this.e7_1;
       }
@@ -15246,8 +15781,8 @@ protoOf($addUserCOROUTINE$).j7 = function () {
 };
 function $setPinCOROUTINE$(old, pin, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.fp_1 = old;
-  this.gp_1 = pin;
+  this.lp_1 = old;
+  this.mp_1 = pin;
 }
 protoOf($setPinCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -15257,14 +15792,14 @@ protoOf($setPinCOROUTINE$).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 3;
-          if (!Regex_init_$Create$('\\d{4}').x8(this.gp_1)) {
+          if (!Regex_init_$Create$('\\d{4}').x8(this.mp_1)) {
             var message = 'The PIN must be 4 digits';
             throw IllegalArgumentException_init_$Create$(toString(message));
           }
 
-          this.ip_1 = newId();
+          this.op_1 = newId();
           this.b7_1 = 1;
-          suspendResult = hashPin(this.gp_1, this.ip_1, this);
+          suspendResult = hashPin(this.mp_1, this.op_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -15272,9 +15807,9 @@ protoOf($setPinCOROUTINE$).j7 = function () {
           continue $sm;
         case 1:
           var ARGUMENT = suspendResult;
-          this.hp_1 = this.fp_1.qk(VOID, VOID, this.ip_1, ARGUMENT);
+          this.np_1 = this.lp_1.wk(VOID, VOID, this.op_1, ARGUMENT);
           this.b7_1 = 2;
-          suspendResult = get_db().pi(listOf_0(new Sql('user', 'UPDATE user SET salt = ?, pin_hash = ? WHERE id = ?', listOf([this.hp_1.nk_1, this.hp_1.ok_1, this.hp_1.lk_1]))), this);
+          suspendResult = get_db().vi(listOf_0(new Sql('user', 'UPDATE user SET salt = ?, pin_hash = ? WHERE id = ?', listOf([this.np_1.tk_1, this.np_1.uk_1, this.np_1.rk_1]))), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -15286,7 +15821,7 @@ protoOf($setPinCOROUTINE$).j7 = function () {
           var _iterator__ex2g4s = this_0.g();
           while (_iterator__ex2g4s.h()) {
             var item = _iterator__ex2g4s.i();
-            destination.f(item.lk_1 === this.hp_1.lk_1 ? this.hp_1 : item);
+            destination.f(item.rk_1 === this.np_1.rk_1 ? this.np_1 : item);
           }
 
           set_users(destination);
@@ -15316,7 +15851,7 @@ protoOf($backupCOROUTINE$).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 4;
-          this.xq_1 = numberToLong(Date.now());
+          this.ir_1 = numberToLong(Date.now());
           this.b7_1 = 1;
           var tmp_0 = get_db();
           var this_0 = get_SHOP_TABLES();
@@ -15327,7 +15862,7 @@ protoOf($backupCOROUTINE$).j7 = function () {
             destination.f(new Sql(item, 'SELECT * FROM ' + item));
           }
 
-          suspendResult = tmp_0.pi(destination, this);
+          suspendResult = tmp_0.vi(destination, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -15341,7 +15876,7 @@ protoOf($backupCOROUTINE$).j7 = function () {
           var tmp_4 = get_shop();
           var text = toJson(mapOf([tmp_1, tmp_2, tmp_3, to('erpnext', erpnextDocs(tmp_4, localDateTime$ref())), to('tables', toMap(zip(get_SHOP_TABLES(), rows)))]));
           this.b7_1 = 2;
-          suspendResult = saveFile('mii-pos-' + localDateTime(this.xq_1).q9_1 + '.json', 'application/json', text, this);
+          suspendResult = saveFile('mii-pos-' + localDateTime(this.ir_1).q9_1 + '.json', 'application/json', text, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -15349,7 +15884,7 @@ protoOf($backupCOROUTINE$).j7 = function () {
           continue $sm;
         case 2:
           if (suspendResult) {
-            set_lastBackup(this.xq_1);
+            set_lastBackup(this.ir_1);
             render();
             this.b7_1 = 3;
             continue $sm;
@@ -15395,6 +15930,9 @@ function _init_properties_Main_kt__xi25uv() {
     worker = null;
     team = null;
     rules = new Rules();
+    // Inline function 'kotlin.collections.mutableMapOf' call
+    counts = LinkedHashMap_init_$Create$();
+    counting = emptyMap();
     sync = new SyncState();
     forgot = null;
     sharer = new Sharer(sharer$slambda_0(null));
@@ -15426,17 +15964,17 @@ function mainWrapper() {
   main();
 }
 function Team(shop, phone, token) {
-  this.it_1 = shop;
-  this.jt_1 = phone;
-  this.kt_1 = token;
+  this.tt_1 = shop;
+  this.ut_1 = phone;
+  this.vt_1 = token;
 }
 protoOf(Team).toString = function () {
-  return 'Team(shop=' + this.it_1 + ', phone=' + this.jt_1 + ', token=' + this.kt_1 + ')';
+  return 'Team(shop=' + this.tt_1 + ', phone=' + this.ut_1 + ', token=' + this.vt_1 + ')';
 };
 protoOf(Team).hashCode = function () {
-  var result = getStringHashCode(this.it_1);
-  result = imul(result, 31) + getStringHashCode(this.jt_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.kt_1) | 0;
+  var result = getStringHashCode(this.tt_1);
+  result = imul(result, 31) + getStringHashCode(this.ut_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.vt_1) | 0;
   return result;
 };
 protoOf(Team).equals = function (other) {
@@ -15444,28 +15982,28 @@ protoOf(Team).equals = function (other) {
     return true;
   if (!(other instanceof Team))
     return false;
-  if (!(this.it_1 === other.it_1))
+  if (!(this.tt_1 === other.tt_1))
     return false;
-  if (!(this.jt_1 === other.jt_1))
+  if (!(this.ut_1 === other.ut_1))
     return false;
-  if (!(this.kt_1 === other.kt_1))
+  if (!(this.vt_1 === other.vt_1))
     return false;
   return true;
 };
 function TeamPhone(id, name, me, seen) {
-  this.lq_1 = id;
-  this.mq_1 = name;
-  this.nq_1 = me;
-  this.oq_1 = seen;
+  this.wq_1 = id;
+  this.xq_1 = name;
+  this.yq_1 = me;
+  this.zq_1 = seen;
 }
 protoOf(TeamPhone).toString = function () {
-  return 'TeamPhone(id=' + this.lq_1 + ', name=' + this.mq_1 + ', me=' + this.nq_1 + ', seen=' + this.oq_1 + ')';
+  return 'TeamPhone(id=' + this.wq_1 + ', name=' + this.xq_1 + ', me=' + this.yq_1 + ', seen=' + this.zq_1 + ')';
 };
 protoOf(TeamPhone).hashCode = function () {
-  var result = getStringHashCode(this.lq_1);
-  result = imul(result, 31) + getStringHashCode(this.mq_1) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.nq_1) | 0;
-  result = imul(result, 31) + (this.oq_1 == null ? 0 : this.oq_1) | 0;
+  var result = getStringHashCode(this.wq_1);
+  result = imul(result, 31) + getStringHashCode(this.xq_1) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.yq_1) | 0;
+  result = imul(result, 31) + (this.zq_1 == null ? 0 : this.zq_1) | 0;
   return result;
 };
 protoOf(TeamPhone).equals = function (other) {
@@ -15473,20 +16011,20 @@ protoOf(TeamPhone).equals = function (other) {
     return true;
   if (!(other instanceof TeamPhone))
     return false;
-  if (!(this.lq_1 === other.lq_1))
+  if (!(this.wq_1 === other.wq_1))
     return false;
-  if (!(this.mq_1 === other.mq_1))
+  if (!(this.xq_1 === other.xq_1))
     return false;
-  if (!(this.nq_1 === other.nq_1))
+  if (!(this.yq_1 === other.yq_1))
     return false;
-  if (!(this.oq_1 == other.oq_1))
+  if (!(this.zq_1 == other.zq_1))
     return false;
   return true;
 };
 function Refused(reason, message) {
   Exception_init_$Init$(message, this);
   captureStack(this, Refused);
-  this.l1i_1 = reason;
+  this.f1k_1 = reason;
 }
 function ask(method, token, body, $completion) {
   token = token === VOID ? null : token;
@@ -15528,9 +16066,43 @@ function rulesFrom(settings) {
     tmp = null;
   } else {
     var tmp_0 = settings.currency;
-    tmp = new Rules((!(tmp_0 == null) ? typeof tmp_0 === 'string' : false) ? tmp_0 : THROW_CCE(), settings.items == true, settings.stock == true);
+    var tmp_1 = (!(tmp_0 == null) ? typeof tmp_0 === 'string' : false) ? tmp_0 : THROW_CCE();
+    var tmp_2 = settings.items == true;
+    var tmp_3 = settings.stock == true;
+    var tmp_4 = settings.plan;
+    var tmp_5 = (tmp_4 == null ? true : typeof tmp_4 === 'string') ? tmp_4 : THROW_CCE();
+    var tmp_6 = settings.ask == true;
+    var tmp_7 = settings.waiting == true;
+    var tmp_8 = settings.paid_until;
+    var tmp_9 = (tmp_8 == null ? true : typeof tmp_8 === 'string') ? tmp_8 : THROW_CCE();
+    var tmp0_elvis_lhs = settings.analysed;
+    tmp = new Rules(tmp_1, tmp_2, tmp_3, new Plan(tmp_5, tmp_6, tmp_7, tmp_9, (tmp0_elvis_lhs == null ? 'Nothing' : tmp0_elvis_lhs) != 'Nothing'));
   }
   return tmp;
+}
+function Offer(title, price, free, privacy, support) {
+  this.sp_1 = title;
+  this.tp_1 = price;
+  this.up_1 = free;
+  this.vp_1 = privacy;
+  this.wp_1 = support;
+}
+function Offers(plans, howToPay, contact) {
+  this.m19_1 = plans;
+  this.n19_1 = howToPay;
+  this.o19_1 = contact;
+}
+function offers(team, $completion) {
+  var tmp = new $offersCOROUTINE$(team, $completion);
+  tmp.d7_1 = Unit_instance;
+  tmp.e7_1 = null;
+  return tmp.j7();
+}
+function choosePlan_0(team, title, who, $completion) {
+  var tmp = new $choosePlanCOROUTINE$(team, title, who, $completion);
+  tmp.d7_1 = Unit_instance;
+  tmp.e7_1 = null;
+  return tmp.j7();
 }
 function inviteCode(team, $completion) {
   var tmp = new $inviteCodeCOROUTINE$(team, $completion);
@@ -15563,22 +16135,22 @@ function teamPhones(team, $completion) {
   return tmp.j7();
 }
 function ErpRefusal(kind, id, error) {
-  this.iq_1 = kind;
-  this.jq_1 = id;
-  this.kq_1 = error;
+  this.tq_1 = kind;
+  this.uq_1 = id;
+  this.vq_1 = error;
 }
 function ErpNext(connected, here, url, company, problem, sent, waiting, failed, priceList, warehouse, choices) {
-  this.up_1 = connected;
-  this.vp_1 = here;
-  this.wp_1 = url;
-  this.xp_1 = company;
-  this.yp_1 = problem;
-  this.zp_1 = sent;
-  this.aq_1 = waiting;
-  this.bq_1 = failed;
-  this.cq_1 = priceList;
-  this.dq_1 = warehouse;
-  this.eq_1 = choices;
+  this.fq_1 = connected;
+  this.gq_1 = here;
+  this.hq_1 = url;
+  this.iq_1 = company;
+  this.jq_1 = problem;
+  this.kq_1 = sent;
+  this.lq_1 = waiting;
+  this.mq_1 = failed;
+  this.nq_1 = priceList;
+  this.oq_1 = warehouse;
+  this.pq_1 = choices;
 }
 function erpnext(team, method, body, $completion) {
   body = body === VOID ? emptyMap() : body;
@@ -15606,15 +16178,15 @@ function erpDisconnect(team, $completion) {
   return erpnext(team, 'disconnect_erpnext', VOID, $completion);
 }
 function Answer(accepted, records, cursor, more, forgetUsers, rules) {
-  this.zt_1 = accepted;
-  this.au_1 = records;
-  this.bu_1 = cursor;
-  this.cu_1 = more;
-  this.du_1 = forgetUsers;
-  this.eu_1 = rules;
+  this.ku_1 = accepted;
+  this.lu_1 = records;
+  this.mu_1 = cursor;
+  this.nu_1 = more;
+  this.ou_1 = forgetUsers;
+  this.pu_1 = rules;
 }
-function exchange(team, cursor, out, $completion) {
-  var tmp = new $exchangeCOROUTINE$(team, cursor, out, $completion);
+function exchange(team, cursor, out, use, $completion) {
+  var tmp = new $exchangeCOROUTINE$(team, cursor, out, use, $completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
@@ -15624,25 +16196,25 @@ function _get_visible__9o6k2p($this) {
   return window.document.visibilityState == 'visible';
 }
 function run($this) {
-  $this.qp_1 = true;
-  $this.rp_1 = false;
+  $this.bq_1 = true;
+  $this.cq_1 = false;
   var tmp = Sharer$run$lambda($this);
   launch(tmp, Sharer$run$slambda_0($this, null));
 }
 function finish_0($this, error, wait) {
-  $this.qp_1 = false;
-  $this.np_1 = error;
+  $this.bq_1 = false;
+  $this.yp_1 = error;
   if (_get_visible__9o6k2p($this)) {
-    $this.tp($this.rp_1 && error == null ? 0 : wait);
+    $this.eq($this.cq_1 && error == null ? 0 : wait);
   }
-  $this.pp_1();
+  $this.aq_1();
 }
 function Sharer$onStatus$lambda() {
   return Unit_instance;
 }
 function Sharer$lambda(this$0) {
   return function (it) {
-    this$0.tp(0);
+    this$0.eq(0);
     return Unit_instance;
   };
 }
@@ -15650,7 +16222,7 @@ function Sharer$lambda_0(this$0) {
   return function (it) {
     var tmp;
     if (_get_visible__9o6k2p(this$0)) {
-      this$0.tp(0);
+      this$0.eq(0);
       tmp = Unit_instance;
     }
     return Unit_instance;
@@ -15669,7 +16241,7 @@ function Sharer$run$lambda(this$0) {
     var tmp_0;
     var tmp_1;
     if (e instanceof Refused) {
-      tmp_1 = e.l1i_1 === 'offline';
+      tmp_1 = e.f1k_1 === 'offline';
     } else {
       tmp_1 = false;
     }
@@ -15683,17 +16255,17 @@ function Sharer$run$lambda(this$0) {
   };
 }
 function Sharer$run$slambda(this$0, resultContinuation) {
-  this.c1n_1 = this$0;
+  this.r1p_1 = this$0;
   CoroutineImpl.call(this, resultContinuation);
 }
-protoOf(Sharer$run$slambda).qr = function ($completion) {
-  var tmp = this.hr($completion);
+protoOf(Sharer$run$slambda).bs = function ($completion) {
+  var tmp = this.sr($completion);
   tmp.d7_1 = Unit_instance;
   tmp.e7_1 = null;
   return tmp.j7();
 };
 protoOf(Sharer$run$slambda).f8 = function ($completion) {
-  return this.qr($completion);
+  return this.bs($completion);
 };
 protoOf(Sharer$run$slambda).j7 = function () {
   var suspendResult = this.d7_1;
@@ -15707,7 +16279,7 @@ protoOf(Sharer$run$slambda).j7 = function () {
           continue $sm;
         case 1:
           this.b7_1 = 2;
-          suspendResult = this.c1n_1.mp_1(this);
+          suspendResult = this.r1p_1.xp_1(this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -15722,8 +16294,8 @@ protoOf(Sharer$run$slambda).j7 = function () {
           this.b7_1 = 1;
           continue $sm;
         case 3:
-          this.c1n_1.op_1 = Date.now();
-          finish_0(this.c1n_1, null, 5000);
+          this.r1p_1.zp_1 = Date.now();
+          finish_0(this.r1p_1, null, 5000);
           return Unit_instance;
         case 4:
           throw this.e7_1;
@@ -15739,52 +16311,52 @@ protoOf(Sharer$run$slambda).j7 = function () {
     }
    while (true);
 };
-protoOf(Sharer$run$slambda).hr = function (completion) {
-  return new Sharer$run$slambda(this.c1n_1, completion);
+protoOf(Sharer$run$slambda).sr = function (completion) {
+  return new Sharer$run$slambda(this.r1p_1, completion);
 };
 function Sharer$run$slambda_0(this$0, resultContinuation) {
   var i = new Sharer$run$slambda(this$0, resultContinuation);
   return constructCallableReference(function ($completion) {
-    return i.qr($completion);
+    return i.bs($completion);
   }, 0);
 }
 function Sharer(round) {
-  this.mp_1 = round;
-  this.np_1 = null;
-  this.op_1 = 0.0;
+  this.xp_1 = round;
+  this.yp_1 = null;
+  this.zp_1 = 0.0;
   var tmp = this;
-  tmp.pp_1 = Sharer$onStatus$lambda;
-  this.qp_1 = false;
-  this.rp_1 = false;
-  this.sp_1 = 0;
+  tmp.aq_1 = Sharer$onStatus$lambda;
+  this.bq_1 = false;
+  this.cq_1 = false;
+  this.dq_1 = 0;
   var tmp_0 = window;
   tmp_0.addEventListener('online', Sharer$lambda(this));
   var tmp_1 = window.document;
   tmp_1.addEventListener('visibilitychange', Sharer$lambda_0(this));
 }
-protoOf(Sharer).tp = function (wait) {
-  if (this.qp_1) {
-    this.rp_1 = true;
+protoOf(Sharer).eq = function (wait) {
+  if (this.bq_1) {
+    this.cq_1 = true;
     return Unit_instance;
   }
-  window.clearTimeout(this.sp_1);
+  window.clearTimeout(this.dq_1);
   var tmp = this;
   var tmp_0 = window;
-  tmp.sp_1 = tmp_0.setTimeout(Sharer$soon$lambda(this), wait);
+  tmp.dq_1 = tmp_0.setTimeout(Sharer$soon$lambda(this), wait);
 };
-protoOf(Sharer).k1i = function (wait, $super) {
+protoOf(Sharer).e1k = function (wait, $super) {
   wait = wait === VOID ? 400 : wait;
   var tmp;
   if ($super === VOID) {
-    this.tp(wait);
+    this.eq(wait);
     tmp = Unit_instance;
   } else {
-    tmp = $super.tp.call(this, wait);
+    tmp = $super.eq.call(this, wait);
   }
   return tmp;
 };
-protoOf(Sharer).m1i = function () {
-  return window.clearTimeout(this.sp_1);
+protoOf(Sharer).g1k = function () {
+  return window.clearTimeout(this.dq_1);
 };
 function exchange$key(r) {
   var tmp = r.kind;
@@ -15794,9 +16366,9 @@ function exchange$key(r) {
 }
 function $askCOROUTINE$(method, token, body, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.v1i_1 = method;
-  this.w1i_1 = token;
-  this.x1i_1 = body;
+  this.p1k_1 = method;
+  this.q1k_1 = token;
+  this.r1k_1 = body;
 }
 protoOf($askCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -15807,15 +16379,15 @@ protoOf($askCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 5;
           var how = {method: 'POST', credentials: 'omit', headers: {'Content-Type': 'application/json'}};
-          if (!(this.w1i_1 == null)) {
-            how.headers['X-Mii-Phone'] = this.w1i_1;
+          if (!(this.q1k_1 == null)) {
+            how.headers['X-Mii-Phone'] = this.q1k_1;
           }
 
-          how.body = toJson(this.x1i_1);
+          how.body = toJson(this.r1k_1);
           how.signal = AbortSignal.timeout(60000);
           this.c7_1 = 2;
           this.b7_1 = 1;
-          var tmp_0 = window.fetch('/api/method/mii.api.' + this.v1i_1, how);
+          var tmp_0 = window.fetch('/api/method/mii.api.' + this.p1k_1, how);
           suspendResult = await_0(tmp_0 instanceof Promise ? tmp_0 : THROW_CCE(), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
@@ -15823,7 +16395,7 @@ protoOf($askCOROUTINE$).j7 = function () {
 
           continue $sm;
         case 1:
-          this.y1i_1 = suspendResult;
+          this.s1k_1 = suspendResult;
           this.c7_1 = 5;
           this.b7_1 = 3;
           continue $sm;
@@ -15840,7 +16412,7 @@ protoOf($askCOROUTINE$).j7 = function () {
 
         case 3:
           this.c7_1 = 5;
-          var response = this.y1i_1;
+          var response = this.s1k_1;
           if (response.status == 429)
             throw new Refused('busy', 'Too many tries. Wait an hour.');
           var tmp_3 = response.ok;
@@ -15880,8 +16452,8 @@ protoOf($askCOROUTINE$).j7 = function () {
 };
 function $startTeamCOROUTINE$(shop, phone, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.h1j_1 = shop;
-  this.i1j_1 = phone;
+  this.b1l_1 = shop;
+  this.c1l_1 = phone;
 }
 protoOf($startTeamCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -15892,7 +16464,7 @@ protoOf($startTeamCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = ask('start', VOID, mapOf([to('shop', this.h1j_1), to('phone', this.i1j_1), to('currency', get_currency())]), this);
+          suspendResult = ask('start', VOID, mapOf([to('shop', this.b1l_1), to('phone', this.c1l_1), to('currency', get_currency())]), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -15917,9 +16489,9 @@ protoOf($startTeamCOROUTINE$).j7 = function () {
 };
 function $joinTeamCOROUTINE$(code, phone, currency, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.r1j_1 = code;
-  this.s1j_1 = phone;
-  this.t1j_1 = currency;
+  this.l1l_1 = code;
+  this.m1l_1 = phone;
+  this.n1l_1 = currency;
 }
 protoOf($joinTeamCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -15930,7 +16502,7 @@ protoOf($joinTeamCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = ask('join', VOID, mapOf([to('code', this.r1j_1), to('phone', this.s1j_1), to('currency', this.t1j_1)]), this);
+          suspendResult = ask('join', VOID, mapOf([to('code', this.l1l_1), to('phone', this.m1l_1), to('currency', this.n1l_1)]), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -15955,8 +16527,8 @@ protoOf($joinTeamCOROUTINE$).j7 = function () {
 };
 function $shopCurrencyCOROUTINE$(team, code, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.c1k_1 = team;
-  this.d1k_1 = code;
+  this.w1l_1 = team;
+  this.x1l_1 = code;
 }
 protoOf($shopCurrencyCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -15967,7 +16539,7 @@ protoOf($shopCurrencyCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = ask('set_currency', this.c1k_1.kt_1, mapOf_0(to('currency', this.d1k_1)), this);
+          suspendResult = ask('set_currency', this.w1l_1.vt_1, mapOf_0(to('currency', this.x1l_1)), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -15991,9 +16563,107 @@ protoOf($shopCurrencyCOROUTINE$).j7 = function () {
     }
    while (true);
 };
+function $offersCOROUTINE$(team, resultContinuation) {
+  CoroutineImpl.call(this, resultContinuation);
+  this.g1m_1 = team;
+}
+protoOf($offersCOROUTINE$).j7 = function () {
+  var suspendResult = this.d7_1;
+  $sm: do
+    try {
+      var tmp = this.b7_1;
+      switch (tmp) {
+        case 0:
+          this.c7_1 = 2;
+          this.b7_1 = 1;
+          suspendResult = ask('plans_offered', this.g1m_1.vt_1, VOID, this);
+          if (suspendResult === get_COROUTINE_SUSPENDED()) {
+            return suspendResult;
+          }
+
+          continue $sm;
+        case 1:
+          var answer = suspendResult;
+          var tmp_0 = answer.plans;
+          var this_0 = (!(tmp_0 == null) ? isArray(tmp_0) : false) ? tmp_0 : THROW_CCE();
+          var destination = ArrayList_init_$Create$(this_0.length);
+          var inductionVariable = 0;
+          var last = this_0.length;
+          while (inductionVariable < last) {
+            var item = this_0[inductionVariable];
+            inductionVariable = inductionVariable + 1 | 0;
+            var tmp_1 = item.title;
+            var tmp_2 = (!(tmp_1 == null) ? typeof tmp_1 === 'string' : false) ? tmp_1 : THROW_CCE();
+            var tmp_3 = item.price;
+            var tmp_4 = (!(tmp_3 == null) ? typeof tmp_3 === 'string' : false) ? tmp_3 : THROW_CCE();
+            var tmp_5 = item.free;
+            var tmp_6 = (!(tmp_5 == null) ? typeof tmp_5 === 'boolean' : false) ? tmp_5 : THROW_CCE();
+            var tmp_7 = item.privacy;
+            var tmp_8 = (!(tmp_7 == null) ? typeof tmp_7 === 'string' : false) ? tmp_7 : THROW_CCE();
+            var tmp_9 = item.support;
+            destination.f(new Offer(tmp_2, tmp_4, tmp_6, tmp_8, (!(tmp_9 == null) ? typeof tmp_9 === 'string' : false) ? tmp_9 : THROW_CCE()));
+          }
+
+          var plans = destination;
+          var tmp_10 = answer.how_to_pay;
+          var tmp_11 = (!(tmp_10 == null) ? typeof tmp_10 === 'string' : false) ? tmp_10 : THROW_CCE();
+          var tmp_12 = answer.contact;
+          return new Offers(plans, tmp_11, (!(tmp_12 == null) ? typeof tmp_12 === 'string' : false) ? tmp_12 : THROW_CCE());
+        case 2:
+          throw this.e7_1;
+      }
+    } catch ($p) {
+      var e = $p;
+      if (this.c7_1 === 2) {
+        throw e;
+      } else {
+        this.b7_1 = this.c7_1;
+        this.e7_1 = e;
+      }
+    }
+   while (true);
+};
+function $choosePlanCOROUTINE$(team, title, who, resultContinuation) {
+  CoroutineImpl.call(this, resultContinuation);
+  this.p1m_1 = team;
+  this.q1m_1 = title;
+  this.r1m_1 = who;
+}
+protoOf($choosePlanCOROUTINE$).j7 = function () {
+  var suspendResult = this.d7_1;
+  $sm: do
+    try {
+      var tmp = this.b7_1;
+      switch (tmp) {
+        case 0:
+          this.c7_1 = 2;
+          this.b7_1 = 1;
+          suspendResult = ask('choose_plan', this.p1m_1.vt_1, mapOf([to('plan', this.q1m_1), to('who', this.r1m_1)]), this);
+          if (suspendResult === get_COROUTINE_SUSPENDED()) {
+            return suspendResult;
+          }
+
+          continue $sm;
+        case 1:
+          var answer = suspendResult;
+          return ensureNotNull(rulesFrom(answer));
+        case 2:
+          throw this.e7_1;
+      }
+    } catch ($p) {
+      var e = $p;
+      if (this.c7_1 === 2) {
+        throw e;
+      } else {
+        this.b7_1 = this.c7_1;
+        this.e7_1 = e;
+      }
+    }
+   while (true);
+};
 function $inviteCodeCOROUTINE$(team, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.m1k_1 = team;
+  this.a1n_1 = team;
 }
 protoOf($inviteCodeCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -16004,7 +16674,7 @@ protoOf($inviteCodeCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = ask('invite', this.m1k_1.kt_1, VOID, this);
+          suspendResult = ask('invite', this.a1n_1.vt_1, VOID, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -16029,7 +16699,7 @@ protoOf($inviteCodeCOROUTINE$).j7 = function () {
 };
 function $recoveryCodeCOROUTINE$(team, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.v1k_1 = team;
+  this.j1n_1 = team;
 }
 protoOf($recoveryCodeCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -16040,7 +16710,7 @@ protoOf($recoveryCodeCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = ask('recovery', this.v1k_1.kt_1, VOID, this);
+          suspendResult = ask('recovery', this.j1n_1.vt_1, VOID, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -16065,7 +16735,7 @@ protoOf($recoveryCodeCOROUTINE$).j7 = function () {
 };
 function $recoveryAgeCOROUTINE$(team, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.e1l_1 = team;
+  this.s1n_1 = team;
 }
 protoOf($recoveryAgeCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -16076,7 +16746,7 @@ protoOf($recoveryAgeCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = ask('phones', this.e1l_1.kt_1, VOID, this);
+          suspendResult = ask('phones', this.s1n_1.vt_1, VOID, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -16101,8 +16771,8 @@ protoOf($recoveryAgeCOROUTINE$).j7 = function () {
 };
 function $removePhoneCOROUTINE$(team, id, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.n1l_1 = team;
-  this.o1l_1 = id;
+  this.b1o_1 = team;
+  this.c1o_1 = id;
 }
 protoOf($removePhoneCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -16113,7 +16783,7 @@ protoOf($removePhoneCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = ask('remove_phone', this.n1l_1.kt_1, mapOf_0(to('phone', this.o1l_1)), this);
+          suspendResult = ask('remove_phone', this.b1o_1.vt_1, mapOf_0(to('phone', this.c1o_1)), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -16137,7 +16807,7 @@ protoOf($removePhoneCOROUTINE$).j7 = function () {
 };
 function $teamPhonesCOROUTINE$(team, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.x1l_1 = team;
+  this.l1o_1 = team;
 }
 protoOf($teamPhonesCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -16148,7 +16818,7 @@ protoOf($teamPhonesCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = ask('phones', this.x1l_1.kt_1, VOID, this);
+          suspendResult = ask('phones', this.l1o_1.vt_1, VOID, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -16190,9 +16860,9 @@ protoOf($teamPhonesCOROUTINE$).j7 = function () {
 };
 function $erpnextCOROUTINE$(team, method, body, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.g1m_1 = team;
-  this.h1m_1 = method;
-  this.i1m_1 = body;
+  this.u1o_1 = team;
+  this.v1o_1 = method;
+  this.w1o_1 = body;
 }
 protoOf($erpnextCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -16203,7 +16873,7 @@ protoOf($erpnextCOROUTINE$).j7 = function () {
         case 0:
           this.c7_1 = 2;
           this.b7_1 = 1;
-          suspendResult = ask(this.h1m_1, this.g1m_1.kt_1, this.i1m_1, this);
+          suspendResult = ask(this.v1o_1, this.u1o_1.vt_1, this.w1o_1, this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }
@@ -16280,11 +16950,12 @@ protoOf($erpnextCOROUTINE$).j7 = function () {
     }
    while (true);
 };
-function $exchangeCOROUTINE$(team, cursor, out, resultContinuation) {
+function $exchangeCOROUTINE$(team, cursor, out, use, resultContinuation) {
   CoroutineImpl.call(this, resultContinuation);
-  this.r1m_1 = team;
-  this.s1m_1 = cursor;
-  this.t1m_1 = out;
+  this.f1p_1 = team;
+  this.g1p_1 = cursor;
+  this.h1p_1 = out;
+  this.i1p_1 = use;
 }
 protoOf($exchangeCOROUTINE$).j7 = function () {
   var suspendResult = this.d7_1;
@@ -16294,20 +16965,20 @@ protoOf($exchangeCOROUTINE$).j7 = function () {
       switch (tmp) {
         case 0:
           this.c7_1 = 2;
-          var this_0 = this.t1m_1;
+          var this_0 = this.h1p_1;
           var destination = ArrayList_init_$Create$(collectionSizeOrDefault(this_0, 10));
           var _iterator__ex2g4s = this_0.g();
           while (_iterator__ex2g4s.h()) {
             var item = _iterator__ex2g4s.i();
-            var tmp_0 = to('kind', item.ph_1.bh_1);
-            var tmp_1 = to('id', item.ph_1.ch_1);
-            var tmp0_elvis_lhs = item.qh_1;
-            destination.f(mapOf([tmp_0, tmp_1, to('rev', tmp0_elvis_lhs == null ? '0' : tmp0_elvis_lhs), to('change', item.rh_1), to('doc', item.sh_1)]));
+            var tmp_0 = to('kind', item.vh_1.hh_1);
+            var tmp_1 = to('id', item.vh_1.ih_1);
+            var tmp0_elvis_lhs = item.wh_1;
+            destination.f(mapOf([tmp_0, tmp_1, to('rev', tmp0_elvis_lhs == null ? '0' : tmp0_elvis_lhs), to('change', item.xh_1), to('doc', item.yh_1)]));
           }
 
           var changes = destination;
           this.b7_1 = 1;
-          suspendResult = ask('sync', this.r1m_1.kt_1, mapOf([to('cursor', this.s1m_1), to('changes', changes)]), this);
+          suspendResult = ask('sync', this.f1p_1.vt_1, mapOf([to('cursor', this.g1p_1), to('changes', changes), to('use', this.i1p_1)]), this);
           if (suspendResult === get_COROUTINE_SUSPENDED()) {
             return suspendResult;
           }

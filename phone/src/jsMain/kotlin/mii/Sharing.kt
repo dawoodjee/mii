@@ -42,7 +42,27 @@ suspend fun shopCurrency(team: Team, code: String): Rules = rulesFrom(ask("set_c
 
 /** Null from a server that is older than this app. */
 private fun rulesFrom(settings: dynamic): Rules? =
-    if (settings == null) null else Rules(settings.currency as String, settings.items == true, settings.stock == true)
+    if (settings == null) null else Rules(
+        settings.currency as String, settings.items == true, settings.stock == true,
+        Plan(settings.plan as String?, settings.ask == true, settings.waiting == true, settings.paid_until as String?, (settings.analysed ?: "Nothing") != "Nothing"),
+    )
+
+class Offer(val title: String, val price: String, val free: Boolean, val privacy: String, val support: String)
+
+class Offers(val plans: List<Offer>, val howToPay: String, val contact: String)
+
+suspend fun offers(team: Team): Offers {
+    val answer = ask("plans_offered", team.token)
+    val plans = (answer.plans as Array<dynamic>).map {
+        Offer(it.title as String, it.price as String, it.free as Boolean, it.privacy as String, it.support as String)
+    }
+    return Offers(plans, answer.how_to_pay as String, answer.contact as String)
+}
+
+suspend fun choosePlan(team: Team, title: String, who: String): Rules {
+    val answer = ask("choose_plan", team.token, mapOf("plan" to title, "who" to who))
+    return rulesFrom(answer)!!
+}
 
 suspend fun inviteCode(team: Team): String = ask("invite", team.token).code as String
 
@@ -98,9 +118,9 @@ suspend fun erpDisconnect(team: Team) = erpnext(team, "disconnect_erpnext")
 /** [forgetUsers] names the last time someone removed the users of this phone on the server, if ever. */
 class Answer(val accepted: Map<Key, String>, val records: List<Remote>, val cursor: String, val more: Boolean, val forgetUsers: String?, val rules: Rules?)
 
-suspend fun exchange(team: Team, cursor: String, out: List<Outgoing>): Answer {
+suspend fun exchange(team: Team, cursor: String, out: List<Outgoing>, use: Map<String, Any?>?): Answer {
     val changes = out.map { mapOf("kind" to it.key.kind, "id" to it.key.id, "rev" to (it.rev ?: "0"), "change" to it.change, "doc" to it.doc) }
-    val answer = ask("sync", team.token, mapOf("cursor" to cursor, "changes" to changes))
+    val answer = ask("sync", team.token, mapOf("cursor" to cursor, "changes" to changes, "use" to use))
     fun key(r: dynamic) = Key(r.kind as String, r.id as String)
     return Answer(
         (answer.accepted as Array<dynamic>).associate { key(it) to "${it.rev}" },

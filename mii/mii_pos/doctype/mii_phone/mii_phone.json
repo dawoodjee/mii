@@ -10,7 +10,9 @@
   "token_hash",
   "last_seen",
   "removed",
-  "forget_users"
+  "forget_users",
+  "device",
+  "app_version"
  ],
  "fields": [
   {
@@ -57,12 +59,24 @@
    "label": "Users to be removed since",
    "hidden": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "device",
+   "fieldtype": "Data",
+   "label": "Device",
+   "read_only": 1
+  },
+  {
+   "fieldname": "app_version",
+   "fieldtype": "Data",
+   "label": "Mii version",
+   "read_only": 1
   }
  ],
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 17:30:00.000000",
+ "modified": "2026-12-25 22:30:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Phone",

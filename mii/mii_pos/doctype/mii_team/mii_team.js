@@ -13,6 +13,13 @@ frappe.ui.form.on("Mii Team", {
 					<p>${__("On the phone, open Mii POS, then More, then Join with a code. The code works once, for 10 minutes. The phone then gets all the items and sales of this shop.")}</p>`,
 			});
 		});
+		if (frm.doc.plan && frm.doc.analysed !== "Everything") {
+			if (!frm.doc.paid_until) frm.set_intro(__("This shop chose {0} and has not paid yet. Nothing of it is analysed.", [frm.doc.plan]), "orange");
+			frm.add_custom_button(__("Record a payment"), () => frappe.prompt(
+				{ fieldname: "until", fieldtype: "Date", label: __("Paid until"), reqd: 1, default: frappe.datetime.add_months(frm.doc.paid_until || frappe.datetime.get_today(), 1) },
+				async ({ until }) => { await frappe.call({ method: "mii.plans.paid", args: { team: frm.doc.name, until } }); frm.reload_doc(); },
+				__("Record a payment")));
+		}
 		frm.add_custom_button(__("Delete data"), () => {
 			frappe.route_options = { team: frm.doc.name };
 			frappe.set_route("Form", "Mii Settings");

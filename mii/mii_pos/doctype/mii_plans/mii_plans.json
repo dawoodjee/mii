@@ -1,0 +1,58 @@
+{
+ "actions": [],
+ "creation": "2026-12-25 19:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "ask_shops",
+  "plans",
+  "how_to_pay",
+  "contact"
+ ],
+ "fields": [
+  {
+   "fieldname": "ask_shops",
+   "fieldtype": "Check",
+   "label": "Ask shops to choose a plan",
+   "default": "0",
+   "description": "Nothing of a shop is analysed before it has chosen. Off: nobody is asked and nothing is analysed."
+  },
+  {
+   "fieldname": "plans",
+   "fieldtype": "Table",
+   "label": "Plans",
+   "options": "Mii Plan",
+   "description": "The plan that analyses everything is the free one. A change here does not change what a shop already agreed to."
+  },
+  {
+   "fieldname": "how_to_pay",
+   "fieldtype": "Small Text",
+   "label": "How to pay",
+   "description": "Shown to a shop that chose a paid plan."
+  },
+  {
+   "fieldname": "contact",
+   "fieldtype": "Data",
+   "label": "Contact",
+   "description": "An email address or phone number for shops."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-25 22:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Mii POS",
+ "name": "Mii Plans",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1
+}

@@ -131,6 +131,23 @@ private suspend fun store(next: Shop, state: SyncState, more: List<Sql> = emptyL
 private var team: Team? = null
 private var rules = Rules()
 
+/** How often each part of the app was used since the last exchange. Only counted once the shop has agreed to it. */
+private val counts = mutableMapOf<String, Int>()
+/** What is on its way to the server. */
+private var counting = emptyMap<String, Int>()
+
+private fun note(what: String) {
+    if (team != null && rules.plan.counts) counts[what] = (counts[what] ?: 0) + 1
+}
+
+private fun use(): Map<String, Any?>? {
+    if (!rules.plan.counts) { counts.clear(); counting = emptyMap(); return null }
+    counting = counts.filterValues { it > 0 }
+    if (counting.isEmpty()) return null
+    val agent = window.navigator.userAgent
+    return mapOf("device" to (listOf("iPhone", "iPad", "Android").firstOrNull { it in agent } ?: "Other"), "version" to APP_VERSION, "counts" to counting)
+}
+
 private suspend fun setRules(new: Rules) {
     if (new == rules) return
     val rows = listOf("currency" to new.currency, "erpnext" to listOfNotNull("items".takeIf { new.items }, "stock".takeIf { new.stock }).joinToString(","))
@@ -155,13 +172,15 @@ private suspend fun share(): Boolean {
         out = changes
     }
     val answer = try {
-        exchange(team, sync.cursor, out)
+        exchange(team, sync.cursor, out, use())
     } catch (e: Refused) {
         if (e.reason == "removed") acted { leaveTeam(); render(); toast("No longer sharing ${team.shop}. Sales stay here.") }
         throw e
     }
     acted {
         if (mii.team != team) return@acted
+        for ((what, n) in counting) counts[what] = (counts[what] ?: 0) - n
+        counting = emptyMap()
         val old = shop
         val (next, state) = settle(shop, sync, answer.accepted, answer.records, answer.cursor, ::newId)
         store(next, state)
@@ -223,7 +242,7 @@ private suspend fun acted(block: suspend () -> Unit) {
 private fun act(block: suspend () -> Unit) {
     queue = queue.then {
         Promise<Any?> { done, _ ->
-            launch({ e -> toast(e.message ?: "That did not work"); done(null) }) { block(); done(null) }
+            launch({ e -> note("error"); toast(e.message ?: "That did not work"); done(null) }) { block(); done(null) }
         }
     }.then { it }
 }
@@ -339,7 +358,7 @@ private fun render() {
         Tab.More -> more()
     }
     root.el("nav", "tabs") {
-        for (t in Tab.entries) button(t.label, if (t == tab) "on" else "") { tab = t; reportDay = null; render() }.also {
+        for (t in Tab.entries) button(t.label, if (t == tab) "on" else "") { tab = t; reportDay = null; note(t.name); render() }.also {
             if (t == tab) it.setAttribute("aria-current", "page")
         }
     }
@@ -347,6 +366,7 @@ private fun render() {
         it.scrollLeft = at.first
         it.scrollTop = at.second
     }
+    if (rules.plan.ask) window.setTimeout({ askForPlan() }, 300) // whatever opens right after this comes first
 }
 
 private fun header(title: String, build: HTMLElement.() -> Unit = {}) = root.el("header") { el("h1", text = title); build() }
@@ -1035,7 +1055,7 @@ private fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerId
     }
     el("div", "row total") { el("span", text = "Total"); el("strong", text = formatMoney(sale.total)) }
     button("Send receipt", "pill strong wide") {
-        act { saveFile("receipt-$date-${time.take(5).replace(":", "h")}.pdf", "application/pdf", receipt(shop, sale, ::localDateTime)) }
+        act { note("receipt"); saveFile("receipt-$date-${time.take(5).replace(":", "h")}.pdf", "application/pdf", receipt(shop, sale, ::localDateTime)) }
     }
     button("Change payment method", "pill wide") {
         askMethod(sale, null, "What should it be?") { m, _ -> act { save(shop.changeMethod(sale.id, m.id)); render(); toast("Changed to ${m.label}") } }
@@ -1099,6 +1119,52 @@ private fun more() {
     }
 }
 
+/** Asks once a day at most, and never while someone is in the middle of something. */
+private fun askForPlan() {
+    val today = localDateTime(Date.now().toLong()).first
+    if (!rules.plan.ask || user == null || team == null || window.navigator.onLine != true || document.querySelector(".sheet") != null) return
+    if (window.localStorage["mii-plan"] == today || shop.openSales.any { it.customerId == customerId }) return
+    window.localStorage["mii-plan"] = today
+    choosePlan()
+}
+
+/** Says plainly what a free shop gives, and what a paying one keeps to itself. */
+private fun choosePlan(): Unit = sheet("Privacy and support") { close ->
+    val team = team ?: return@sheet
+    el("p", text = "Mii is free if we may analyse what your shop shares. If you'd rather keep that private, you pay for it.")
+    val place = el("div", "plans") { el("p", "note", "Loading.") }
+    launch({ place.textContent = ""; place.el("p", "note", it.message ?: "That did not work") }) {
+        val offers = offers(team)
+        place.textContent = ""
+        for (o in offers.plans) place.el("section") {
+            setAttribute("aria-label", o.title)
+            el("div", "row") { el("h3", text = o.title); if (o.price.isNotEmpty()) el("b", text = o.price) }
+            el("p", text = o.privacy)
+            el("p", "note", o.support)
+            if (o.title == rules.plan.name && !rules.plan.ask) el("p", "note", "Your plan")
+            else button(if (o.free) "Agree and use for free" else "Choose ${o.title}", "pill wide") {
+                act {
+                    setRules(choosePlan(team, o.title, user?.name ?: ""))
+                    close()
+                    render()
+                    if (o.free) toast("Thank you. You can change this in More.") else howToPay(o, offers)
+                }
+            }
+        }
+        if (offers.plans.all { it.free }) place.el("p", "note", "The private plans have no price yet." + if (offers.contact.isEmpty()) "" else " Write to ${offers.contact}.")
+        place.el("p", "note", "We use it to improve Mii and to learn how shops sell. Tell your customers if you agree to their names being used. You can change your plan at any time, or stop sharing.")
+        place.el("a", "link", "Privacy page") { setAttribute("href", "/privacy"); setAttribute("target", "_blank") }
+    }
+    button("Not now", "link wide") { close() }
+}
+
+private fun howToPay(o: Offer, offers: Offers) = sheet("${o.title}: ${o.price}") { close ->
+    el("p", text = offers.howToPay.ifEmpty { "We will tell you how to pay." })
+    if (offers.contact.isNotEmpty()) el("p", text = "Questions: ${offers.contact}")
+    el("p", "note", "Nothing of your shop is analysed from now on, also while your payment is on its way.")
+    submit("OK") { close() }
+}
+
 private fun chooseCurrency() = sheet("Currency") { close ->
     el("div", "list") {
         for (c in CURRENCIES) button("", "item") {
@@ -1156,6 +1222,24 @@ private fun Element.sharing() {
         safety.hidden = false
         safety.el("span", text = if (age == null) "If you lose this phone, a recovery code brings your shop back." else "Recovery code made ${agoText(age)}.")
         safety.button(if (age == null) "Get the code" else "Make a new one", "pill") { if (age == null) recovery() else renewRecovery() }
+    }
+    if (rules.plan.name != null || rules.plan.ask) {
+        val plan = rules.plan
+        el("h2", text = "Privacy and support")
+        el("div", "list") {
+            button("", "item") { choosePlan() }.apply {
+                el("span", "name") {
+                    el("b", text = plan.name ?: "Choose a plan")
+                    el("small", text = when {
+                        plan.name == null -> "Nothing is analysed until you choose."
+                        plan.ask -> "Paid until ${plan.until}. Nothing is analysed now."
+                        plan.waiting -> "Waiting for your payment. Nothing is analysed."
+                        plan.until != null -> "Paid until ${plan.until}"
+                        else -> "Tap to see what we do with your data."
+                    })
+                }
+            }
+        }
     }
     el("h2", text = "ERPNext")
     val place = el("section", "erp") { setAttribute("aria-label", "ERPNext"); el("p", "note", "Connecting.") }
@@ -1380,6 +1464,7 @@ private fun pdfReport() = sheet("Sales report") { close ->
     val choices = listOf("Today" to today, "Last 7 days" to startOfDay(today, -6), "All sales" to 0L)
     for ((label, from) in if (shown == null) choices else listOf(dayName(shown) to shown) + choices) button(label, "pill wide") {
         act {
+            note("pdf")
             val now = stamp()
             val date = localDateTime(now.at).first
             val period = when (from) {

@@ -1,0 +1,60 @@
+{
+ "actions": [],
+ "creation": "2026-12-25 19:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "price",
+  "analysed",
+  "support"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Plan",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "price",
+   "fieldtype": "Data",
+   "label": "Price",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "As shops see it, like \"K50 a month\". A paid plan is only offered once it has a price."
+  },
+  {
+   "fieldname": "analysed",
+   "fieldtype": "Select",
+   "label": "What is analysed",
+   "options": "Everything\nEverything but names\nNothing",
+   "default": "Everything",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "support",
+   "fieldtype": "Small Text",
+   "label": "Support",
+   "in_list_view": 1,
+   "columns": 4
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-25 22:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Mii POS",
+ "name": "Mii Plan",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

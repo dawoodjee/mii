@@ -11,7 +11,15 @@ const addPhone = (team, name) => {
 };
 const phonesOf = (team) => [...phones.values()].filter((p) => p.team === team && !p.removed);
 
-const settings = (team) => ({ currency: team.currency, items: false, stock: false });
+// A shop named "Plans" has to choose a plan, as on a site where that is on.
+const plans = [
+  { title: 'Free', price: '', free: true, privacy: 'We analyse all you share: sales, items, prices, the names of customers and staff, and how you use the app.', support: 'Help by email, when we have time.' },
+  { title: 'Private', price: 'K100 a month', free: false, privacy: 'We analyse nothing. We only store your data so that your phones can share it.', support: 'Help by email or WhatsApp within one working day.' },
+];
+const settings = (team) => ({
+  currency: team.currency, items: false, stock: false, plan: team.plan ?? null, ask: team.name === 'Plans' && !team.plan,
+  waiting: team.plan === 'Private', analysed: team.plan === 'Free' ? 'Everything' : 'Nothing',
+});
 
 const open = {
   start: ({ shop, phone, currency = 'ZMW' }) => {
@@ -39,6 +47,8 @@ const forPhones = {
   }),
   remove_phone: (me, { phone }) => { const p = phonesOf(me.team).find((x) => x.id === phone); if (p) p.removed = true; return {}; },
   set_currency: (me, { currency }) => { me.team.currency = currency; return settings(me.team); },
+  plans_offered: () => ({ how_to_pay: 'Send it to 0977 000 000 with the name of your shop.', contact: 'help@example.com', plans }),
+  choose_plan: (me, { plan }) => { me.team.plan = plan; return settings(me.team); },
   erpnext_status: () => ({ connected: false }),
   sync: (me, { cursor, changes }) => {
     const { team } = me, accepted = [], refused = [];

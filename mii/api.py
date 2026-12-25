@@ -16,7 +16,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, convert_utc_to_system_timezone, now_datetime
 
-from mii import erpnext
+from mii import erpnext, plans
 
 KINDS = {"customer", "item", "sale", "opening", "move", "method"}
 MAX_CHANGES = 200
@@ -161,7 +161,23 @@ def set_currency(currency=None, **_):
 def _settings(team):
 	"""What all the phones of a shop have to know about it."""
 	link = frappe.db.get_value("Mii ERPNext", team, ["items", "warehouse"], as_dict=True) or frappe._dict()
-	return {"currency": frappe.db.get_value("Mii Team", team, "currency"), "items": bool(link.get("items")), "stock": bool(link.warehouse)}
+	return {"currency": frappe.db.get_value("Mii Team", team, "currency"), "items": bool(link.get("items")), "stock": bool(link.warehouse)} | plans.state(team)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def plans_offered(**_):
+	"""The plans to choose from, and the shop's own."""
+	return plans.offered() | {"now": plans.state(_me().team)}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def choose_plan(plan=None, who=None, **_):
+	me = _me()
+	if not plans.is_on() or not plans.choose(me.team, me.name, plan, _name(who, "your name")):
+		raise Refused("plan", "This plan is not offered any more")
+	return _settings(me.team)
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -192,7 +208,7 @@ def remove_phone(phone=None, **_):
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @answers
-def sync(cursor=0, changes=None, **_):
+def sync(cursor=0, changes=None, use=None, **_):
 	"""Takes in a phone's changes, and answers with what is new to it.
 
 	A change is accepted only if it started from the latest revision. Otherwise the answer has the latest version, and
@@ -233,6 +249,7 @@ def sync(cursor=0, changes=None, **_):
 
 	page = _records("team = %(team)s and rev > %(cursor)s order by rev limit %(limit)s", team=me.team, cursor=cursor, limit=PAGE)
 	more = len(page) == PAGE
+	plans.note_use(me, use)
 	news = {name: have[name] for name in refused if name in have} | page
 	frappe.db.sql("update `tabMii Phone` set last_seen = %s where name = %s", (now_datetime(), me.name))
 	return {
