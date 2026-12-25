@@ -169,6 +169,26 @@ class ShopTest {
         assertTrue(offsets.size > 8, "long reports run over several pages")
     }
 
+    @Test fun reportPutsPaidNextToUnpaidForEachSalesPerson() {
+        fun sale(id: String, owner: String, qty: Int, closed: Long, method: String, settled: Long? = null) =
+            Sale(id, "m", listOf(Line("COKE", "Coke", "Nos", 1000, qty)), closed - 1, owner, closed, method, settled)
+        val s = shop.copy(sales = listOf(
+            sale("a", "Adam", 1, 110, "c"), sale("b", "Mary", 2, 120, UNPAID), sale("c", "Mary", 3, 130, "c"),
+            sale("old", "Adam", 4, 50, UNPAID), sale("late", "Adam", 5, 60, "c", settled = 140),
+        ).associateBy { it.id })
+        val sold = s.sold(100, 200)
+        assertEquals(listOf(9000L, 2000L, 11000L), listOf(sold.paidTotal, sold.unpaidTotal, sold.total))
+        assertEquals(
+            listOf("Adam" to listOf(6000L, 0L), "Mary" to listOf(3000L, 2000L)),
+            sold.byPerson().map { (who, part) -> who to listOf(part.paidTotal, part.unpaidTotal) },
+        )
+        // Each sale is in exactly one day.
+        assertEquals(s.sales.keys, (s.sold(0, 100).all + sold.all).map { it.id }.toSet())
+        assertEquals(5, s.sold(0, 100).all.size + sold.all.size)
+        val pdf = salesReport(s, "Day", 100, at(300), 200) { "2026-12-25" to "10:00:00" }.decodeToString()
+        for (part in listOf("(Total \\(4\\))", "(K110)", "(Sold by Mary)", "(Unpaid K20)", "(Owed from other days \\(1\\))")) assertContains(pdf, part)
+    }
+
     @Test fun unpaidClosesTheSaleAndIsOwedUntilSettled() {
         var s = shop.change("m", "COKE", 2, at(1)).change(WALK_IN, "NSH", 1, at(2))
         assertFailsWith<IllegalArgumentException> { s.pay(s.openSale(WALK_IN)!!.id, UNPAID, 3) }

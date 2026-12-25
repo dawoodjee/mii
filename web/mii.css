@@ -89,6 +89,9 @@ th { color: var(--quiet); font-weight: 400; font-size: 13px; }
 th, td { text-align: right; padding: 9px 0 9px 8px; border-bottom: 1px solid var(--line); }
 th:first-child, td:first-child { text-align: left; padding-left: 0; }
 
+.sum td { font-weight: 600; } .who th { color: var(--ink); font-weight: 600; font-size: 15px; padding-top: 16px; }
+.sales td { vertical-align: top; } .sales td:first-child { width: 100%; }
+.sale { display: block; width: 100%; min-height: 44px; margin: -9px 0; padding: 9px 0; text-align: left; } .sale b { font-weight: 600; display: block; } .sale small { display: block; }
 .center { flex: 1; overflow-y: auto; width: 100%; max-width: 340px; margin: auto; padding: 24px; display: flex; flex-direction: column; justify-content: safe center; gap: 16px; text-align: center; }
 .center > * { flex: none; }
 .center .pills { justify-content: center; }

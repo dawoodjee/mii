@@ -487,6 +487,11 @@ private fun sell() {
             if (groups.isEmpty()) el("div", "empty") {
                 el("p", text = "Add your menu to start selling.")
                 button("Add item", "pill strong") { tab = Tab.Items; render(); editItem(null) }
+                if (team == null) {
+                    el("p")
+                    el("p", text = "Does another phone already sell for this shop?")
+                    button("Join with a code") { joinSharing() }
+                }
             }
             if (shown != null) shop.activeItems.filter { it.group == shown }.forEach { tile(it) }
             else for ((g, best) in shop.popular(startOfToday())) {
@@ -845,30 +850,52 @@ private fun report() {
             el("span", text = "Earlier sales are not in a backup yet.")
             button("Save backup", "pill") { act { backup() } }
         }
-        val paid = shop.paidSince(day, startOfDay(day, 1))
+        val sold = shop.sold(day, startOfDay(day, 1))
         val open = shop.openSales
-        val unpaid = shop.unpaidSales
+        val earlier = if (isToday) shop.unpaidSales - sold.unpaid.toSet() else emptyList()
         el("div", "cards") {
-            el("div") { el("small", text = if (isToday) "Paid today" else "Paid"); el("strong", text = formatMoney(paid.sumOf { it.total })); el("small", text = sales(paid.size)) }
-            if (!isToday) return@el
-            el("div") { el("small", text = "Unpaid"); el("strong", text = formatMoney(unpaid.sumOf { it.total })); el("small", text = sales(unpaid.size)) }
-            el("div") { el("small", text = "Still open"); el("strong", text = formatMoney(open.sumOf { it.total })); el("small", text = sales(open.size)) }
+            for ((title, list) in listOf("Paid" to sold.paid, "Unpaid" to sold.unpaid, "Total" to sold.all)) el("div") {
+                el("small", text = title)
+                el("strong", text = formatMoney(list.sumOf { it.total }))
+                el("small", text = sales(list.size))
+            }
         }
-        if (paid.isNotEmpty()) {
+        if (isToday && open.isNotEmpty()) el("p", "note", "Still open: ${sales(open.size)}, ${formatMoney(open.sumOf { it.total })}. They count once they are closed.")
+        val people = sold.byPerson()
+        if (people.isNotEmpty()) {
+            el("h2", text = "Sales people")
+            el("table") {
+                el("tr") { for (h in listOf("", "Paid", "Unpaid", "Total")) el("th", text = h) }
+                for ((who, part) in people) amounts(who, part.paidTotal, part.unpaidTotal, part.total)
+                if (people.size > 1) amounts("Total", sold.paidTotal, sold.unpaidTotal, sold.total).className = "sum"
+            }
+        }
+        if (sold.paid.isNotEmpty()) {
+            val methods = shop.paidByMethod(sold.paid)
             el("h2", text = "Paid by")
-            el("div", "list") {
-                for ((label, sum) in shop.paidByMethod(paid)) el("div", "item") {
-                    el("span", "name", label)
-                    el("span", "amount", formatMoney(sum))
+            el("table") {
+                for ((label, sum) in methods) amounts(label, sum)
+                if (methods.size > 1) amounts("Total", sold.paidTotal).className = "sum"
+            }
+        }
+        if (people.isNotEmpty()) {
+            el("h2", text = "Sales")
+            el("table", "sales") {
+                el("tr") { for (h in listOf("", "Paid", "Unpaid")) el("th", text = h) }
+                for ((who, part) in people) {
+                    if (people.size > 1) el("tr", "who") { el("th", text = who).setAttribute("colspan", "3") }
+                    for (s in part.all.sortedByDescending { it.paidAt ?: it.closedAt }) soldRow(s)
+                    amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal).className = "sum"
                 }
             }
+            el("p", "note", "Tap a paid sale to correct it or send a receipt, and an unpaid one when the money comes in.")
         }
-        if (isToday && unpaid.isNotEmpty()) {
-            el("h2", text = "Unpaid")
-            el("div", "list") {
-                for (s in unpaid) saleRow(s, localDateTime(s.closedAt!!).first) { settle(s) }
+        if (earlier.isNotEmpty()) {
+            el("h2", text = "Owed from earlier days")
+            el("table", "sales") {
+                for (s in earlier) soldRow(s, localDateTime(s.closedAt!!).first)
+                amounts("Total", 0, earlier.sumOf { it.total }).className = "sum"
             }
-            el("p", "note", "Tap a sale when the money comes in.")
         }
         if (isToday) {
             el("h2", text = "Stock")
@@ -883,22 +910,24 @@ private fun report() {
             }
             el("p", "note", "Sold counts from the last opening stock and includes open sales. Items you have not counted start at 0.")
         }
-        if (paid.isNotEmpty()) {
-            el("h2", text = if (isToday) "Sales today" else "Sales")
-            el("div", "list") {
-                for (s in paid) saleRow(s, localDateTime(s.paidAt!!).second.take(5) + " · " + shop.methodLabel(s)) { saleDetails(s) }
-            }
-            el("p", "note", "Tap a sale to correct it or send a receipt.")
-        }
     }
 }
 
-private fun Element.saleRow(s: Sale, note: String, action: () -> Unit) = button("", "item", action = action).apply {
-    el("span", "name") {
-        el("b", text = shop.customers[s.customerId]?.name ?: "")
-        el("small", text = note + " · " + s.lines.joinToString { "${it.qty} ${it.name}" })
+private fun Element.amounts(name: String, vararg sums: Money) = el("tr") {
+    el("td", text = name)
+    for (sum in sums) el("td", text = if (sum == 0L) "–" else formatMoney(sum))
+}
+
+/** A sale with its amount under Paid or under Unpaid. */
+private fun Element.soldRow(s: Sale, time: String = localDateTime(s.paidAt ?: s.closedAt!!).second.take(5)) = el("tr") {
+    el("td") {
+        button("", "sale") { if (s.isUnpaid) settle(s) else saleDetails(s) }.apply {
+            el("b", text = shop.customers[s.customerId]?.name ?: "")
+            el("small", text = listOf(time, if (s.isUnpaid) "" else shop.methodLabel(s), s.lines.joinToString { "${it.qty} ${it.name}" }).filter { it.isNotEmpty() }.joinToString(" · "))
+        }
     }
-    el("span", "amount", formatMoney(s.total))
+    el("td", text = if (s.isUnpaid) "" else formatMoney(s.total))
+    el("td", text = if (s.isUnpaid) formatMoney(s.total) else "")
 }
 
 private fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerId]?.name ?: "Sale") { close ->

@@ -94,9 +94,9 @@ test('stock and report follow the sales', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
   await expect(page.getByRole('status')).toContainText('Paid K18, Cash');
   await button(page, 'Report').click();
-  await expect(page.getByRole('row', { name: 'Coke' })).toHaveText('Coke24123');
-  await expect(page.locator('.cards')).toContainText('Paid todayK18');
-  await expect(page.locator('.item', { hasText: 'Cash' }).first()).toContainText('K18');
+  await expect(page.getByRole('row', { name: /^Coke/ })).toHaveText('Coke24123');
+  await expect(page.locator('.cards')).toHaveText('PaidK181 saleUnpaidK00 salesTotalK181 sale');
+  await expect(page.getByRole('row', { name: /^Cash/ })).toHaveText('CashK18');
 });
 
 test('makes a PDF of the sales with no internet', async ({ page, context }) => {
@@ -155,14 +155,14 @@ test('a sale can be closed unpaid, and settled later', async ({ page }) => {
   await expect(page.getByRole('status')).toContainText('Unpaid: K45.50, Mary');
   await expect(total(page)).toHaveCount(0);
   await button(page, 'Report').click();
-  await expect(page.locator('.cards')).toContainText('Paid todayK00 salesUnpaidK45.501 sale');
-  await page.locator('.item', { hasText: 'Mary' }).click();
+  await expect(page.locator('.cards')).toHaveText('PaidK00 salesUnpaidK45.501 saleTotalK45.501 sale');
+  await page.getByRole('button', { name: /^Mary/ }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: /^Unpaid/ })).toHaveCount(0);
   await button(page, 'Add payment method').click();
   await button(page, 'Save').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
   await expect(page.getByRole('status')).toContainText('Paid K45.50, Cash');
-  await expect(page.locator('.cards')).toContainText('Paid todayK45.501 saleUnpaidK00 sales');
+  await expect(page.locator('.cards')).toHaveText('PaidK45.501 saleUnpaidK00 salesTotalK45.501 sale');
   await page.screenshot({ path: 'test-results/report.png' });
 });
 
@@ -280,7 +280,7 @@ test('the report goes back a day, and asks for a backup of it', async ({ page })
   await expect(button(page, 'Save backup')).toHaveCount(0);
   await page.clock.setFixedTime(new Date('2026-12-26T00:30:00'));
   await button(page, 'Report').click();
-  await expect(page.locator('.cards')).toContainText('Paid todayK0');
+  await expect(page.locator('.cards')).toContainText('PaidK0');
   await page.screenshot({ path: 'test-results/remind.png' });
   await button(page, 'Day before').click();
   await expect(page.locator('.days')).toContainText('25 December');
@@ -320,7 +320,7 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);
-  await expect(page.locator('.version')).toHaveText('Mii POS 0.4.3');
+  await expect(page.locator('.version')).toHaveText('Mii POS 0.5.0');
 });
 
 test('the last sale\'s Undo is gone once the next sale starts', async ({ page }) => {
@@ -431,7 +431,7 @@ test('an iPhone is told to add the icon first, and a backup restores before anyo
 
 test('a full menu with photos and long names shows every name and price', async ({ page }) => {
   await start(page);
-  const photo = 'data:image/png;base64,' + (await readFile('web/mii-round-192.png')).toString('base64');
+  const photo = 'data:image/png;base64,' + (await readFile('web/mii-soft-192.png')).toString('base64');
   const item = Array.from({ length: 30 }, (_, i) => [`I${i}`, i % 3 ? `Village chicken and chips ${i}` : `Coke ${i}`, 'Food', 'Nos', 8500, i % 2 ? photo : '', 0]);
   const tables = { customer: [['walk-in', 'Walk-in', 0]], item, sale: [], sale_item: [], stock_opening: [], stock_move: [], pay_method: [] };
   await button(page, 'More').click();
@@ -575,4 +575,41 @@ test('the next field is always in sight above Save while typing', async ({ page 
     });
     expect(reachable, `field ${i + 2}`).toBe(true);
   }
+});
+
+test('the report puts paid and unpaid next to each other, with a sub-total for each sales person', async ({ page }) => {
+  await menu(page);
+  const sellAs = async (...taps) => { await button(page, 'Sell').click(); for (const name of taps) await tile(page, name).click(); await button(page, 'Pay').click(); };
+  await sellAs('Coke');
+  await button(page, 'Add payment method').click();
+  await button(page, 'Save').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
+  await button(page, 'More').click();
+  await button(page, 'Add user').click();
+  await page.getByLabel('Name').fill('Mary');
+  await unlock(page, '5678');
+  await button(page, 'Save').click();
+  await button(page, 'Lock').click();
+  await button(page, 'Mary').click();
+  await unlock(page, '5678');
+  await sellAs('Nshima');
+  await page.getByRole('dialog').getByRole('button', { name: /^Unpaid/ }).click();
+  await page.getByLabel('Name').fill('John');
+  await button(page, 'Continue').click();
+  await sellAs('Coke', 'Coke');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
+  await button(page, 'Report').click();
+  await expect(page.locator('.cards')).toHaveText('PaidK452 salesUnpaidK45.501 saleTotalK90.503 sales');
+  const rows = (name) => page.getByRole('row', { name });
+  await expect(rows(/^Mary K30/)).toHaveText('MaryK30K45.50K75.50');
+  await expect(rows(/^Adam K15/)).toHaveText('AdamK15–K15');
+  await expect(rows(/^Total K45 K45.50/)).toHaveText('TotalK45K45.50K90.50');
+  await expect(rows(/^Sub-total/)).toHaveText(['Sub-totalK30K45.50', 'Sub-totalK15–']);
+  expect(await page.evaluate(() => document.querySelector('main').scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/report.png', fullPage: true });
+  await page.evaluate(() => { navigator.canShare = undefined; });
+  await button(page, 'PDF sales report').click();
+  const [pdf] = await Promise.all([page.waitForEvent('download'), button(page, 'Today').click()]);
+  await pdf.saveAs('test-results/report.pdf');
+  expect(await readFile('test-results/report.pdf', 'latin1')).toContain('(Sold by Mary)');
 });

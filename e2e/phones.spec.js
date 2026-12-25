@@ -56,7 +56,7 @@ async function code(page) {
 }
 
 async function join(page, invite, name = 'Waiter') {
-  await button(page, 'More').click();
+  if (!(await button(page, 'Join with a code').isVisible())) await button(page, 'More').click();
   await button(page, 'Join with a code').click();
   await page.getByLabel('Code').fill(invite);
   await page.getByLabel('Name of this phone').fill(name);
@@ -100,7 +100,17 @@ test('a second phone gets the menu, and sales from both end up in both reports',
   for (const page of [till, waiter]) {
     await button(page, 'Report').click();
     await expect(page.locator('main')).toContainText('K60.50', { timeout: 15000 });
+    await expect(page.getByRole('row', { name: /^Mary K45.50/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /^Adam K15/ })).toBeVisible();
   }
+  // The report that is open follows the other phone by itself, unpaid sales included.
+  await button(waiter, 'Sell').click();
+  await tile(waiter, 'Coke').click();
+  await button(waiter, 'Pay').click();
+  await dialog(waiter).getByRole('button', { name: /^Unpaid/ }).click();
+  await waiter.getByLabel('Name').fill('John');
+  await button(waiter, 'Continue').click();
+  await expect(till.getByRole('row', { name: /^Mary K45.50 K15/ })).toBeVisible({ timeout: 15000 });
   await button(waiter, 'More').click();
   await expect(waiter.locator('main')).toContainText('Up to date');
   await expect(waiter.locator('main')).toContainText('Till');

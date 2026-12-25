@@ -11,7 +11,7 @@ await B('Items').click();
 for (const [n, price, g, q] of [['Coke 500ml', 15, 'Drinks', 48], ['Fanta 500ml', 15, 'Drinks', 48], ['Mosi', 25, 'Drinks', 60], ['Water 750ml', 8, 'Drinks', 72], ['Chicken & Chips', 85, 'Food', 40], ['T-bone', 120, 'Food', 25], ['Nshima & Bream', 95, 'Food', 30], ['Village chicken', 110, 'Food', 20], ['Beef burger', 75, 'Food', 30], ['Side salad', 30, 'Food', 40]]) {
   await B('Add item').click();
   await p.getByLabel('Item name').fill(n); await p.getByLabel('Selling price').fill('' + price); await p.getByLabel('Category').fill(g);
-  await p.getByLabel('Opening stock (optional)').fill('' + q); await p.getByLabel('Order price').fill('' + Math.round(price * .6));
+  await p.getByLabel('Opening stock (optional)').fill('' + q); await p.getByLabel('Order price (optional)').fill('' + Math.round(price * .6));
   await B('Save').click(); await D().waitFor({ state: 'detached' });
 }
 await B('More').click();

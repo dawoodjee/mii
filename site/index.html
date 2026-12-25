@@ -14,7 +14,7 @@
   .mii a.go:hover { background: #454d30; }
   .mii a.go:focus-visible { outline: 2px solid var(--strong); outline-offset: 3px; }
   .mii .hero { display: grid; justify-items: center; text-align: center; gap: 20px; padding-top: 56px; padding-bottom: 56px; }
-  .mii .logo { width: 150px; height: auto; color: var(--strong); }
+  .mii .logo { width: 230px; height: auto; }
   .mii .hero p { max-width: 34em; font-size: 19px; }
   .mii .hero small { color: var(--quiet); font-size: 14px; }
   .mii .screens { background: var(--side); border-block: 1px solid var(--line); padding: 56px 0; }
@@ -39,7 +39,7 @@
 <div class="mii">
   <main>
     <section class="in hero">
-      <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 252" role="img" aria-label="mii"><g fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"><path d="M22 230V126a42 42 0 0 1 84 0V230M106 126a42 42 0 0 1 84 0V230M258 88V230M326 88V230"/></g><g fill="currentColor"><circle cx="258" cy="27" r="26"/><circle cx="326" cy="27" r="26"/></g></svg>
+      <img class="logo" src="/pos/mii-logo.webp" alt="mii" width="720" height="400">
       <h1>The simple till for your restaurant</h1>
       <p>Tap what they ordered, choose how they paid, and the sale is done. It all runs on your phone, even with no internet.</p>
       <a class="go" href="/pos">Open Mii POS</a>
@@ -58,7 +58,7 @@
         </figure>
         <figure>
           <img src="/pos/shot-report.png" alt="The Report screen with today's sales, by payment method" width="780" height="1560" loading="lazy">
-          <figcaption><h3>See the day</h3><p>What came in, how it was paid, who still owes you and what is left in stock.</p></figcaption>
+          <figcaption><h3>See the day</h3><p>Paid and unpaid next to each other, for each person who sells, and what is left in stock.</p></figcaption>
         </figure>
       </div>
     </section>
@@ -71,7 +71,8 @@
         <div><h3>Receipts</h3><p>Tap a paid sale to send the customer a receipt.</p></div>
         <div><h3>Stock that counts itself</h3><p>Enter your opening stock once. Every sale takes from it.</p></div>
         <div><h3>A PIN for each person</h3><p>Everyone who sells signs in with their own four digits.</p></div>
-        <div><h3>Ready for ERPNext</h3><p>Backups hold your sales as ERPNext documents.</p></div>
+        <div><h3>Several phones, one shop</h3><p>Join them with a code. Each phone then sees the others' sales and the same stock.</p></div>
+        <div><h3>Sends sales to ERPNext</h3><p>Connect your own ERPNext and closed sales arrive there as Sales Invoices.</p></div>
       </div>
 
       <div class="start">

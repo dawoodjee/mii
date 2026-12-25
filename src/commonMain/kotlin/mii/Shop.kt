@@ -3,7 +3,7 @@ package mii
 /** Money is whole ngwee (1/100 kwacha), so totals never pick up rounding errors. */
 typealias Money = Long
 
-const val APP_VERSION = "0.4.3"
+const val APP_VERSION = "0.5.0"
 
 const val WALK_IN = "walk-in"
 
@@ -82,6 +82,22 @@ data class StockLine(val item: Item, val opening: Int, val sold: Int) {
 data class Stamp(val id: String, val at: Long, val user: String)
 
 /** Everything the till knows. Each action returns a new Shop and leaves this one untouched. */
+/**
+ * What was sold, with the paid and the unpaid sales next to each other. Every sale counts once: on the day its money came
+ * in, or while it is owed, on the day it was closed.
+ */
+data class Sold(val paid: List<Sale>, val unpaid: List<Sale>) {
+    val all: List<Sale> get() = paid + unpaid
+    val paidTotal: Money get() = paid.sumOf { it.total }
+    val unpaidTotal: Money get() = unpaid.sumOf { it.total }
+    val total: Money get() = paidTotal + unpaidTotal
+
+    /** Each sales person's part, the largest first. */
+    fun byPerson(): List<Pair<String, Sold>> = all.map { it.owner }.distinct()
+        .map { who -> who.ifEmpty { "No name" } to Sold(paid.filter { it.owner == who }, unpaid.filter { it.owner == who }) }
+        .sortedWith(compareBy({ -it.second.total }, { it.first }))
+}
+
 data class Shop(
     val customers: Map<String, Customer> = emptyMap(),
     val items: Map<String, Item> = emptyMap(),
@@ -299,6 +315,9 @@ data class Shop(
     /** Sales whose money came in since [from] and before [until]. */
     fun paidSince(from: Long, until: Long = Long.MAX_VALUE): List<Sale> =
         sales.values.filter { (it.paidAt ?: -1) in from..<until }.sortedByDescending { it.paidAt }
+
+    /** What was sold since [from] and before [until]. */
+    fun sold(from: Long, until: Long = Long.MAX_VALUE) = Sold(paidSince(from, until), unpaidSales.filter { it.closedAt!! in from..<until })
 
     /** Sales closed since [from] and before [until], paid or not. */
     fun closedSince(from: Long, until: Long = Long.MAX_VALUE): List<Sale> = sales.values.filter { (it.closedAt ?: -1) in from..<until }

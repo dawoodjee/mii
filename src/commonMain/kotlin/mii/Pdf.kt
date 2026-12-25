@@ -41,6 +41,24 @@ class Pdf {
         if (right.isNotEmpty()) show(width - margin - rightWidth, right, size, bold, quiet)
     }
 
+    /** A table row: a name that is cut short if needed, and amounts in columns at the right. */
+    fun row(name: String, vararg amounts: String, size: Int = 11, bold: Boolean = false, quiet: Boolean = false) {
+        val column = if (amounts.size > 2) 72.0 else 112.0
+        val height = size * 3 / 2 + 2
+        keep(height)
+        y -= height
+        val room = width - 2 * margin - amounts.size * column
+        var text = name
+        if (textWidth(text, size, bold) > room) {
+            while (text.isNotEmpty() && textWidth("$text...", size, bold) > room) text = text.dropLast(1)
+            text += "..."
+        }
+        show(margin.toDouble(), text, size, bold, quiet)
+        amounts.forEachIndexed { i, amount ->
+            show(width - margin - (amounts.size - 1 - i) * column - textWidth(amount, size, bold), amount, size, bold, quiet)
+        }
+    }
+
     /** Text over as many lines as it needs. */
     fun paragraph(text: String, size: Int = 11) {
         var line = ""
@@ -137,8 +155,9 @@ fun receipt(shop: Shop, sale: Sale, dateTime: (Long) -> Pair<String, String>): B
 fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, until: Long = Long.MAX_VALUE, dateTime: (Long) -> Pair<String, String>): ByteArray {
     fun moment(at: Long) = dateTime(at).let { (date, time) -> "$date ${time.take(5)}" }
     fun name(sale: Sale) = shop.customers[sale.customerId]?.name ?: "Customer"
-    val paid = shop.paidSince(from, until)
-    val unpaid = shop.unpaidSales
+    val sold = shop.sold(from, until)
+    val paid = sold.paid
+    val earlier = shop.unpaidSales - sold.unpaid.toSet()
     val open = shop.openSales.sortedBy { it.openedAt }
     val pdf = Pdf()
 
@@ -167,14 +186,24 @@ fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, until: Long 
     pdf.line(period, size = 13)
     pdf.line("Made ${moment(now.at)}" + if (now.user.isEmpty()) "" else " by ${now.user}", size = 11, quiet = true)
     pdf.gap(10)
-    pdf.line("Paid (${paid.size})", formatMoney(paid.sumOf { it.total }), size = 17, bold = true)
-    if (until != Long.MAX_VALUE) pdf.line("Owed and open now", size = 11, quiet = true)
-    pdf.line("Unpaid (${unpaid.size})", formatMoney(unpaid.sumOf { it.total }))
-    pdf.line("Still open (${open.size})", formatMoney(open.sumOf { it.total }))
+    pdf.line("Paid (${paid.size})", formatMoney(sold.paidTotal))
+    pdf.line("Unpaid (${sold.unpaid.size})", formatMoney(sold.unpaidTotal))
+    pdf.line("Total (${sold.all.size})", formatMoney(sold.total), size = 17, bold = true)
+    pdf.gap(4)
+    if (earlier.isNotEmpty()) pdf.line("Owed from other days (${earlier.size})", formatMoney(earlier.sumOf { it.total }), size = 11, quiet = true)
+    if (open.isNotEmpty()) pdf.line("Still open (${open.size})", formatMoney(open.sumOf { it.total }), size = 11, quiet = true)
+
+    if (sold.all.isNotEmpty()) {
+        heading("Sales people")
+        pdf.row("", "Paid", "Unpaid", "Total", quiet = true)
+        for ((who, part) in sold.byPerson()) pdf.row(who, formatMoney(part.paidTotal), formatMoney(part.unpaidTotal), formatMoney(part.total))
+        pdf.row("Total", formatMoney(sold.paidTotal), formatMoney(sold.unpaidTotal), formatMoney(sold.total), bold = true)
+    }
 
     if (paid.isNotEmpty()) {
         heading("Paid by")
         for ((label, sum) in shop.paidByMethod(paid)) pdf.line(label, formatMoney(sum))
+        pdf.line("Total", formatMoney(sold.paidTotal), bold = true)
     }
     val closed = shop.closedSince(from, until)
     if (closed.isNotEmpty()) {
@@ -184,8 +213,13 @@ fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, until: Long 
             .sortedByDescending { it.third }
             .forEach { (item, qty, amount) -> pdf.line("$qty x $item", formatMoney(amount)) }
     }
-    sales("Paid", paid) { "${moment(it.paidAt!!)} · ${shop.methodLabel(it)}" }
-    sales("Unpaid", unpaid) { "Closed ${moment(it.closedAt!!)}" }
+    for ((who, part) in sold.byPerson()) {
+        sales("Sold by $who", part.all.sortedBy { it.paidAt ?: it.closedAt }) {
+            if (it.isUnpaid) "${moment(it.closedAt!!)} · Unpaid" else "${moment(it.paidAt!!)} · ${shop.methodLabel(it)}"
+        }
+        pdf.row("Sub-total", "Paid " + formatMoney(part.paidTotal), "Unpaid " + formatMoney(part.unpaidTotal), bold = true)
+    }
+    sales("Owed from other days", earlier) { "Closed ${moment(it.closedAt!!)}" }
     sales("Still open", open) { "Since ${moment(it.openedAt)}" }
     pdf.gap(10)
     pdf.paragraph("Made with Mii POS. This is not a tax invoice.")
