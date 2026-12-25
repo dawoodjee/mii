@@ -33,16 +33,23 @@
   .mii .start a.go { background: #fff; color: #2b5c33; }
   .mii .start a.go:hover { background: #ecf2d4; }
   .mii .start a.go:focus-visible { outline-color: #fff; }
-  .mii footer { padding: 36px 0 44px; font-size: 14px; }
-  .mii footer .in { display: grid; grid-template-columns: auto 1fr auto; gap: 16px 28px; align-items: center; }
-  .mii footer img { width: 84px; height: auto; margin-left: -8px; }
-  .mii footer nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
-  .mii footer a { color: var(--strong); font-weight: 600; text-decoration: none; padding: 10px 0; }
-  .mii footer a:hover { text-decoration: underline; }
+  .mii footer { background: #1b3420; color: #ecf2d4; text-align: center; }
+  .mii .belt { position: relative; height: 92px; overflow: hidden; background: repeating-linear-gradient(90deg, #35483a 0 42px, #2f4134 42px 44px); border-block: 5px solid #1b3420; }
+  .mii .belt::before { content: ""; position: absolute; inset: 0 auto 0 50%; width: 2px; background: #ff6b57; box-shadow: 0 0 10px 2px rgba(255, 107, 87, .6); }
+  .mii .belt button { position: absolute; top: 5px; left: calc(50% - 36px); width: 72px; height: 72px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .mii .belt button:focus-visible { outline: 3px solid #ecf2d4; }
+  .mii .belt svg { display: block; width: 100%; height: 100%; }
+  .mii .belt svg:not(.on) { display: none; }
+  .mii .belt output { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mii footer .by { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 28px; padding: 20px 18px 0; font-size: 16px; }
+  .mii footer .by > * { padding: 10px 0; }
+  .mii footer a { color: inherit; text-underline-offset: 4px; }
+  .mii footer a:focus-visible { outline: 2px solid; outline-offset: 3px; }
+  .mii footer p { color: #a9c3a0; font-size: 13px; padding: 4px 24px 32px; }
   @media (max-width: 900px) {
     .mii .screens .in { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 20px; scrollbar-width: none; }
     .mii figure { flex: 0 0 min(270px, 74vw); scroll-snap-align: center; }
-    .mii .list, .mii .steps, .mii footer .in { grid-template-columns: 1fr; }
+    .mii .list, .mii .steps { grid-template-columns: 1fr; }
     .mii .hero { padding: 48px 0 56px; }
     .mii .start { padding: 48px 0; }
   }
@@ -103,10 +110,44 @@
     </section>
   </main>
   <footer>
-    <div class="in">
-      <img src="/pos/mii-moss.webp" alt="mii" width="720" height="400" loading="lazy">
-      <p>The retail and restaurant till on your phone.<br>New and still improving. It does not make tax invoices.</p>
-      <nav aria-label="Footer"><a href="/pos">Open Mii POS</a><a href="#start">Get started</a></nav>
+    <div class="belt">
+      <button type="button" aria-label="Scan the next item">
+        <svg class="on" data-price="15" viewBox="0 0 72 72" aria-hidden="true"><path d="M31 6h10v12c0 5 8 8 8 18v25a5 5 0 0 1-5 5H28a5 5 0 0 1-5-5V36c0-10 8-13 8-18z" fill="#7cc36d"/><path d="M23 38h26v15H23z" fill="#ecf2d4"/><path d="M30 4h12v6H30z" fill="#ffc94d"/></svg>
+        <svg data-price="28" viewBox="0 0 72 72" aria-hidden="true"><path d="M10 34c-6-14 8-20 26-20s32 6 26 20v22a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4z" fill="#d99a55"/><path d="M24 22l6 12M36 20l6 12M48 22l5 10" stroke="#f6d9a8" stroke-width="4" stroke-linecap="round"/></svg>
+        <svg data-price="8" viewBox="0 0 72 72" aria-hidden="true"><path d="M36 22c-8-8-24-4-24 14 0 16 11 28 19 28 2 0 3-1 5-1s3 1 5 1c8 0 19-12 19-28 0-18-16-22-24-14z" fill="#ff6b57"/><path d="M36 21c0-7 3-12 8-15" stroke="#ecf2d4" stroke-width="4" stroke-linecap="round" fill="none"/></svg>
+        <svg data-price="85" viewBox="0 0 72 72" aria-hidden="true"><path d="M10 26h52l-5 36a4 4 0 0 1-4 3H19a4 4 0 0 1-4-3z" fill="#ecf2d4"/><path d="M16 26c2-10 10-16 20-16s18 6 20 16z" fill="#ffc94d"/><path d="M12 40h48l-2 10H14z" fill="#4e9852"/></svg>
+      </button>
+      <output aria-label="Total"></output>
     </div>
+    <div class="by"><span>Version 0.5.2</span><a href="https://adam.dawoodjee.com" rel="noopener">Made by Adam Dawoodjee</a></div>
+    <p>New and still improving. It does not make tax invoices.</p>
   </footer>
+  <script>
+    // The belt in the footer: a tap scans the item, and the next one rolls in.
+    (() => {
+      const belt = document.querySelector('.mii .belt'), button = belt.querySelector('button'), items = [...button.children];
+      const still = matchMedia('(prefers-reduced-motion: reduce)');
+      let at = 0, total = 0, sound, busy = false;
+      const beep = () => {
+        sound ??= new AudioContext();
+        const note = sound.createOscillator(), volume = sound.createGain();
+        note.type = 'square'; note.frequency.value = 1175; volume.gain.value = .04;
+        note.connect(volume).connect(sound.destination);
+        note.start(); note.stop(sound.currentTime + .09);
+      };
+      const roll = (from, to, duration, easing) => still.matches ? null : button.animate([{ transform: `translateX(${from})` }, { transform: `translateX(${to})` }], { duration, easing, fill: 'forwards' }).finished;
+      button.addEventListener('click', async () => {
+        if (busy) return;
+        busy = true;
+        try { beep(); } catch { /* no sound here */ }
+        belt.querySelector('output').textContent = `K${total += +items[at].dataset.price}`;
+        await roll('0', '60vw', 700, 'ease-in');
+        items[at].classList.remove('on');
+        at = (at + 1) % items.length;
+        items[at].classList.add('on');
+        await roll('-60vw', '0', 900, 'cubic-bezier(.2,.7,.3,1)');
+        busy = false;
+      });
+    })();
+  </script>
 </div>
