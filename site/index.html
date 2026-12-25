@@ -13,15 +13,12 @@
   .mii a.go { display: inline-block; background: var(--strong); color: #fff; font-weight: 600; text-decoration: none; border-radius: 28px; padding: 15px 30px; }
   .mii a.go:hover { background: #326638; }
   .mii a.go:focus-visible { outline: 2px solid var(--strong); outline-offset: 3px; }
-  .mii .hero { background: radial-gradient(90% 110% at 80% 0%, #dcefd0 0%, rgba(236, 242, 212, .55) 45%, #fafcf7 100%); overflow: hidden; }
-  .mii .hero .in { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; align-items: center; padding-top: 64px; }
-  .mii .words { display: grid; gap: 22px; justify-items: start; padding-bottom: 64px; }
-  .mii .logo { width: 190px; height: auto; margin: 0 0 4px -19px; }
-  .mii .hero p { max-width: 26em; font-size: 20px; }
-  .mii .hero .phone { width: 300px; height: 470px; justify-self: center; align-self: end; overflow: hidden; border: 7px solid var(--ink); border-bottom: 0; border-radius: 40px 40px 0 0; box-shadow: 0 24px 60px rgba(61, 122, 67, .28); }
-  .mii .hero .phone img { width: 100%; height: auto; display: block; }
+  .mii .hero { background: radial-gradient(90% 110% at 80% 0%, #dcefd0, #ecf2d4 45%, #fafcf7); padding: 72px 0 80px; }
+  .mii .hero .in { display: grid; gap: 18px; justify-items: center; text-align: center; }
+  .mii .logo { width: min(480px, 82vw); height: auto; }
+  .mii .hero p { font-size: clamp(19px, 2.4vw, 24px); margin-bottom: 14px; }
   .mii .screens { background: var(--side); border-block: 1px solid var(--line); padding: 56px 0; }
-  .mii .screens .in { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+  .mii .screens .in { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
   .mii figure { display: grid; gap: 18px; align-content: start; justify-items: center; text-align: center; }
   .mii figure img { width: 100%; max-width: 270px; height: auto; border-radius: 28px; border: 6px solid var(--ink); display: block; }
   .mii figcaption { max-width: 270px; }
@@ -42,15 +39,11 @@
   .mii footer nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
   .mii footer a { color: var(--strong); font-weight: 600; text-decoration: none; padding: 10px 0; }
   .mii footer a:hover { text-decoration: underline; }
-  @media (max-width: 760px) {
+  @media (max-width: 900px) {
     .mii .screens .in { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 20px; scrollbar-width: none; }
     .mii figure { flex: 0 0 min(270px, 74vw); scroll-snap-align: center; }
-    .mii .list, .mii .steps, .mii .hero .in, .mii footer .in { grid-template-columns: 1fr; }
-    .mii .hero .in { gap: 40px; padding-top: 48px; }
-    .mii .words { justify-items: center; text-align: center; padding-bottom: 0; }
-    .mii .logo { margin-left: 0; }
-    .mii .hero p { font-size: 18px; }
-    .mii .hero .phone { width: 270px; height: 340px; }
+    .mii .list, .mii .steps, .mii footer .in { grid-template-columns: 1fr; }
+    .mii .hero { padding: 48px 0 56px; }
     .mii .start { padding: 48px 0; }
   }
 </style>
@@ -58,25 +51,26 @@
   <main>
     <section class="hero">
       <div class="in">
-        <div class="words">
-          <img class="logo" src="/pos/mii-moss.webp" alt="mii" width="720" height="400">
-          <h1>Your phone is the till</h1>
-          <p>For retail and restaurants. Tap what they buy, take the payment, done. Even offline.</p>
-          <a class="go" href="/pos">Open Mii POS</a>
-        </div>
-        <div class="phone"><img src="/pos/shot-sell.png" alt="The Sell screen with Mary's order of two chicken and chips and two Cokes" width="780" height="1560"></div>
+        <img class="logo" src="/pos/mii-moss.webp" alt="mii" width="720" height="400">
+        <h1>Your phone is the till</h1>
+        <p>For retail and restaurants. Even offline.</p>
+        <a class="go" href="/pos">Open Mii POS</a>
       </div>
     </section>
 
     <section class="screens" aria-label="Screens">
       <div class="in">
         <figure>
+          <img src="/pos/shot-sell.png" alt="The Sell screen with Mary's order of two chicken and chips and two Cokes" width="780" height="1560">
+          <figcaption><h3>Tap what they buy</h3><p>The total adds itself up.</p></figcaption>
+        </figure>
+        <figure>
           <img src="/pos/shot-pay.png" alt="The payment screen, with cash received and the change to give back" width="780" height="1560" loading="lazy">
           <figcaption><h3>Get paid your way</h3><p>Cash with change, mobile money, bank, or unpaid for now.</p></figcaption>
         </figure>
         <figure>
           <img src="/pos/shot-report.png" alt="The Report screen with today's paid and unpaid sales" width="780" height="1560" loading="lazy">
-          <figcaption><h3>Reports, done automatically</h3><p>Every sale adds itself: paid, unpaid and who sold it. Send the day as a PDF on WhatsApp.</p></figcaption>
+          <figcaption><h3>Automatic reports</h3><p>Paid, unpaid and who sold it, always ready to send as a PDF on WhatsApp.</p></figcaption>
         </figure>
         <figure>
           <img src="/pos/shot-stock.png" alt="The Stock screen with what is left of each item" width="780" height="1560" loading="lazy">
