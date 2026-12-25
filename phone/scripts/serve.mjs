@@ -17,10 +17,10 @@ createServer(async (req, res) => {
     return req.pipe(onward);
   }
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
-  const file = path === '/' ? 'site/index.html' : path === '/pos' ? 'site/opener.html' : path.endsWith('.html') ? '' : join('dist', path);
+  const file = path === '/' ? 'site/index.html' : path === '/pos' ? 'site/opener.html' : path === '/privacy' || path === '/support' ? `site${path}.html` : path.endsWith('.html') ? '' : join('dist', path);
   try {
     let body = await readFile(file);
-    if (path === '/') body = '<!doctype html><meta name="viewport" content="width=device-width">' + body;
+    if (file.startsWith('site/') && path !== '/pos') body = '<!doctype html><meta name="viewport" content="width=device-width">' + body;
     res.writeHead(200, { 'content-type': file.startsWith('site/') ? 'text/html; charset=utf-8' : types[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff' });
     res.end(body);
   } catch {

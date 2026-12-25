@@ -54,6 +54,10 @@ that a bench can install Mii without Java. The rest is the Frappe app:
 The phones do the joining of changes (see `phone/src/commonMain/kotlin/mii/Sync.kt`). The server only makes sure that a change
 started from the latest version, and refuses it otherwise.
 
+## Help
+
+[Support](https://mii.bantoo.app/support) and [privacy](https://mii.bantoo.app/privacy), or write to adam.dawoodjee+mii@gmail.com.
+
 ## Licence
 
 [GPL-3.0](license.txt), like ERPNext.
