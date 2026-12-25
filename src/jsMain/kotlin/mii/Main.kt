@@ -38,7 +38,7 @@ private suspend fun findUpdate() {
 private fun newVersion() {
     updateReady = true
     if (user == null && users.isNotEmpty()) return reload()
-    if (tab == Tab.More && document.querySelector(".sheet") == null) render()
+    if (tab == Tab.More) { if (document.querySelector(".sheet") == null) render() else stale = true }
     toast("New version ready", "Update now") { reload() }
 }
 
