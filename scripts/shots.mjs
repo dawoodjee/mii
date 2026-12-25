@@ -33,4 +33,12 @@ await B('Pay').click(); await p.getByLabel('Cash received').fill('250'); await p
 await p.screenshot({ path: 'site/shot-pay.png' });
 await B('Close').click(); await B('Report').click(); await p.clock.runFor(20000);
 await p.screenshot({ path: 'site/shot-report.png' });
+await B('Stock').click();
+await p.screenshot({ path: 'site/shot-stock.png' });
+// The picture that chats show for a link to the page.
+const s = await b.newPage({ baseURL: 'http://localhost:4173', viewport: { width: 1200, height: 630 } });
+await s.goto('/');
+await s.setContent(`<body style="margin:0;height:630px;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;color:#263024;background:radial-gradient(90% 110% at 80% 0%,#dcefd0,#ecf2d4 45%,#fafcf7);font:32px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+<img src="/pos/mii-moss.webp" width="540"><b style="font-size:60px;letter-spacing:-.02em">Your phone is the till</b><span style="color:#5a6656">For retail and restaurants. Even offline.</span>`, { waitUntil: 'load' });
+await s.screenshot({ path: 'site/share.png' });
 await b.close();

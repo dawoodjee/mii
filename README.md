@@ -1,6 +1,6 @@
 # Mii POS
 
-A simple till for a restaurant, written in Kotlin. It runs in the browser, installs on Android and iOS, works with no
+A simple till for shops and restaurants, written in Kotlin. It runs in the browser, installs on Android and iOS, works with no
 internet, and keeps its data in SQLite on the phone.
 
 - `src/commonMain`: the rules (sales, stock, storage, ERPNext format). No browser code, so native apps can reuse it.
