@@ -15378,7 +15378,7 @@ function choosePlan$lambda($this$sheet, close) {
     tmp = tmp0_elvis_lhs;
   }
   var team = tmp;
-  el($this$sheet, 'p', VOID, "Mii is free if we may analyse what your shop shares. If you'd rather keep that private, you pay for it.");
+  el($this$sheet, 'p', VOID, 'On the free plan we analyse what your shop shares. Paid plans limit that or stop it.');
   var place = el($this$sheet, 'div', 'plans', VOID, choosePlan$lambda$lambda);
   var tmp_0 = choosePlan$lambda$lambda_0(place);
   launch(tmp_0, choosePlan$lambda$slambda_0(team, place, close, null));
@@ -15457,7 +15457,7 @@ protoOf(choosePlan$lambda$slambda$lambda$lambda$slambda).j7 = function () {
           this.o1f_1();
           render();
           if (this.n1f_1.fr_1) {
-            toast('Thank you. You can change this in More.');
+            toast('You can change this in More');
           } else {
             howToPay(this.n1f_1, this.p1f_1);
           }
@@ -15601,15 +15601,7 @@ protoOf(choosePlan$lambda$slambda).j7 = function () {
             }
           }
 
-          var tmp_3;
-          var this_2 = offers_0.d1g_1;
-          if (charSequenceLength(this_2) === 0) {
-            tmp_3 = '';
-          } else {
-            tmp_3 = ' To stop without paying, write to ' + offers_0.d1g_1 + '.';
-          }
-
-          el(this.z1f_1, 'p', 'note', 'We use it to improve Mii and to learn how shops sell. Tell your customers if you agree to their names being used. You can change your plan at any time.' + tmp_3);
+          el(this.z1f_1, 'p', 'note', 'We use it to improve Mii and to learn how shops sell. Tell your customers and staff if their names are included. The free plan always includes this. To end it, choose another plan or stop sharing.');
           el(this.z1f_1, 'a', 'link', 'Privacy page', choosePlan$lambda$slambda$lambda_0);
           return Unit_instance;
         case 2:

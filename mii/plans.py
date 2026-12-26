@@ -133,8 +133,9 @@ def paid(team: str, until: str | None = None):
 
 
 def analysed(with_names=False):
-	"""The shops that may be analysed now, by id."""
-	shops = frappe.get_all("Mii Team", {"removed": 0, "plan": ("is", "set")}, ["name", "team_name", "currency", "creation"])
+	"""The shops that may be analysed now, by id. Once its last phone stops sharing, a shop is not analysed any more."""
+	sharing = frappe.get_all("Mii Phone", {"removed": 0}, pluck="team", distinct=True, order_by=None)
+	shops = frappe.get_all("Mii Team", {"removed": 0, "plan": ("is", "set"), "name": ("in", sharing or [""])}, ["name", "team_name", "currency", "creation"])
 	allowed = {EVERYTHING} if with_names else {EVERYTHING, NO_NAMES}
 	return {s.name: s for s in shops if state(s.name)["analysed"] in allowed}
 

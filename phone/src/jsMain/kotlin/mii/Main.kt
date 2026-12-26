@@ -1341,7 +1341,7 @@ private fun askForPlan() {
 /** Says plainly what a free shop gives, and what a paying one keeps to itself. */
 private fun choosePlan(): Unit = sheet("Privacy and support") { close ->
     val team = team ?: return@sheet
-    el("p", text = "Mii is free if we may analyse what your shop shares. If you'd rather keep that private, you pay for it.")
+    el("p", text = "On the free plan we analyse what your shop shares. Paid plans limit that or stop it.")
     val place = el("div", "plans") { el("p", "note", "Loading.") }
     launch({ place.textContent = ""; place.el("p", "note", it.message ?: "That did not work") }) {
         val offers = offers(team)
@@ -1357,14 +1357,14 @@ private fun choosePlan(): Unit = sheet("Privacy and support") { close ->
                     setRules(choosePlan(team, o.title, user?.name ?: ""))
                     close()
                     render()
-                    if (o.free) toast("Thank you. You can change this in More.") else howToPay(o, offers)
+                    if (o.free) toast("You can change this in More") else howToPay(o, offers)
                 }
             }
         }
         if (offers.left == 0) place.el("p", "note", "All founder places are taken, so the private plans are not on offer now." + if (offers.contact.isEmpty()) "" else " Write to ${offers.contact} to be told when they are back.")
         else if (offers.left != null) place.el("p", "note", "Founder places left: ${offers.left}. A place is yours once your payment is in.")
         else if (offers.plans.all { it.free }) place.el("p", "note", "The private plans have no price yet." + if (offers.contact.isEmpty()) "" else " Write to ${offers.contact}.")
-        place.el("p", "note", "We use it to improve Mii and to learn how shops sell. Tell your customers if you agree to their names being used. You can change your plan at any time." + if (offers.contact.isEmpty()) "" else " To stop without paying, write to ${offers.contact}.")
+        place.el("p", "note", "We use it to improve Mii and to learn how shops sell. Tell your customers and staff if their names are included. The free plan always includes this. To end it, choose another plan or stop sharing.")
         place.el("a", "link", "Privacy page") { setAttribute("href", "/privacy"); setAttribute("target", "_blank") }
     }
     button("Not now", "link wide") { close() }

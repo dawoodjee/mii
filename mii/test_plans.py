@@ -87,6 +87,13 @@ class TestPlans(unittest.TestCase):
 		settings = self.settings()
 		self.assertEqual((settings["ask"], settings["waiting"], settings["paid_until"]), (False, False, None))
 
+	def test_a_free_shop_is_analysed_until_it_stops_sharing(self):
+		self.choose("Free")
+		self.assertEqual(self.found(), {"shops", "items", "customers"})
+		phone = frappe.db.get_value("Mii Phone", {"team": self.team})
+		as_phone(self.token, api.remove_phone, phone=phone)
+		self.assertEqual(self.found(), set())
+
 	def test_the_founder_places_run_out(self):
 		def offered(token):
 			offers = as_phone(token, api.plans_offered)
