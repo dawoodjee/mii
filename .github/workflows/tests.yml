@@ -8,6 +8,18 @@ permissions:
   contents: read
 
 jobs:
+  style:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - run: pipx run ruff check mii
+      - run: git clone --depth 1 https://github.com/frappe/semgrep-rules /tmp/rules
+      # The phones are guests with a token of their own; see the top of mii/api.py. Tests save on purpose.
+      - run: pipx run semgrep scan --error --metrics=off --config /tmp/rules/rules --exclude-rule tmp.rules.rules.security.guest-whitelisted-method --exclude 'test_*.py' --exclude phone_app mii
+
   phone:
     runs-on: ubuntu-latest
     timeout-minutes: 30

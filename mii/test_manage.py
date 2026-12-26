@@ -40,7 +40,7 @@ class TestManage(IntegrationTestCase):
 		return manage.preview(self.team, *self.how(sales, how))
 
 	def how(self, sales, how):
-		more = [how.pop(name, 0) for name in ("with_sales", "users", "phones")]
+		more = [how.pop("with_sales", 0), how.pop("users", 0), how.pop("phones", None)]
 		return ({"sale": sales or {}, **how}, manage.shop_data(self.team)["upto"], *more)
 
 	def test_one_record_deleted_in_the_list_leaves_the_phones_too(self):

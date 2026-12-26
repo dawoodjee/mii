@@ -13,3 +13,11 @@ build-backend = "flit_core.buildapi"
 
 [tool.bench.frappe-dependencies]
 frappe = ">=16.0.0,<17.0.0"
+
+[tool.ruff]
+line-length = 180
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["F", "E", "W", "I", "UP", "B"]
+ignore = ["W191", "E101", "E501"]  # tabs and long lines, as in Frappe

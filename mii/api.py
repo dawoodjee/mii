@@ -1,7 +1,8 @@
 """What a phone running Mii POS can ask the server.
 
 Phones are not Frappe users. Each one gets its own token when it starts or joins a team, and sends it with every
-request. Only a hash of the token is kept here.
+request. Only a hash of the token is kept here. That is why these methods are open to guests: each one asks `_me()` first, except
+`start`, which only makes something new, and `join`, which needs a code. Both are limited in how often they answer.
 """
 
 import hashlib
@@ -84,7 +85,7 @@ def _me():
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=10, seconds=3600)
 @answers
-def start(shop=None, phone=None, currency=None, **_):
+def start(shop: str | None = None, phone: str | None = None, currency: str | None = None, **_):
 	"""Makes a new team, with this phone as its first."""
 	team = frappe.get_doc({"doctype": "Mii Team", "team_name": _name(shop, "the shop's name"), "currency": _currency(currency or "ZMW")})
 	team.insert(ignore_permissions=True)
@@ -121,7 +122,7 @@ def recovery(**_):
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=20, seconds=3600)
 @answers
-def join(code=None, phone=None, currency=None, **_):
+def join(code: str | int | None = None, phone: str | None = None, currency: str | None = None, **_):
 	"""Lets a phone in. One that brings its own sales also says what currency they are in."""
 	phone = _name(phone, "a name for this phone")
 	code = "".join(c for c in str(code or "").upper() if c.isalnum())
@@ -147,7 +148,7 @@ def _currency(code):
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @answers
-def set_currency(currency=None, **_):
+def set_currency(currency: str | None = None, **_):
 	"""Only for a shop without sales, because their amounts would then mean something else."""
 	team = _me().team
 	if frappe.db.exists("Mii ERPNext", team):
@@ -173,7 +174,7 @@ def plans_offered(**_):
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @answers
-def choose_plan(plan=None, who=None, **_):
+def choose_plan(plan: str | None = None, who: str | None = None, **_):
 	me = _me()
 	if not plans.is_on() or not plans.choose(me.team, me.name, plan, _name(who, "your name")):
 		raise Refused("plan", "This plan is not offered any more")
@@ -197,7 +198,7 @@ def _seconds_ago(at):
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @answers
-def remove_phone(phone=None, **_):
+def remove_phone(phone: str | None = None, **_):
 	"""Cuts off a phone of the same team, or this one."""
 	me = _me()
 	if not frappe.db.exists("Mii Phone", {"name": str(phone or ""), "team": me.team}):
@@ -208,7 +209,7 @@ def remove_phone(phone=None, **_):
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @answers
-def sync(cursor=0, changes=None, use=None, **_):
+def sync(cursor: int | str = 0, changes: list | str | None = None, use: dict | None = None, **_):
 	"""Takes in a phone's changes, and answers with what is new to it.
 
 	A change is accepted only if it started from the latest revision. Otherwise the answer has the latest version, and
@@ -293,7 +294,7 @@ def _erpnext_status(team):
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=20, seconds=3600)
 @answers
-def connect_erpnext(url=None, key=None, secret=None, company=None, zone=None, **_):
+def connect_erpnext(url: str | None = None, key: str | None = None, secret: str | None = None, company: str | None = None, zone: str | None = None, **_):
 	"""Connects the shop to its own ERPNext. With several companies there and none named, answers with their names."""
 	me = _me()
 	key, secret = (v.strip() if isinstance(v, str) else "" for v in (key, secret))
@@ -323,7 +324,7 @@ def link_erpnext(team, company, currency, **how):
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @answers
-def use_erpnext(items=None, price_list=None, stock=None, warehouse=None, **_):
+def use_erpnext(items: bool | int | None = None, price_list: str | None = None, stock: bool | int | None = None, warehouse: str | None = None, **_):
 	"""Turns on or off that ERPNext decides the items and prices, or that sales come out of its stock.
 
 	With several price lists or warehouses there and none named, answers with their names.
@@ -425,7 +426,8 @@ def take_again(team, sale, seq):
 
 def _begin():
 	if not frappe.in_test:
-		frappe.db.commit()
+		# Whoever waited for the lock has to see what the other one saved, which takes a new transaction.
+		frappe.db.commit()  # nosemgrep
 	frappe.db.savepoint("mii_request")
 
 
@@ -453,7 +455,10 @@ def _record_name(team, kind, id):
 
 
 def _records(where, **values):
-	rows = frappe.db.sql(f"select name, kind, record_id, rev, data, applied from `tabMii Record` where {where}", values, as_dict=True)
+	# [where] is always written in this file. What a phone sent is only ever in [values].
+	rows = frappe.db.sql(  # nosemgrep
+		f"select name, kind, record_id, rev, data, applied from `tabMii Record` where {where}", values, as_dict=True
+	)
 	return {r.name: r for r in rows}
 
 
@@ -468,7 +473,7 @@ def about(kind, data):
 			what = f"{sum(line['rate'] * line['qty'] for line in doc['lines']) / 100:,.2f}, {status}, {doc['owner']}: {what}"
 			at = convert_utc_to_system_timezone(datetime.fromtimestamp((doc["closedAt"] or doc["openedAt"]) / 1000, UTC)).replace(tzinfo=None)
 		else:
-			what = str(doc.get("name") or " ".join(filter(None, [doc.get("network"), doc.get("number")])) or doc.get("type") or doc.get("code") or "")
+			what = str(doc.get("name") or " ".join(w for w in (doc.get("network"), doc.get("number")) if w) or doc.get("type") or doc.get("code") or "")
 	except (KeyError, TypeError, ValueError, OverflowError, OSError):
 		pass
 	return {"what": what[:140], "at": at, "gone": int(bool(doc.get("deleted") or (kind == "sale" and not doc.get("lines"))))}

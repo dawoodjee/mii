@@ -48,10 +48,12 @@ class Records:
 		if kind is None and self.seq != self.start:
 			frappe.db.sql("update `tabMii Team` set seq = %s, size = %s where name = %s", (self.seq, self.size, self.team))
 		if not frappe.in_test:
-			frappe.db.commit() if kind is None else frappe.db.rollback()
+			# Lets go of the lock before the next request to ERPNext, so that the phones do not wait for it.
+			frappe.db.commit() if kind is None else frappe.db.rollback()  # nosemgrep
 
 	def of(self, kind, where="", **values):
-		rows = frappe.db.sql(
+		# [where] is always written in this file, and the values go separately.
+		rows = frappe.db.sql(  # nosemgrep
 			f"select name, kind, record_id, rev, data, applied, erpnext_name, stopped from `tabMii Record` where team = %(team)s and kind = %(kind)s {where}",
 			{"team": self.team, "kind": kind, **values}, as_dict=True,
 		)  # fmt: skip

@@ -147,18 +147,20 @@ class Here(Site):
 	def _do(self, work):
 		"""Does one thing the way a request to another site would: as that user, and either wholly or not at all."""
 		before, messages = frappe.session.user, frappe.local.message_log
-		frappe.set_user(self.user)
+		# In a background job, with the rights of the System Manager who connected the shop, and set back below.
+		frappe.set_user(self.user)  # nosemgrep
 		frappe.local.message_log = []
 		try:
 			answer = work()
-			frappe.db.commit()
+			# Each thing sent stands by itself, as with a request to another site: a later refusal must not undo it.
+			frappe.db.commit()  # nosemgrep
 			return answer
 		except (frappe.ValidationError, frappe.PermissionError, frappe.DoesNotExistError, frappe.NameError) as e:
 			frappe.db.rollback()
 			said = " ".join(m.get("message") or "" for m in frappe.local.message_log) or str(e) or "You are not allowed to do this."
 			raise Rejected(_with_hint(_plain(said), type(e).__name__)) from None
 		finally:
-			frappe.set_user(before)
+			frappe.set_user(before)  # nosemgrep
 			frappe.local.message_log = messages
 
 	def find(self, doctype, filters, fields=("name",), limit=20, order=None):
@@ -437,7 +439,7 @@ class Books:
 
 def method_name(m):
 	"""What a payment method set up on a phone is called in ERPNext."""
-	return "Cash" if m["type"] == "CASH" else " ".join(filter(None, [m["network"], m["number"]]))
+	return "Cash" if m["type"] == "CASH" else " ".join(w for w in (m["network"], m["number"]) if w)
 
 
 def _mark(id, contents=None):
@@ -479,7 +481,7 @@ def look(link):
 	if new:
 		link.seen = new[-1].rev
 		frappe.db.set_value("Mii ERPNext", link.name, "seen", link.seen)
-		frappe.db.commit()
+		frappe.db.commit()  # nosemgrep
 	return len(new) == 500
 
 
@@ -494,7 +496,10 @@ def send(team):
 
 
 def _send_and_ask(team):
-	"""One round. True if it did something and all went well."""
+	"""One round. True if it did something and all went well.
+
+	It saves after every step, because what ERPNext already has must not be sent again if a later step fails.
+	"""
 	from mii import bring
 
 	link = frappe.get_doc("Mii ERPNext", team)
@@ -510,7 +515,7 @@ def _send_and_ask(team):
 	# Noted before asking, so that a wish for news that comes in meanwhile is not lost.
 	if ask or not link.brought:
 		frappe.db.set_value("Mii ERPNext", team, "brought", now_datetime())
-	frappe.db.commit()
+	frappe.db.commit()  # nosemgrep
 	problem = None
 	try:
 		books = Books(link)
@@ -523,7 +528,7 @@ def _send_and_ask(team):
 	except (Unreachable, Rejected) as e:
 		problem = str(e)
 	frappe.db.set_value("Mii ERPNext", team, {"problem": problem} if problem else {"problem": None, "last_sent": now_datetime()})
-	frappe.db.commit()
+	frappe.db.commit()  # nosemgrep
 	if not problem and len(due) > BATCH:
 		frappe.enqueue("mii.erpnext.send", team=team, timeout=600)
 	return not problem
@@ -538,4 +543,4 @@ def _send_one(books, p):
 	# Only if the record did not change meanwhile: then it has to go again.
 	if frappe.db.get_value("Mii Posting", p.name, "rev", for_update=True) == p.rev:
 		frappe.db.set_value("Mii Posting", p.name, values)
-	frappe.db.commit()
+	frappe.db.commit()  # nosemgrep

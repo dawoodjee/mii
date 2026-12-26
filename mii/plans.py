@@ -9,6 +9,7 @@ import json
 from datetime import UTC, datetime, timedelta
 
 import frappe
+from frappe import _
 from frappe.utils import cint, getdate, now_datetime, nowdate
 
 EVERYTHING, NO_NAMES, NOTHING = "Everything", "Everything but names", "Nothing"
@@ -96,12 +97,12 @@ def note_use(me, use):
 
 
 @frappe.whitelist(methods=["POST"])
-def paid(team, until):
+def paid(team: str, until: str):
 	"""Records that a shop paid for its plan, up to and including this day."""
 	frappe.only_for("System Manager")
 	doc = frappe.get_doc("Mii Team", team)
 	if not doc.plan or doc.analysed == EVERYTHING:
-		frappe.throw("This shop has not chosen a paid plan.")
+		frappe.throw(_("This shop has not chosen a paid plan."))
 	frappe.db.set_value("Mii Team", team, "paid_until", getdate(until))
 
 

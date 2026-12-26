@@ -8,6 +8,7 @@ import json
 from collections import Counter
 
 import frappe
+from frappe import _
 from frappe.utils import cint
 
 from mii import api, erpnext
@@ -44,16 +45,16 @@ def _total(sale):
 
 
 @frappe.whitelist(methods=["POST"])
-def join_code(team):
+def join_code(team: str):
 	"""Lets a new phone into a shop whose phones are all lost."""
 	_allowed()
 	if frappe.db.get_value("Mii Team", team, "removed"):
-		frappe.throw("This shop is deleted. Put it back first.")
+		frappe.throw(_("This shop is deleted. Put it back first."))
 	return api.new_code(frappe.get_doc("Mii Team", team).name)
 
 
 @frappe.whitelist(methods=["POST"])
-def shop_data(team):
+def shop_data(team: str):
 	"""What there is to choose from, apart from the sales. [upto] is the last revision, so nothing newer is deleted unseen."""
 	_allowed()
 	upto = frappe.db.get_value("Mii Team", team, "seq")
@@ -107,7 +108,7 @@ def _in_words(chosen, users=0, phones=0):
 
 
 def _name(r):
-	return r.doc.get("name") or " ".join(filter(None, [r.doc.get("network"), r.doc.get("number")])) or "Cash"
+	return r.doc.get("name") or " ".join(w for w in (r.doc.get("network"), r.doc.get("number")) if w) or "Cash"
 
 
 def _names(records):
@@ -117,7 +118,7 @@ def _names(records):
 def _selection(picks, phones):
 	picks, phones = frappe.parse_json(picks) or {}, frappe.parse_json(phones) or []
 	if not isinstance(picks, dict) or not isinstance(phones, list) or not all(isinstance(p, str) for p in phones):
-		frappe.throw("Choose what to delete")
+		frappe.throw(_("Choose what to delete"))
 	return picks, phones
 
 
@@ -128,7 +129,7 @@ def _phones(team, phones):
 
 
 @frappe.whitelist(methods=["POST"])
-def preview(team, picks=None, upto=0, with_sales=0, users=0, phones=None):
+def preview(team: str, picks: str | dict | None = None, upto: int | str = 0, with_sales: int | str = 0, users: int | str = 0, phones: str | list | None = None):
 	"""What [delete] would delete, in words."""
 	_allowed()
 	picks, phones = _selection(picks, phones)
@@ -147,11 +148,14 @@ def preview(team, picks=None, upto=0, with_sales=0, users=0, phones=None):
 def _confirmed(team, confirm):
 	name = frappe.db.get_value("Mii Team", team, "team_name")
 	if not name or (confirm or "").strip() != name:
-		frappe.throw("Type the shop's name exactly to confirm")
+		frappe.throw(_("Type the shop's name exactly to confirm"))
 
 
 @frappe.whitelist(methods=["POST"])
-def delete(team, picks=None, upto=0, with_sales=0, users=0, phones=None, confirm=None):
+def delete(
+	team: str, picks: str | dict | None = None, upto: int | str = 0, with_sales: int | str = 0, users: int | str = 0, phones: str | list | None = None,
+	confirm: str | None = None,
+):  # fmt: skip
 	"""Deletes what was picked, here and on every phone.
 
 	Users and their PINs are only on the phones. [users] tells every phone that stays to forget its own.
@@ -164,11 +168,11 @@ def delete(team, picks=None, upto=0, with_sales=0, users=0, phones=None, confirm
 
 def _delete(team, picks, upto, with_sales=0, users=0, phones=()):
 	seq, size = api.lock(team)
-	chosen, _ = _chosen(team, picks, upto, with_sales)
+	chosen, _kept = _chosen(team, picks, upto, with_sales)
 	gone, stay = _phones(team, phones)
 	users = stay if users else []
 	if not chosen and not gone and not users:
-		frappe.throw("There is nothing to delete")
+		frappe.throw(_("There is nothing to delete"))
 	deletion = _note(team, _in_words(chosen, len(users), len(gone)), status="Can be put back" if chosen else "Gone for good")
 	for p in gone:
 		frappe.db.set_value("Mii Phone", p, "removed", 1)
@@ -196,14 +200,14 @@ def check_one(r):
 	"""Whether one record may be deleted from the list of records."""
 	_allowed()
 	if r.gone:
-		frappe.throw("This is already deleted. The phones still have to hear about it.")
+		frappe.throw(_("This is already deleted. The phones still have to hear about it."))
 	if r.kind in ("opening", "move"):
-		frappe.throw("Stock can only be deleted as a whole, or with its item, in Mii Settings.")
+		frappe.throw(_("Stock can only be deleted as a whole, or with its item, in Mii Settings."))
 	if r.record_id == WALK_IN:
-		frappe.throw("Every shop needs its walk-in customer.")
+		frappe.throw(_("Every shop needs its walk-in customer."))
 	chosen, kept = _chosen(r.team, _only(r), r.rev, 0)
 	if kept or not chosen:
-		frappe.throw(f"A sale needs this {WORDS[r.kind]}. Delete the sale first, or use Mii Settings.")
+		frappe.throw(_("A sale needs this {0}. Delete the sale first, or use Mii Settings.").format(_(WORDS[r.kind])))
 
 
 def delete_one(r):
@@ -234,13 +238,13 @@ def _give_back(team, deletion, chosen, seq, size):
 
 
 @frappe.whitelist(methods=["POST"])
-def delete_shop(team, confirm=None):
+def delete_shop(team: str, confirm: str | None = None):
 	"""Cuts off every phone of a shop and hides it. The phones keep what they have."""
 	_allowed()
 	_confirmed(team, confirm)
 	api.lock(team)
 	if frappe.db.get_value("Mii Team", team, "removed"):
-		frappe.throw("This shop is already deleted")
+		frappe.throw(_("This shop is already deleted"))
 	frappe.db.set_value("Mii Team", team, "removed", 1)
 	return _note(team, "The whole shop: " + (_in_words([r for kind in _docs(team, *WORDS).values() for r in kind.values()]) or "empty"), whole_shop=1)
 
@@ -257,7 +261,7 @@ def _done(team, seq, size):
 def _open_deletion(name):
 	d = frappe.get_doc("Mii Deletion", name, for_update=True)
 	if d.status != "Can be put back":
-		frappe.throw(f"This is already {d.status.lower()}")
+		frappe.throw(_("This is already {0}").format(_(d.status).lower()))
 	return d
 
 
@@ -268,7 +272,7 @@ def _drop_copies(names):
 
 
 @frappe.whitelist(methods=["POST"])
-def put_back(deletion):
+def put_back(deletion: str):
 	"""Undoes a deletion, here and on every phone. What a phone has made again since then stays as it is."""
 	_allowed()
 	team = frappe.db.get_value("Mii Deletion", deletion, "team")
@@ -290,7 +294,7 @@ def put_back(deletion):
 
 
 @frappe.whitelist(methods=["POST"])
-def delete_for_good(deletion, confirm=None):
+def delete_for_good(deletion: str, confirm: str | None = None):
 	"""Empties what a deletion kept. For a whole shop, everything of it goes."""
 	_allowed()
 	team = frappe.db.get_value("Mii Deletion", deletion, "team")
@@ -308,7 +312,7 @@ def delete_for_good(deletion, confirm=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def erpnext_here(team):
+def erpnext_here(team: str):
 	"""How a shop is connected to the ERPNext on this site, and what there is to choose from."""
 	_allowed()
 	link = frappe.db.get_value("Mii ERPNext", team, ["user", "url", "company", "items", "price_list", "warehouse"], as_dict=True)
@@ -328,17 +332,17 @@ def erpnext_here(team):
 
 
 @frappe.whitelist(methods=["POST"])
-def connect_here(team, company, price_list=None, warehouse=None):
+def connect_here(team: str, company: str, price_list: str | None = None, warehouse: str | None = None):
 	"""Connects a shop to the ERPNext on this site, with the rights of whoever does it. That needs no API key."""
 	_allowed()
 	if not erpnext.is_here():
-		frappe.throw("ERPNext is not installed on this site.")
+		frappe.throw(_("ERPNext is not installed on this site."))
 	team = frappe.get_doc("Mii Team", team).name
 	try:
 		site = erpnext.Here(frappe.session.user)
 		companies = erpnext.companies(site)
 		if company not in companies:
-			frappe.throw("Choose a company.")
+			frappe.throw(_("Choose a company."))
 		old = frappe.db.get_value("Mii ERPNext", team, ["user", "company"], as_dict=True)
 		if not old or not old.user or old.company != company:
 			api.link_erpnext(team, company, companies[company], user=frappe.session.user, url=frappe.utils.get_url(), time_zone=frappe.utils.get_system_timezone())
@@ -346,14 +350,14 @@ def connect_here(team, company, price_list=None, warehouse=None):
 			frappe.db.set_value("Mii ERPNext", team, "user", frappe.session.user)
 		for name, there in ((price_list, erpnext.price_lists(site, companies[company])), (warehouse, erpnext.warehouses(site, company))):
 			if name and name not in there:
-				frappe.throw(f"{name} does not belong to {company}.")
+				frappe.throw(_("{0} does not belong to {1}.").format(name, company))
 		api.share_erpnext(team, items=int(bool(price_list)), price_list=price_list, stock=int(bool(warehouse)), warehouse=warehouse)
 	except (erpnext.Unreachable, erpnext.Rejected) as e:
 		frappe.throw(str(e))
 
 
 @frappe.whitelist(methods=["POST"])
-def disconnect_erpnext(team):
+def disconnect_erpnext(team: str):
 	"""Forgets the connection. What ERPNext already has stays there."""
 	_allowed()
 	api._forget_erpnext(team)
