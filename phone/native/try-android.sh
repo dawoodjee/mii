@@ -4,7 +4,8 @@ set -ex
 mkdir -p pictures
 ./gradlew :android:connectedDebugAndroidTest
 apk=android/build/outputs/apk/release/android-release-unsigned.apk
-key="$HOME/.android/debug.keystore"
+key=$(mktemp -d)/try.keystore
+keytool -genkeypair -keystore "$key" -storepass android -alias try -keyalg RSA -dname CN=Try
 "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass pass:android --out pictures/try.apk "$apk"
 adb install -r pictures/try.apk
 rm pictures/try.apk*
