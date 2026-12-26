@@ -313,7 +313,8 @@ test('when both phones take the money for one sale, it counts once and the secon
   await button(waiter, 'Airtel').click();
   await waiter.getByLabel('Phone number').fill('0977123456');
   await button(waiter, 'Save').click();
-  await dialog(waiter).getByRole('button', { name: /^Airtel/ }).click();
+  // With its number, because a button of the form that is just closing is called Airtel too.
+  await dialog(waiter).getByRole('button', { name: /^Airtel ?0977/ }).click();
   const sent = till.waitForResponse((r) => r.url().endsWith('mii.api.sync') && r.request().postData().includes('"closedAt":1'));
   await table(till).click();
   await payCash(till);
