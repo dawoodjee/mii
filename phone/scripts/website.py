@@ -1,5 +1,5 @@
 """Puts the website around the app on a Frappe site with Builder: the app's files and the
-landing, /pos, /privacy and /support pages, all from this repo.
+landing, /pos, /privacy, /support and /terms pages, all from this repo.
 
 This is for mii.bantoo.app. A shop that installs the mii app on its own site doesn't need it.
 
@@ -21,6 +21,7 @@ PAGES = {
 	"pos": ("opener", {"page_title": "Mii POS", "meta_description": "Mii POS", "favicon": ICON}),
 	"privacy": ("privacy", {"page_title": "Privacy"}),
 	"support": ("support", {"page_title": "Mii POS support", "meta_description": "Help with Mii POS.", "meta_image": SHARE, "favicon": ICON}),
+	"terms": ("terms", {"page_title": "Mii POS terms", "meta_description": "The terms for using Mii POS.", "meta_image": SHARE, "favicon": ICON}),
 }
 
 

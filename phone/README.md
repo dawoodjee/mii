@@ -6,7 +6,7 @@ internet, and keeps its data in SQLite on the phone.
 - `src/commonMain`: the rules (sales, stock, storage, ERPNext format). No browser code, so native apps can reuse it.
 - `src/jsMain`: the screens.
 - `web`: page, styles, SQLite worker and offline worker.
-- `site`: what the website needs around the app. `index.html` is the landing page, `privacy.html` and `support.html` go to `/privacy` and `/support`, and `opener.html` is the page at `/pos`.
+- `site`: what the website needs around the app. `index.html` is the landing page, `privacy.html`, `support.html` and `terms.html` go to `/privacy`, `/support` and `/terms`, and `opener.html` is the page at `/pos`.
 - `scripts`: `logo.py` draws the logo and the icons and `shots.mjs` takes the landing page's screenshots. `website.py` puts all of this online.
 - `e2e`: full sales in a phone-sized browser, including one with no internet.
 

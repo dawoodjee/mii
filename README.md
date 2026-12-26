@@ -65,7 +65,7 @@ started from the latest version, and refuses it otherwise.
 
 ## Help
 
-[Support](https://mii.bantoo.app/support) and [privacy](https://mii.bantoo.app/privacy), or write to adam.dawoodjee+mii@gmail.com.
+[Support](https://mii.bantoo.app/support), [privacy](https://mii.bantoo.app/privacy) and [terms](https://mii.bantoo.app/terms), or write to adam.dawoodjee+mii@gmail.com.
 
 ## Licence
 
