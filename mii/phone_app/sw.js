@@ -1,5 +1,5 @@
 // Keeps the whole app on the phone. VERSION and FILES are filled in by scripts/build.mjs.
-const VERSION = '3814feb570d8';
+const VERSION = 'd87acb3c9980';
 const FILES = ["/pos/app.txt","/pos/db-worker.js","/pos/kotlin/kotlin-kotlin-stdlib.js","/pos/kotlin/kotlin_org_jetbrains_kotlin_kotlin_dom_api_compat.js","/pos/kotlin/mii.js","/pos/manifest.json","/pos/mii-moss-192.png","/pos/mii-moss-512.png","/pos/mii-moss.webp","/pos/mii.css","/pos/sqlite/sqlite3.js","/pos/sqlite/sqlite3.wasm"];
 
 self.addEventListener('install', (event) => {
@@ -35,6 +35,13 @@ self.addEventListener('fetch', (event) => {
       const page = await cache.match('/pos/app.txt');
       if (page) return new Response(page.body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
     }
-    return (await cache.match(event.request, { ignoreSearch: true })) ?? fetch(event.request);
+    const kept = await cache.match(event.request, { ignoreSearch: true });
+    if (kept || !new URL(event.request.url).pathname.startsWith('/pos/scan/')) return kept ?? fetch(event.request);
+    // The barcode reader is kept from its first use on, also by later versions of the app.
+    const scan = await caches.open('scan'), reader = await scan.match(event.request);
+    if (reader) return reader;
+    const response = await fetch(event.request);
+    if (response.ok) await scan.put(event.request, response.clone());
+    return response;
   })());
 });

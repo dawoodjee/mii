@@ -582,7 +582,7 @@ test('the next field is always in sight above Save while typing', async ({ page 
   await button(page, 'Add item').click();
   const fields = page.getByRole('dialog').locator('input:enabled');
   const count = await fields.count();
-  expect(count).toBe(6);
+  expect(count).toBe(7);
   for (let i = 0; i < count - 1; i++) {
     await fields.nth(i).focus();
     const reachable = await fields.nth(i + 1).evaluate((next) => {
@@ -620,8 +620,8 @@ for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844,
       await button(page, 'Add item').first().click();
       await showKeyboard(page);
       const fields = page.getByRole('dialog').locator('input:enabled');
-      expect(await fields.count()).toBe(6);
-      for (const [from, to] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 0]]) {
+      expect(await fields.count()).toBe(7);
+      for (const [from, to] of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 0]]) {
         await fields.nth(from).focus();
         expect(await inSight(fields.nth(to)), `from field ${from + 1} to ${to + 1}`).toBe(true);
       }
@@ -769,4 +769,153 @@ test('the currency can be chosen until the first sale', async ({ page }) => {
   await expect(total(page)).toHaveText('KSh20');
   await button(page, 'More').click();
   await expect(page.getByRole('button', { name: /^Kenyan shilling/ })).toHaveCount(0);
+});
+
+async function cash(page) {
+  await button(page, 'Pay').click();
+  const dialog = page.getByRole('dialog');
+  if (!await dialog.getByRole('button', { name: 'Cash', exact: true }).count()) {
+    await button(page, 'Add payment method').click();
+    await button(page, 'Save').click();
+  }
+  await dialog.getByRole('button', { name: 'Cash', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Paid');
+}
+
+test('a tax is in the price or comes on top, and an item can go without', async ({ page }) => {
+  await menu(page);
+  await button(page, 'More').click();
+  await button(page, 'Add tax').click();
+  await page.getByLabel('Rate (%)').fill('16');
+  await expect(page.getByRole('dialog')).toContainText('still costs that, with K13.79 tax in it');
+  await button(page, 'Save').click();
+  await expect(page.locator('.item', { hasText: 'VAT 16%' })).toContainText('In your pricesUsual');
+  await button(page, 'Sell').click();
+  await tile(page, 'Coke').click();
+  await expect(total(page)).toHaveText('K15');
+  await cash(page);
+  await button(page, 'Report').click();
+  await expect(page.getByRole('row', { name: /^VAT 16%/ })).toHaveText('VAT 16%K2.07');
+  await page.getByRole('button', { name: /^Walk-in/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('VAT 16% in the total: K2.07');
+  await button(page, 'Close').click();
+
+  await button(page, 'More').click();
+  await page.locator('.item', { hasText: 'VAT 16%' }).click();
+  await button(page, 'Added on top').click();
+  await expect(page.getByRole('dialog')).toContainText('then costs K116');
+  await button(page, 'Save').click();
+  await button(page, 'Items').click();
+  await page.locator('.item', { hasText: 'Nshima' }).click();
+  await button(page, 'No tax').click();
+  await button(page, 'Save').click();
+  await button(page, 'Sell').click();
+  await tile(page, 'Coke').click();
+  await tile(page, 'Nshima').click();
+  await expect(page.locator('.cart')).toContainText('VAT 16%K2.40');
+  await expect(total(page)).toHaveText('K62.90');
+  await cash(page);
+  await expect(page.getByRole('status')).toContainText('Paid K62.90');
+  await page.reload();
+  await unlock(page);
+  await button(page, 'Not today').click();
+  await button(page, 'Report').click();
+  await expect(page.locator('.cards')).toContainText('K77.90');
+});
+
+/** Shows this barcode to the camera. */
+const showBarcode = (page, code) => page.addInitScript((digits) => {
+  const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
+  const flip = (s) => [...s].map((b) => 1 - b).join(''), turn = (s) => [...s].reverse().join('');
+  const sides = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'][digits[0]];
+  const left = [...digits.slice(1, 7)].map((d, i) => (sides[i] === 'L' ? L[d] : turn(flip(L[d])))).join('');
+  const bars = '101' + left + '01010' + [...digits.slice(7)].map((d) => flip(L[d])).join('') + '101';
+  navigator.mediaDevices.getUserMedia = async () => {
+    const canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
+    canvas.width = 640; canvas.height = 480;
+    const draw = () => {
+      pen.fillStyle = '#fff'; pen.fillRect(0, 0, 640, 480);
+      pen.fillStyle = '#000'; [...bars].forEach((b, i) => { if (b === '1') pen.fillRect(130 + i * 4, 140, 4, 200); });
+    };
+    draw(); setInterval(draw, 50);
+    return canvas.captureStream(20);
+  };
+}, code);
+
+test('a barcode is read by the camera, also with no internet, and sells the item', async ({ page, context }) => {
+  await showBarcode(page, '5449000000996');
+  await start(page);
+  await button(page, 'Items').click();
+  await button(page, 'Add item').click();
+  await page.getByLabel('Item name').fill('Coke 500ml');
+  await page.getByLabel('Selling price').fill('15');
+  await page.getByLabel('Category').fill('Drinks');
+  await button(page, 'Scan the barcode').click();
+  await expect(page.getByLabel('Barcode (optional)')).toHaveValue('5449000000996');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await context.setOffline(true);
+  await page.reload();
+  await unlock(page);
+  await button(page, 'Scan barcodes').click();
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText('Coke 500ml');
+  await page.waitForTimeout(1500); // it stays in sight, which is not a second one
+  await expect(page.getByRole('dialog')).toContainText('Total K15');
+  await button(page, 'Done').click();
+  await expect(total(page)).toHaveText('K15');
+});
+
+test('a scanner that types sells an item, and offers to add one it does not know', async ({ page }) => {
+  await start(page);
+  await button(page, 'Items').click();
+  await button(page, 'Add item').click();
+  await page.getByLabel('Item name').fill('Soap');
+  await page.getByLabel('Selling price').fill('20');
+  await page.getByLabel('Category').fill('Home');
+  await page.getByLabel('Barcode (optional)').click();
+  await page.keyboard.type('036000291452\n');
+  await expect(page.getByRole('dialog')).toBeVisible(); // the scanner's Enter does not save it yet
+  await button(page, 'Save').click();
+  await button(page, 'Sell').click();
+  await page.keyboard.type('0036000291452\n');
+  await page.keyboard.type('0036000291452\n');
+  await expect(total(page)).toHaveText('K40');
+  await page.keyboard.type('5449000000996\n');
+  await expect(page.getByRole('status')).toContainText('No item has the barcode 5449000000996');
+  await page.getByRole('status').getByRole('button', { name: 'Add item' }).click();
+  await expect(page.getByLabel('Barcode (optional)')).toHaveValue('5449000000996');
+  await page.getByLabel('Item name').fill('Coke');
+  await page.getByLabel('Selling price').fill('15');
+  await page.getByLabel('Barcode (optional)').fill('036000291452');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('status')).toContainText('Soap already has the barcode');
+});
+
+test('a shift says whether the cash is right', async ({ page }) => {
+  await menu(page);
+  await button(page, 'Report').click();
+  await button(page, 'Start shift').click();
+  await page.getByLabel('Cash you start with').fill('100');
+  await page.getByRole('dialog').getByRole('button', { name: 'Start shift' }).click();
+  await button(page, 'Sell').click();
+  await tile(page, 'Coke').click();
+  await cash(page);
+  await button(page, 'Report').click();
+  await expect(page.locator('.remind')).toContainText('Your shift since');
+  await button(page, 'Close shift').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).not.toContainText('K115');
+  await page.getByLabel('Cash you counted').fill('110');
+  await expect(dialog).toContainText('K5 short');
+  await expect(dialog).toContainText('Started with K100, cash sales K15, so K115.');
+  await page.getByLabel('Note (optional)').fill('K5 for bread');
+  await dialog.getByRole('button', { name: 'Close shift' }).click();
+  await expect(page.locator('.toast')).toContainText('Shift closed. K5 short');
+  await button(page, 'Undo').click();
+  await button(page, 'Close shift').click();
+  await page.getByLabel('Cash you counted').fill('115');
+  await dialog.getByRole('button', { name: 'Close shift' }).click();
+  await page.locator('.list .item', { hasText: 'Adam' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Cash there should beK115');
+  await expect(page.getByRole('dialog')).toContainText('Right');
 });

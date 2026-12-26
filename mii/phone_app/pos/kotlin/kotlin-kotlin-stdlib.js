@@ -61,6 +61,17 @@ if (typeof Math.hypot === 'undefined') {
     return Math.sqrt(y);
   };
 }
+if (typeof String.prototype.endsWith === 'undefined') {
+  Object.defineProperty(String.prototype, 'endsWith', {value: function (searchString, position) {
+    var subjectString = this.toString();
+    if (position === undefined || position > subjectString.length) {
+      position = subjectString.length;
+    }
+    position -= searchString.length;
+    var lastIndex = subjectString.indexOf(searchString, position);
+    return lastIndex !== -1 && lastIndex === position;
+  }});
+}
 if (typeof String.prototype.startsWith === 'undefined') {
   Object.defineProperty(String.prototype, 'startsWith', {value: function (searchString, position) {
     position = position || 0;
@@ -269,6 +280,16 @@ function toList(_this__u8e3s4) {
   }
   return tmp;
 }
+function firstOrNull(_this__u8e3s4) {
+  var tmp;
+  // Inline function 'kotlin.collections.isEmpty' call
+  if (_this__u8e3s4.length === 0) {
+    tmp = null;
+  } else {
+    tmp = _this__u8e3s4[0];
+  }
+  return tmp;
+}
 function filterNotNull(_this__u8e3s4) {
   return filterNotNullTo(_this__u8e3s4, ArrayList_init_$Create$());
 }
@@ -344,6 +365,22 @@ function filterNotNullTo(_this__u8e3s4, destination) {
 function get_lastIndex(_this__u8e3s4) {
   return _this__u8e3s4.length - 1 | 0;
 }
+function contains_0(_this__u8e3s4, element) {
+  return indexOf_0(_this__u8e3s4, element) >= 0;
+}
+function single(_this__u8e3s4) {
+  var tmp;
+  switch (_this__u8e3s4.length) {
+    case 0:
+      throw NoSuchElementException_init_$Create$_0('Array is empty.');
+    case 1:
+      tmp = _this__u8e3s4[0];
+      break;
+    default:
+      throw IllegalArgumentException_init_$Create$_0('Array has more than one element.');
+  }
+  return tmp;
+}
 function toCollection(_this__u8e3s4, destination) {
   var inductionVariable = 0;
   var last = _this__u8e3s4.length;
@@ -353,6 +390,20 @@ function toCollection(_this__u8e3s4, destination) {
     destination.f(item);
   }
   return destination;
+}
+function indexOf_0(_this__u8e3s4, element) {
+  var inductionVariable = 0;
+  var last = _this__u8e3s4.length - 1 | 0;
+  if (inductionVariable <= last)
+    do {
+      var index = inductionVariable;
+      inductionVariable = inductionVariable + 1 | 0;
+      if (element === _this__u8e3s4[index]) {
+        return index;
+      }
+    }
+     while (inductionVariable <= last);
+  return -1;
 }
 function getOrNull(_this__u8e3s4, index) {
   return (0 <= index ? index <= (_this__u8e3s4.length - 1 | 0) : false) ? _this__u8e3s4[index] : null;
@@ -444,6 +495,18 @@ function first(_this__u8e3s4) {
     throw NoSuchElementException_init_$Create$_0('List is empty.');
   return _this__u8e3s4.k(0);
 }
+function minWithOrNull(_this__u8e3s4, comparator) {
+  var iterator = _this__u8e3s4.g();
+  if (!iterator.h())
+    return null;
+  var min = iterator.i();
+  while (iterator.h()) {
+    var e = iterator.i();
+    if (comparator.compare(min, e) > 0)
+      min = e;
+  }
+  return min;
+}
 function plus(_this__u8e3s4, elements) {
   if (isInterface(elements, Collection)) {
     var result = ArrayList_init_$Create$_0(_this__u8e3s4.m() + elements.m() | 0);
@@ -474,18 +537,6 @@ function sortedWith(_this__u8e3s4, comparator) {
 }
 function distinct(_this__u8e3s4) {
   return toList_0(toMutableSet(_this__u8e3s4));
-}
-function minWithOrNull(_this__u8e3s4, comparator) {
-  var iterator = _this__u8e3s4.g();
-  if (!iterator.h())
-    return null;
-  var min = iterator.i();
-  while (iterator.h()) {
-    var e = iterator.i();
-    if (comparator.compare(min, e) > 0)
-      min = e;
-  }
-  return min;
 }
 function take(_this__u8e3s4, n) {
   // Inline function 'kotlin.require' call
@@ -597,6 +648,15 @@ function drop(_this__u8e3s4, n) {
   }
   return optimizeReadOnlyList(list);
 }
+function sum(_this__u8e3s4) {
+  var sum = new Long(0, 0);
+  var _iterator__ex2g4s = _this__u8e3s4.g();
+  while (_iterator__ex2g4s.h()) {
+    var element = _iterator__ex2g4s.i();
+    sum = add(sum, element);
+  }
+  return sum;
+}
 function toList_0(_this__u8e3s4) {
   if (isInterface(_this__u8e3s4, Collection)) {
     var tmp;
@@ -622,16 +682,16 @@ function toList_0(_this__u8e3s4) {
   }
   return optimizeReadOnlyList(toMutableList_0(_this__u8e3s4));
 }
-function firstOrNull(_this__u8e3s4) {
+function firstOrNull_0(_this__u8e3s4) {
   return _this__u8e3s4.j() ? null : _this__u8e3s4.k(0);
 }
 function singleOrNull(_this__u8e3s4) {
   return _this__u8e3s4.m() === 1 ? _this__u8e3s4.k(0) : null;
 }
-function contains_0(_this__u8e3s4, element) {
+function contains_1(_this__u8e3s4, element) {
   if (isInterface(_this__u8e3s4, Collection))
     return _this__u8e3s4.l(element);
-  return indexOf_0(_this__u8e3s4, element) >= 0;
+  return indexOf_1(_this__u8e3s4, element) >= 0;
 }
 function zip(_this__u8e3s4, other) {
   // Inline function 'kotlin.collections.zip' call
@@ -695,7 +755,7 @@ function last_0(_this__u8e3s4) {
     return last_0;
   }
 }
-function indexOf_0(_this__u8e3s4, element) {
+function indexOf_1(_this__u8e3s4, element) {
   if (isInterface(_this__u8e3s4, KtList))
     return _this__u8e3s4.s(element);
   var index = 0;
@@ -709,9 +769,9 @@ function indexOf_0(_this__u8e3s4, element) {
   }
   return -1;
 }
-function single(_this__u8e3s4) {
+function single_0(_this__u8e3s4) {
   if (isInterface(_this__u8e3s4, KtList))
-    return single_0(_this__u8e3s4);
+    return single_1(_this__u8e3s4);
   else {
     var iterator = _this__u8e3s4.g();
     if (!iterator.h())
@@ -722,7 +782,7 @@ function single(_this__u8e3s4) {
     return single;
   }
 }
-function single_0(_this__u8e3s4) {
+function single_1(_this__u8e3s4) {
   var tmp;
   switch (_this__u8e3s4.m()) {
     case 0:
@@ -1015,6 +1075,14 @@ function abs(_this__u8e3s4) {
   return tmp;
 }
 function FunctionAdapter() {
+}
+function charArrayOf(arr) {
+  var tmp0 = 'CharArray';
+  // Inline function 'withType' call
+  var array = new Uint16Array(arr);
+  array.$type$ = tmp0;
+  // Inline function 'kotlin.js.unsafeCast' call
+  return array;
 }
 function longArrayOf(arr) {
   var tmp0 = 'LongArray';
@@ -4605,6 +4673,16 @@ function toLong(_this__u8e3s4) {
   }
   return tmp;
 }
+function toInt(_this__u8e3s4) {
+  var tmp0_elvis_lhs = toIntOrNull(_this__u8e3s4);
+  var tmp;
+  if (tmp0_elvis_lhs == null) {
+    numberFormatError(_this__u8e3s4);
+  } else {
+    tmp = tmp0_elvis_lhs;
+  }
+  return tmp;
+}
 function digitOf(char, radix) {
   // Inline function 'kotlin.let' call
   var it = Char__compareTo_impl_ypi4mb(char, _Char___init__impl__6a9atx(48)) >= 0 && Char__compareTo_impl_ypi4mb(char, _Char___init__impl__6a9atx(57)) <= 0 ? Char__minus_impl_a2frrh(char, _Char___init__impl__6a9atx(48)) : Char__compareTo_impl_ypi4mb(char, _Char___init__impl__6a9atx(65)) >= 0 && Char__compareTo_impl_ypi4mb(char, _Char___init__impl__6a9atx(90)) <= 0 ? Char__minus_impl_a2frrh(char, _Char___init__impl__6a9atx(65)) + 10 | 0 : Char__compareTo_impl_ypi4mb(char, _Char___init__impl__6a9atx(97)) >= 0 && Char__compareTo_impl_ypi4mb(char, _Char___init__impl__6a9atx(122)) <= 0 ? Char__minus_impl_a2frrh(char, _Char___init__impl__6a9atx(97)) + 10 | 0 : Char__compareTo_impl_ypi4mb(char, _Char___init__impl__6a9atx(128)) < 0 ? -1 : Char__compareTo_impl_ypi4mb(char, _Char___init__impl__6a9atx(65313)) >= 0 && Char__compareTo_impl_ypi4mb(char, _Char___init__impl__6a9atx(65338)) <= 0 ? Char__minus_impl_a2frrh(char, _Char___init__impl__6a9atx(65313)) + 10 | 0 : Char__compareTo_impl_ypi4mb(char, _Char___init__impl__6a9atx(65345)) >= 0 && Char__compareTo_impl_ypi4mb(char, _Char___init__impl__6a9atx(65370)) <= 0 ? Char__minus_impl_a2frrh(char, _Char___init__impl__6a9atx(65345)) + 10 | 0 : digitToIntImpl(char);
@@ -4796,14 +4874,6 @@ function equals_0(_this__u8e3s4, other, ignoreCase) {
      while (inductionVariable < last);
   return true;
 }
-function replace_0(_this__u8e3s4, oldChar, newChar, ignoreCase) {
-  ignoreCase = ignoreCase === VOID ? false : ignoreCase;
-  var tmp2 = new RegExp(Companion_getInstance_4().q8(toString(oldChar)), ignoreCase ? 'gui' : 'gu');
-  // Inline function 'kotlin.text.nativeReplace' call
-  var replacement = toString(newChar);
-  // Inline function 'kotlin.js.asDynamic' call
-  return _this__u8e3s4.replace(tmp2, replacement);
-}
 function startsWith(_this__u8e3s4, prefix, ignoreCase) {
   ignoreCase = ignoreCase === VOID ? false : ignoreCase;
   if (!ignoreCase) {
@@ -4812,6 +4882,23 @@ function startsWith(_this__u8e3s4, prefix, ignoreCase) {
     return _this__u8e3s4.startsWith(prefix, 0);
   } else
     return regionMatches(_this__u8e3s4, 0, prefix, 0, prefix.length, ignoreCase);
+}
+function replace_0(_this__u8e3s4, oldChar, newChar, ignoreCase) {
+  ignoreCase = ignoreCase === VOID ? false : ignoreCase;
+  var tmp2 = new RegExp(Companion_getInstance_4().q8(toString(oldChar)), ignoreCase ? 'gui' : 'gu');
+  // Inline function 'kotlin.text.nativeReplace' call
+  var replacement = toString(newChar);
+  // Inline function 'kotlin.js.asDynamic' call
+  return _this__u8e3s4.replace(tmp2, replacement);
+}
+function endsWith(_this__u8e3s4, suffix, ignoreCase) {
+  ignoreCase = ignoreCase === VOID ? false : ignoreCase;
+  if (!ignoreCase) {
+    // Inline function 'kotlin.text.nativeEndsWith' call
+    // Inline function 'kotlin.js.asDynamic' call
+    return _this__u8e3s4.endsWith(suffix);
+  } else
+    return regionMatches(_this__u8e3s4, _this__u8e3s4.length - suffix.length | 0, suffix, 0, suffix.length, ignoreCase);
 }
 function regionMatches(_this__u8e3s4, thisOffset, other, otherOffset, length, ignoreCase) {
   ignoreCase = ignoreCase === VOID ? false : ignoreCase;
@@ -5442,13 +5529,6 @@ function MapWithDefault() {
 function mapOf_0(pairs) {
   return pairs.length > 0 ? toMap_0(pairs, LinkedHashMap_init_$Create$_0(mapCapacity(pairs.length))) : emptyMap();
 }
-function emptyMap() {
-  var tmp = EmptyMap_getInstance();
-  return isInterface(tmp, KtMap) ? tmp : THROW_CCE();
-}
-function getValue(_this__u8e3s4, key) {
-  return getOrImplicitDefault(_this__u8e3s4, key);
-}
 function plus_3(_this__u8e3s4, pair) {
   var tmp;
   if (_this__u8e3s4.j()) {
@@ -5460,6 +5540,13 @@ function plus_3(_this__u8e3s4, pair) {
     tmp = this_0;
   }
   return tmp;
+}
+function getValue(_this__u8e3s4, key) {
+  return getOrImplicitDefault(_this__u8e3s4, key);
+}
+function emptyMap() {
+  var tmp = EmptyMap_getInstance();
+  return isInterface(tmp, KtMap) ? tmp : THROW_CCE();
 }
 function minus_1(_this__u8e3s4, key) {
   // Inline function 'kotlin.apply' call
@@ -6181,7 +6268,7 @@ function split(_this__u8e3s4, delimiters, ignoreCase, limit) {
     var delimiter = delimiters[0];
     // Inline function 'kotlin.text.isNotEmpty' call
     if (charSequenceLength(delimiter) > 0) {
-      return split_0(_this__u8e3s4, delimiter, ignoreCase, limit);
+      return split_1(_this__u8e3s4, delimiter, ignoreCase, limit);
     }
   }
   // Inline function 'kotlin.collections.map' call
@@ -6210,13 +6297,59 @@ function padEnd(_this__u8e3s4, length, padChar) {
   padChar = padChar === VOID ? _Char___init__impl__6a9atx(32) : padChar;
   return toString_1(padEnd_0(isCharSequence(_this__u8e3s4) ? _this__u8e3s4 : THROW_CCE(), length, padChar));
 }
-function contains_1(_this__u8e3s4, other, ignoreCase) {
+function trimEnd(_this__u8e3s4, chars) {
+  // Inline function 'kotlin.text.trimEnd' call
+  var tmp0 = isCharSequence(_this__u8e3s4) ? _this__u8e3s4 : THROW_CCE();
+  var tmp$ret$1;
+  $l$block: {
+    // Inline function 'kotlin.text.trimEnd' call
+    var inductionVariable = charSequenceLength(tmp0) - 1 | 0;
+    if (0 <= inductionVariable)
+      do {
+        var index = inductionVariable;
+        inductionVariable = inductionVariable + -1 | 0;
+        var it = charSequenceGet(tmp0, index);
+        if (!contains_0(chars, it)) {
+          tmp$ret$1 = charSequenceSubSequence(tmp0, 0, index + 1 | 0);
+          break $l$block;
+        }
+      }
+       while (0 <= inductionVariable);
+    tmp$ret$1 = '';
+  }
+  return toString_1(tmp$ret$1);
+}
+function removeSuffix(_this__u8e3s4, suffix) {
+  if (endsWith_0(_this__u8e3s4, suffix)) {
+    return substring(_this__u8e3s4, 0, _this__u8e3s4.length - charSequenceLength(suffix) | 0);
+  }
+  return _this__u8e3s4;
+}
+function split_0(_this__u8e3s4, delimiters, ignoreCase, limit) {
+  ignoreCase = ignoreCase === VOID ? false : ignoreCase;
+  limit = limit === VOID ? 0 : limit;
+  if (delimiters.length === 1) {
+    return split_1(_this__u8e3s4, toString(delimiters[0]), ignoreCase, limit);
+  }
+  // Inline function 'kotlin.collections.map' call
+  var this_0 = asIterable(rangesDelimitedBy_0(_this__u8e3s4, delimiters, VOID, ignoreCase, limit));
+  // Inline function 'kotlin.collections.mapTo' call
+  var destination = ArrayList_init_$Create$_0(collectionSizeOrDefault(this_0, 10));
+  var _iterator__ex2g4s = this_0.g();
+  while (_iterator__ex2g4s.h()) {
+    var item = _iterator__ex2g4s.i();
+    var tmp$ret$2 = substring_1(_this__u8e3s4, item);
+    destination.f(tmp$ret$2);
+  }
+  return destination;
+}
+function contains_2(_this__u8e3s4, other, ignoreCase) {
   ignoreCase = ignoreCase === VOID ? false : ignoreCase;
   var tmp;
   if (typeof other === 'string') {
-    tmp = indexOf_1(_this__u8e3s4, other, VOID, ignoreCase) >= 0;
+    tmp = indexOf_2(_this__u8e3s4, other, VOID, ignoreCase) >= 0;
   } else {
-    tmp = indexOf_2(_this__u8e3s4, other, 0, charSequenceLength(_this__u8e3s4), ignoreCase) >= 0;
+    tmp = indexOf_3(_this__u8e3s4, other, 0, charSequenceLength(_this__u8e3s4), ignoreCase) >= 0;
   }
   return tmp;
 }
@@ -6239,13 +6372,13 @@ function isBlank(_this__u8e3s4) {
 }
 function substringAfter(_this__u8e3s4, delimiter, missingDelimiterValue) {
   missingDelimiterValue = missingDelimiterValue === VOID ? _this__u8e3s4 : missingDelimiterValue;
-  var index = indexOf_1(_this__u8e3s4, delimiter);
+  var index = indexOf_2(_this__u8e3s4, delimiter);
   return index === -1 ? missingDelimiterValue : substring(_this__u8e3s4, index + delimiter.length | 0, _this__u8e3s4.length);
 }
-function split_0(_this__u8e3s4, delimiter, ignoreCase, limit) {
+function split_1(_this__u8e3s4, delimiter, ignoreCase, limit) {
   requireNonNegativeLimit(limit);
   var currentOffset = 0;
-  var nextIndex = indexOf_1(_this__u8e3s4, delimiter, currentOffset, ignoreCase);
+  var nextIndex = indexOf_2(_this__u8e3s4, delimiter, currentOffset, ignoreCase);
   if (nextIndex === -1 || limit === 1) {
     return listOf(toString_1(_this__u8e3s4));
   }
@@ -6260,7 +6393,7 @@ function split_0(_this__u8e3s4, delimiter, ignoreCase, limit) {
     currentOffset = nextIndex + delimiter.length | 0;
     if (isLimited && result.m() === (limit - 1 | 0))
       break $l$loop;
-    nextIndex = indexOf_1(_this__u8e3s4, delimiter, currentOffset, ignoreCase);
+    nextIndex = indexOf_2(_this__u8e3s4, delimiter, currentOffset, ignoreCase);
   }
    while (!(nextIndex === -1));
   var tmp2_0 = currentOffset;
@@ -6362,7 +6495,34 @@ function padEnd_0(_this__u8e3s4, length, padChar) {
      while (!(i === last));
   return sb;
 }
-function indexOf_1(_this__u8e3s4, string, startIndex, ignoreCase) {
+function endsWith_0(_this__u8e3s4, suffix, ignoreCase) {
+  ignoreCase = ignoreCase === VOID ? false : ignoreCase;
+  var tmp;
+  var tmp_0;
+  if (!ignoreCase) {
+    tmp_0 = typeof _this__u8e3s4 === 'string';
+  } else {
+    tmp_0 = false;
+  }
+  if (tmp_0) {
+    tmp = typeof suffix === 'string';
+  } else {
+    tmp = false;
+  }
+  if (tmp)
+    return endsWith(_this__u8e3s4, suffix);
+  else {
+    return regionMatchesImpl(_this__u8e3s4, charSequenceLength(_this__u8e3s4) - charSequenceLength(suffix) | 0, suffix, 0, charSequenceLength(suffix), ignoreCase);
+  }
+}
+function rangesDelimitedBy_0(_this__u8e3s4, delimiters, startIndex, ignoreCase, limit) {
+  startIndex = startIndex === VOID ? 0 : startIndex;
+  ignoreCase = ignoreCase === VOID ? false : ignoreCase;
+  limit = limit === VOID ? 0 : limit;
+  requireNonNegativeLimit(limit);
+  return new DelimitedRangesSequence(_this__u8e3s4, startIndex, limit, rangesDelimitedBy$lambda_0(delimiters, ignoreCase));
+}
+function indexOf_2(_this__u8e3s4, string, startIndex, ignoreCase) {
   startIndex = startIndex === VOID ? 0 : startIndex;
   ignoreCase = ignoreCase === VOID ? false : ignoreCase;
   var tmp;
@@ -6373,7 +6533,7 @@ function indexOf_1(_this__u8e3s4, string, startIndex, ignoreCase) {
     tmp_0 = !(typeof _this__u8e3s4 === 'string');
   }
   if (tmp_0) {
-    tmp = indexOf_2(_this__u8e3s4, string, startIndex, charSequenceLength(_this__u8e3s4), ignoreCase);
+    tmp = indexOf_3(_this__u8e3s4, string, startIndex, charSequenceLength(_this__u8e3s4), ignoreCase);
   } else {
     // Inline function 'kotlin.text.nativeIndexOf' call
     // Inline function 'kotlin.js.asDynamic' call
@@ -6381,7 +6541,7 @@ function indexOf_1(_this__u8e3s4, string, startIndex, ignoreCase) {
   }
   return tmp;
 }
-function indexOf_2(_this__u8e3s4, other, startIndex, endIndex, ignoreCase, last) {
+function indexOf_3(_this__u8e3s4, other, startIndex, endIndex, ignoreCase, last) {
   last = last === VOID ? false : last;
   var indices = !last ? numberRangeToNumber(coerceAtLeast(startIndex, 0), coerceAtMost(endIndex, charSequenceLength(_this__u8e3s4))) : downTo(coerceAtMost(startIndex, get_lastIndex_1(_this__u8e3s4)), coerceAtLeast(endIndex, 0));
   var tmp;
@@ -6499,8 +6659,8 @@ protoOf(DelimitedRangesSequence).g = function () {
 };
 function findAnyOf(_this__u8e3s4, strings, startIndex, ignoreCase, last) {
   if (!ignoreCase && strings.m() === 1) {
-    var string = single(strings);
-    var index = !last ? indexOf_1(_this__u8e3s4, string, startIndex) : lastIndexOf(_this__u8e3s4, string, startIndex);
+    var string = single_0(strings);
+    var index = !last ? indexOf_2(_this__u8e3s4, string, startIndex) : lastIndexOf(_this__u8e3s4, string, startIndex);
     return index < 0 ? null : to(index, string);
   }
   var indices = !last ? numberRangeToNumber(coerceAtLeast(startIndex, 0), charSequenceLength(_this__u8e3s4)) : downTo(coerceAtMost(startIndex, get_lastIndex_1(_this__u8e3s4)), 0);
@@ -6574,6 +6734,51 @@ function regionMatchesImpl(_this__u8e3s4, thisOffset, other, otherOffset, length
      while (inductionVariable < length);
   return true;
 }
+function indexOfAny(_this__u8e3s4, chars, startIndex, ignoreCase) {
+  startIndex = startIndex === VOID ? 0 : startIndex;
+  ignoreCase = ignoreCase === VOID ? false : ignoreCase;
+  var tmp;
+  if (!ignoreCase && chars.length === 1) {
+    tmp = typeof _this__u8e3s4 === 'string';
+  } else {
+    tmp = false;
+  }
+  if (tmp) {
+    var char = single(chars);
+    // Inline function 'kotlin.text.nativeIndexOf' call
+    // Inline function 'kotlin.text.nativeIndexOf' call
+    var str = toString(char);
+    // Inline function 'kotlin.js.asDynamic' call
+    return _this__u8e3s4.indexOf(str, startIndex);
+  }
+  var inductionVariable = coerceAtLeast(startIndex, 0);
+  var last = get_lastIndex_1(_this__u8e3s4);
+  if (inductionVariable <= last)
+    do {
+      var index = inductionVariable;
+      inductionVariable = inductionVariable + 1 | 0;
+      var charAtIndex = charSequenceGet(_this__u8e3s4, index);
+      var tmp$ret$3;
+      $l$block: {
+        // Inline function 'kotlin.collections.any' call
+        var inductionVariable_0 = 0;
+        var last_0 = chars.length;
+        while (inductionVariable_0 < last_0) {
+          var element = chars[inductionVariable_0];
+          inductionVariable_0 = inductionVariable_0 + 1 | 0;
+          if (equals_1(element, charAtIndex, ignoreCase)) {
+            tmp$ret$3 = true;
+            break $l$block;
+          }
+        }
+        tmp$ret$3 = false;
+      }
+      if (tmp$ret$3)
+        return index;
+    }
+     while (!(index === last));
+  return -1;
+}
 function get_lastIndex_1(_this__u8e3s4) {
   return charSequenceLength(_this__u8e3s4) - 1 | 0;
 }
@@ -6588,7 +6793,7 @@ function lastIndexOf(_this__u8e3s4, string, startIndex, ignoreCase) {
     tmp_0 = !(typeof _this__u8e3s4 === 'string');
   }
   if (tmp_0) {
-    tmp = indexOf_2(_this__u8e3s4, string, startIndex, 0, ignoreCase, true);
+    tmp = indexOf_3(_this__u8e3s4, string, startIndex, 0, ignoreCase, true);
   } else {
     // Inline function 'kotlin.text.nativeLastIndexOf' call
     // Inline function 'kotlin.js.asDynamic' call
@@ -6607,6 +6812,13 @@ function rangesDelimitedBy$lambda($delimitersList, $ignoreCase) {
       tmp = to(tmp0_safe_receiver.q9_1, tmp0_safe_receiver.r9_1.length);
     }
     return tmp;
+  };
+}
+function rangesDelimitedBy$lambda_0($delimiters, $ignoreCase) {
+  return function ($this$DelimitedRangesSequence, currentIndex) {
+    // Inline function 'kotlin.let' call
+    var it = indexOfAny($this$DelimitedRangesSequence, $delimiters, currentIndex, $ignoreCase);
+    return it < 0 ? null : to(it, 1);
   };
 }
 function _Result___init__impl__xyqfz8(value) {
@@ -6781,14 +6993,15 @@ export {
   checkCountOverflow as checkCountOverflow1ro2fe1r4xvgf,
   checkIndexOverflow as checkIndexOverflow3frtmheghr0th,
   collectionSizeOrDefault as collectionSizeOrDefault36dulx8yinfqm,
-  contains_0 as contains2gm06f5aa19ov,
+  contains_1 as contains2gm06f5aa19ov,
   contains as contains1tccixv8iwdcq,
   copyToArray as copyToArray2j022khrow2yi,
   distinct as distinct10qe1scfdvu5k,
   drop as drop3na99dw9feawf,
   emptyList as emptyList1g2z5xcrvp2zy,
   emptyMap as emptyMapr06gerzljqtm,
-  firstOrNull as firstOrNull1982767dljvdy,
+  firstOrNull_0 as firstOrNull1982767dljvdy,
+  firstOrNull as firstOrNull1gk7vzkf4h3nq,
   first as first58ocm7j58k3q,
   flatten as flatten2dh4kibw1u0qq,
   getOrNull_0 as getOrNull1go7ef9ldk0df,
@@ -6815,6 +7028,7 @@ export {
   plus_0 as plus20p0vtfmu0596,
   singleOrNull as singleOrNullrknfaxokm1sl,
   sortedWith as sortedWith2csnbbb21k0lg,
+  sum as sum149345kv98jxv,
   take as take3onnpy6q7ctcz,
   toList_0 as toList3jhuyej2anx2q,
   toList as toList383f556t1dixk,
@@ -6845,6 +7059,7 @@ export {
   toNumber as toNumberlmbpvqo27r53,
   FunctionAdapter as FunctionAdapter3lcrrz3moet5b,
   captureStack as captureStack1fzi4aczwc4hg,
+  charArrayOf as charArrayOf27f4r3dozbrk1,
   charSequenceGet as charSequenceGet1vxk1y5n17t1z,
   charSequenceLength as charSequenceLength3278n89t01tmv,
   compareTo as compareTo3ankvs086tmwq,
@@ -6871,7 +7086,7 @@ export {
   until as until1jbpn0z3f8lbg,
   StringBuilder as StringBuildermazzzhj6kkai,
   chunked as chunked1r6ubl9km7ic5,
-  contains_1 as contains3ue2qo8xhmpf1,
+  contains_2 as contains3ue2qo8xhmpf1,
   dropLast as dropLastlqc2oyv04br0,
   equals_0 as equals2v6cggk171b6e,
   isBlank as isBlank1dvkhjjvox3p0,
@@ -6879,15 +7094,20 @@ export {
   padEnd as padEnd2jv3jyj2267cs,
   padStart as padStart36w1507hs626a,
   removePrefix as removePrefix279df90bhrqqg,
+  removeSuffix as removeSuffix3d61x5lsuvuho,
   replace as replace3le3ie7l9k8aq,
   replace_0 as replaceqbix900hl8kl,
   reversed as reversed3umwqsxpi431x,
+  split_0 as split3d3yeauc4rm2n,
   split as split2bvyvnrlcifjv,
+  startsWith as startsWith26w8qjqapeeq6,
   substringAfter as substringAfter35b3qhto7hchb,
   take_0 as take9j4462mea726,
   toIntOrNull as toIntOrNull3w2d066r9pvwm,
+  toInt as toInt2q8uldh7sc951,
   toLongOrNull as toLongOrNullutqivezb0wx1,
   toLong as toLongkk4waq8msp1k,
+  trimEnd as trimEndvvzjdhan75g,
   trim as trim11nh7r46at6sx,
   Char as Char19o2r8palgjof,
   Comparator as Comparator2b3maoeh98xtg,

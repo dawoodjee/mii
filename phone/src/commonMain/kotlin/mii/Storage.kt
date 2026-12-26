@@ -29,6 +29,21 @@ val MIGRATIONS = listOf(
         "CREATE TABLE sync_rev (kind TEXT NOT NULL, id TEXT NOT NULL, rev TEXT NOT NULL, PRIMARY KEY (kind, id))",
         "CREATE TABLE sync_pending (kind TEXT NOT NULL, id TEXT NOT NULL, base TEXT, sent TEXT, change_id TEXT, PRIMARY KEY (kind, id))",
     ),
+    listOf(
+        "ALTER TABLE item ADD COLUMN tax TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE item ADD COLUMN barcode TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE sale ADD COLUMN cashier TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE sale_item ADD COLUMN tax_name TEXT",
+        "ALTER TABLE sale_item ADD COLUMN tax_rate INTEGER",
+        "ALTER TABLE sale_item ADD COLUMN tax_included INTEGER",
+        "CREATE TABLE tax (id TEXT PRIMARY KEY, name TEXT NOT NULL, rate INTEGER NOT NULL, included INTEGER NOT NULL, " +
+            "usual INTEGER NOT NULL, disabled INTEGER NOT NULL)",
+        "CREATE TABLE shift (id TEXT PRIMARY KEY, owner TEXT NOT NULL, opened_at INTEGER NOT NULL, opening_cash INTEGER NOT NULL, " +
+            "closed_at INTEGER, expected_cash INTEGER NOT NULL, counted_cash INTEGER NOT NULL, note TEXT NOT NULL)",
+        // Phones that were updated first may have shared taxes and shifts already, which the version before this one skipped.
+        "DELETE FROM sync_rev",
+        "DELETE FROM setting WHERE name = 'cursor'",
+    ),
 )
 
 /** The statements that bring storage from [version] (0 for a new phone) to the latest. */
@@ -37,7 +52,7 @@ fun migrate(version: Int): List<Sql> =
     else (MIGRATIONS.drop(version).flatten() + "PRAGMA user_version = ${MIGRATIONS.size}").map { Sql("schema", it) }
 
 /** The tables that hold the shop, in the order [shopFrom] expects them. */
-val SHOP_TABLES = listOf("customer", "item", "sale", "sale_item", "stock_opening", "stock_move", "pay_method")
+val SHOP_TABLES = listOf("customer", "item", "sale", "sale_item", "stock_opening", "stock_move", "pay_method", "tax", "shift")
 
 private fun insert(table: String, vararg args: Any?) =
     Sql(table, "INSERT OR REPLACE INTO $table VALUES (${args.joinToString(",") { "?" }})", args.toList())
@@ -53,18 +68,26 @@ fun changes(old: Shop, new: Shop): List<Sql> = buildList {
     fun drop(table: String, key: String = "id") = { id: String -> listOf(Sql(table, "DELETE FROM $table WHERE $key = ?", listOf(id))) }
     diff(old.customers, new.customers, drop("customer")) { listOf(insert("customer", it.id, it.name, it.lastUsed)) }
     diff(old.items, new.items, drop("item", "item_code")) {
-        listOf(insert("item", it.code, it.name, it.group, it.uom, it.price, it.image, if (it.disabled) 1 else 0))
+        listOf(insert("item", it.code, it.name, it.group, it.uom, it.price, it.image, if (it.disabled) 1 else 0, it.tax, it.barcode))
     }
     val dropLines = drop("sale_item", "sale")
     diff(old.sales, new.sales, { drop("sale")(it) + dropLines(it) }) { sale ->
-        listOf(insert("sale", sale.id, sale.customerId, sale.openedAt, sale.closedAt, sale.owner, sale.methodId, sale.settledAt)) + dropLines(sale.id) +
-            sale.lines.mapIndexed { i, l -> insert("sale_item", sale.id, i, l.code, l.name, l.uom, l.rate, l.qty) }
+        listOf(insert("sale", sale.id, sale.customerId, sale.openedAt, sale.closedAt, sale.owner, sale.methodId, sale.settledAt, sale.cashier)) + dropLines(sale.id) +
+            sale.lines.mapIndexed { i, l ->
+                insert("sale_item", sale.id, i, l.code, l.name, l.uom, l.rate, l.qty, l.tax?.name, l.tax?.rate, l.tax?.let { if (it.included) 1 else 0 })
+            }
     }
     diff(old.openings, new.openings, drop("stock_opening")) {
         listOf(insert("stock_opening", it.id, it.code, it.qty, it.orderPrice, it.sellingPrice, it.at, it.owner))
     }
     diff(old.methods, new.methods, drop("pay_method")) {
         listOf(insert("pay_method", it.id, it.type.name, it.network, it.title, it.number, if (it.disabled) 1 else 0))
+    }
+    diff(old.taxes, new.taxes, drop("tax")) {
+        listOf(insert("tax", it.id, it.name, it.rate, if (it.included) 1 else 0, if (it.usual) 1 else 0, if (it.disabled) 1 else 0))
+    }
+    diff(old.shifts, new.shifts, drop("shift")) {
+        listOf(insert("shift", it.id, it.owner, it.openedAt, it.float, it.closedAt, it.expected, it.counted, it.note))
     }
     diff(old.moves, new.moves, drop("stock_move")) { listOf(insert("stock_move", it.id, it.code, it.qty, it.at)) }
 }
@@ -94,16 +117,28 @@ fun shopFrom(tables: List<List<List<Any?>>>): Shop {
     fun Any?.i() = (this as Number).toInt()
     val (customers, items, sales, lines, openings) = tables
     val linesBySale = lines.sortedBy { it[1].i() }.groupBy({ it[0].s() }) {
-        Line(it[2].s(), it[3].s(), it[4].s(), it[5].l(), it[6].i())
+        val tax = it.getOrNull(7)?.let { name -> LineTax(name.s(), it[8].i(), it[9].i() == 1) }
+        Line(it[2].s(), it[3].s(), it[4].s(), it[5].l(), it[6].i(), tax)
     }
     return Shop(
         customers.map { Customer(it[0].s(), it[1].s(), it[2].l()) }.associateBy { it.id },
-        items.map { Item(it[0].s(), it[1].s(), it[2].s(), it[3].s(), it[4].l(), it[5].s(), it[6].i() == 1) }.associateBy { it.code },
-        sales.map { Sale(it[0].s(), it[1].s(), linesBySale[it[0].s()].orEmpty(), it[2].l(), it[4].s(), it[3]?.l(), it.getOrNull(5) as String?, it.getOrNull(6)?.l()) }.associateBy { it.id },
+        items.map {
+            Item(it[0].s(), it[1].s(), it[2].s(), it[3].s(), it[4].l(), it[5].s(), it[6].i() == 1, it.getOrNull(7) as String? ?: "", it.getOrNull(8) as String? ?: "")
+        }.associateBy { it.code },
+        sales.map {
+            Sale(
+                it[0].s(), it[1].s(), linesBySale[it[0].s()].orEmpty(), it[2].l(), it[4].s(), it[3]?.l(), it.getOrNull(5) as String?, it.getOrNull(6)?.l(),
+                it.getOrNull(7) as String? ?: "",
+            )
+        }.associateBy { it.id },
         openings.map { Opening(it[0].s(), it[1].s(), it[2].i(), it[3].l(), it[4].l(), it[5].l(), it[6].s()) }.associateBy { it.id },
         tables[5].map { Move(it[0].s(), it[1].s(), it[2].i(), it[3].l()) }.associateBy { it.id },
         tables.getOrElse(6) { emptyList() }.map {
             PayMethod(it[0].s(), PayType.valueOf(it[1].s()), it[2].s(), it[3].s(), it[4].s(), it[5].i() == 1)
+        }.associateBy { it.id },
+        tables.getOrElse(7) { emptyList() }.map { Tax(it[0].s(), it[1].s(), it[2].i(), it[3].i() == 1, it[4].i() == 1, it[5].i() == 1) }.associateBy { it.id },
+        tables.getOrElse(8) { emptyList() }.map {
+            Shift(it[0].s(), it[1].s(), it[2].l(), it[3].l(), it[4]?.l(), it[5].l(), it[6].l(), it[7].s())
         }.associateBy { it.id },
     )
 }
@@ -118,6 +153,7 @@ fun erpnextDocs(shop: Shop, dateTime: (Long) -> Pair<String, String>): Map<Strin
             mapOf(
                 "item_code" to it.code, "item_name" to it.name, "item_group" to it.group, "stock_uom" to it.uom,
                 "standard_rate" to rate(it.price), "disabled" to if (it.disabled) 1 else 0,
+                "barcodes" to it.barcodes.map { code -> mapOf("barcode" to code) },
             )
         },
         "Mode of Payment" to shop.methods.values.map {
@@ -144,6 +180,12 @@ fun erpnextDocs(shop: Shop, dateTime: (Long) -> Pair<String, String>): Map<Strin
                 },
                 "payments" to if (sale.isOpen || sale.isUnpaid) emptyList<Any>()
                 else listOf(mapOf("mode_of_payment" to shop.methodLabel(sale), "amount" to rate(sale.total))),
+                "taxes" to sale.taxes.map { (tax, sum) ->
+                    mapOf(
+                        "charge_type" to "On Net Total", "description" to tax.name, "rate" to tax.rate / 100.0,
+                        "included_in_print_rate" to if (tax.included) 1 else 0, "tax_amount" to rate(sum),
+                    )
+                },
                 "grand_total" to rate(sale.total),
             )
         },

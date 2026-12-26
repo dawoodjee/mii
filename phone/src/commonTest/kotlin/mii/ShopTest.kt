@@ -257,4 +257,88 @@ class ShopTest {
         assertFalse("(1 x Nshima)" in text)
         assertContains(receipt(s, s.paidSince(200).single()) { "2026-12-25" to "10:00:00" }.decodeToString(), "(Paid by Cash)")
     }
+
+    private val vat = Tax("vat", "VAT", 1600)
+    private fun Shop.taxed(included: Boolean) = saveTax(vat.copy(included = included)).change("m", "COKE", 2, at(1)).change("m", "NSH", 1, at(2))
+
+    @Test fun taxIsInThePriceOrComesOnTop() {
+        val inside = shop.taxed(true).openSale("m")!!
+        assertEquals(7550, inside.total)
+        assertEquals(listOf("VAT 16%" to 1041L), inside.taxes.map { (tax, sum) -> tax.label to sum })
+        val onTop = shop.taxed(false).openSale("m")!!
+        assertEquals(8758, onTop.total)
+        assertEquals(1208, onTop.taxes.single().second)
+        assertNull(shop.change("m", "COKE", 1, at(1)).openSale("m")!!.lines.single().tax)
+    }
+
+    @Test fun itemsCanHaveNoTaxOrAnotherOneAndOldSalesKeepTheirs() {
+        var s = shop.saveTax(vat).saveTax(Tax("low", "VAT", 500))
+        assertEquals("vat", s.usualTax!!.id)
+        s = s.saveItem(coke.copy(tax = NO_TAX)).saveItem(nshima.copy(tax = "low")).saveItem(Item("", "Fanta", "Drinks", "Nos", 1160))
+        for (code in listOf("COKE", "NSH", "Fanta")) s = s.change("m", code, 1, at(1))
+        assertEquals(listOf(null, 500, 1600), s.openSale("m")!!.lines.map { it.tax?.rate })
+        assertEquals(217 + 160, s.openSale("m")!!.taxes.sumOf { it.second })
+        val total = s.openSale("m")!!.total
+        s = s.saveTax(s.taxes.getValue("vat").copy(rate = 2000, included = false))
+        assertEquals(total, s.openSale("m")!!.total)
+        assertFalse(s.taxes.getValue("low").included) // prices have tax in them or they don't
+        s = s.saveTax(s.taxes.getValue("low").copy(usual = true))
+        assertEquals(listOf("low"), s.taxes.values.filter { it.usual }.map { it.id })
+        assertNull(s.saveTax(s.taxes.getValue("low").copy(disabled = true)).usualTax)
+        assertFailsWith<IllegalArgumentException> { s.saveTax(Tax("x", "vat", 500)) }
+        assertFailsWith<IllegalArgumentException> { s.saveTax(Tax("x", "VAT", 0)) }
+    }
+
+    @Test fun rates() {
+        assertEquals(listOf(1600, 750, 25, null, null), listOf("16", "7.5%", "0.25", "101", "x").map(::parseRate))
+        assertEquals(listOf("16%", "7.5%", "0.25%"), listOf(1600, 750, 25).map(::formatRate))
+    }
+
+    @Test fun aBarcodeFindsItsItem() {
+        val s = shop.saveItem(coke.copy(barcode = " 0036000291452, 5449000000996 "))
+        assertEquals("COKE", s.scanned("5449000000996")!!.code)
+        assertEquals("COKE", s.scanned("036000291452")!!.code) // the same code without its first zero
+        assertNull(s.scanned("5449000000"))
+        assertNull(s.scanned(""))
+        assertFailsWith<IllegalArgumentException> { s.saveItem(nshima.copy(barcode = "5449000000996")) }
+        assertNull(s.saveItem(s.items.getValue("COKE").copy(disabled = true)).scanned("5449000000996"))
+    }
+
+    @Test fun aShiftCountsTheCashOfWhoTookIt() {
+        fun Shop.sell(who: String, qty: Int, method: String, time: Long) =
+            change("m", "COKE", qty, Stamp("s$time", time, "Adam")).let { it.pay(it.openSale("m")!!.id, method, time, who) }
+        var s = shop.saveMethod(PayMethod("a", PayType.MOBILE, "Airtel", "", "0977")).sell("Adam", 9, "c", 5)
+        s = s.startShift(10000, Stamp("shift", 10, "Adam"))
+        assertFailsWith<IllegalArgumentException> { s.startShift(0, at(11)) }
+        s = s.sell("Adam", 1, "c", 20).sell("Mary", 2, "c", 30).sell("Adam", 3, "a", 40).sell("Adam", 4, UNPAID, 50)
+        s = s.settle("S-s50", "c", 60, "Adam")
+        val open = s.openShift("Adam")!!
+        assertEquals(3, s.salesOf(open).size)
+        assertEquals(10000 + 1500 + 6000, s.expectedCash(open))
+        s = s.closeShift("shift", 17000, " Bought charcoal ", 70)
+        assertEquals("K5 short", differenceText(s.shifts.getValue("shift").difference))
+        assertNull(s.openShift("Adam"))
+        assertEquals(17500, s.reopen("S-s20").shifts.getValue("shift").expected) // what was counted against stays
+        assertEquals(1, s.shiftsClosed(70, 71).size)
+        val pdf = salesReport(s, "Today", 0, at(80), dateTime = { "2026-12-26" to "10:00:00" }).decodeToString()
+        assertTrue("K5 short" in pdf && "Bought charcoal" in pdf)
+        assertTrue(s.reopenShift("shift").openShift("Adam") != null)
+    }
+
+    @Test fun taxesBarcodesAndShiftsAreStored() {
+        val full = shop.saveItem(coke.copy(barcode = "123", tax = NO_TAX)).taxed(false).startShift(500, at(3))
+            .let { it.pay(it.openSale("m")!!.id, "c", 5, "Adam") }.let { it.closeShift(it.shifts.keys.single(), 1, "x", 6) }
+        val columns = Regex("""\(\?(,\?)*\)""")
+        val tables = SHOP_TABLES.map { table -> changes(Shop(), full).filter { it.table == table && columns.containsMatchIn(it.text) }.map { it.args } }
+        assertEquals(full, shopFrom(tables))
+        val before = tables.zip(listOf(3, 7, 7, 7, 7, 4, 6)) { rows, n -> rows.map { it.take(n) } }
+        assertEquals("", shopFrom(before).items.getValue("COKE").tax)
+    }
+
+    @Test fun theReceiptShowsTheTax() {
+        fun text(s: Shop) = receipt(s, s.openSale("m")!!) { "2026-12-26" to "10:00:00" }.decodeToString()
+        assertTrue("(VAT 16% in the total)" in text(shop.taxed(true)))
+        assertTrue("(Before tax)" in text(shop.taxed(false)) && "(VAT 16%)" in text(shop.taxed(false)))
+        assertFalse("tax)" in text(shop.change("m", "COKE", 1, at(1))))
+    }
 }

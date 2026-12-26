@@ -14,6 +14,10 @@ renameSync('dist/pos/sw.js', 'dist/sw.js');
 cpSync(kotlin, 'dist/pos/kotlin', { recursive: true, filter: (f) => !f.endsWith('.map') });
 cpSync(join(sqlite, 'sqlite3.wasm'), 'dist/pos/sqlite/sqlite3.wasm');
 cpSync(join(sqlite, readdirSync(sqlite).find((f) => f.startsWith('sqlite3-bundler-friendly'))), 'dist/pos/sqlite/sqlite3.mjs');
+// Reads barcodes on phones that can't do it themselves. It is large, so a phone gets it the first time it scans.
+mkdirSync('dist/pos/scan');
+cpSync('node_modules/zxing-wasm/dist/iife/reader/index.js', 'dist/pos/scan/reader.js');
+cpSync('node_modules/zxing-wasm/dist/reader/zxing_reader.wasm', 'dist/pos/scan/reader.wasm');
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 // Many web servers send .mjs with the wrong type, and browsers then refuse to run it.
@@ -22,7 +26,7 @@ for (const f of walk('dist').filter((f) => f.endsWith('.mjs'))) {
   renameSync(f, f.replace(/\.mjs$/, '.js'));
 }
 
-const files = walk('dist').filter((f) => !f.endsWith('sw.js') && !f.includes('/start-')).sort(); // iPhones keep their own copy of the start pictures
+const files = walk('dist').filter((f) => !f.endsWith('sw.js') && !f.includes('/start-') && !f.includes('/scan/')).sort(); // iPhones keep their own copy of the start pictures
 const hash = createHash('sha256');
 for (const f of files) hash.update(f).update(readFileSync(f));
 hash.update(readFileSync('dist/sw.js'));

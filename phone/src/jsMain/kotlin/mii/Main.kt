@@ -86,6 +86,7 @@ fun main() = launch(::fatal) {
     followKeyboard()
     watchFingers()
     watchClock()
+    watchScanner(::scannedOutside)
     val offline = window.navigator.asDynamic().serviceWorker
     if (offline != null) {
         (offline.register("/sw.js", js("({ scope: '/pos' })")) as Promise<Any?>).then { worker = it }
@@ -554,6 +555,7 @@ private fun sell() {
                 for (g in tabs) button(g ?: "Popular", if (g == shown) "on" else "") { open(g) }
                     .also { if (g == shown) it.setAttribute("aria-current", "true") }
             }
+            if (shop.activeItems.any { it.barcode.isNotEmpty() }) button("Scan", "link", "Scan barcodes") { scanSale() }
             if (shown != null) button(if (asList) "Grid" else "List", "link", if (asList) "Show as a grid" else "Show as a list") {
                 asList = !asList
                 window.localStorage["list"] = if (asList) "1" else ""
@@ -612,6 +614,10 @@ private fun sell() {
                     }
                     el("span", "amount", formatMoney(line.amount))
                 }
+            }
+            for ((tax, sum) in sale.taxes) if (!tax.included) el("div", "row note") {
+                el("span", text = tax.label)
+                el("span", "amount", formatMoney(sum))
             }
             el("div", "row total") {
                 el("span", text = "Total")
@@ -680,6 +686,43 @@ private fun tap(code: String, delta: Int, rate: Money? = null) {
     act { save(shop.change(to, code, delta, stamp(), rate)); own = true; refresh() }
 }
 
+/** Scans one item after another into the sale, and says what was added. */
+private fun scanSale() = sheet("Scan") { close ->
+    val said = el("p", "change") { setAttribute("role", "status") }
+    val sum = el("p", "note")
+    fun show() { sum.textContent = shop.openSale(customerId)?.let { "Total ${formatMoney(it.total)}" } ?: "Hold a barcode in front of the camera." }
+    show()
+    camera { code ->
+        act {
+            val item = shop.scanned(code)
+            if (item == null) said.textContent = "No item has the barcode $code"
+            else {
+                save(shop.change(customerId, item.code, 1, stamp()))
+                own = true
+                stale = true
+                val n = shop.openSale(customerId)!!.lines.filter { it.code == item.code }.sumOf { it.qty }
+                said.textContent = if (n > 1) "$n × ${item.name}" else item.name
+            }
+            show()
+        }
+        true
+    }
+    submit("Done") { close() }
+}
+
+/** From a scanner that types like a keyboard. On Items and Stock it opens the item, everywhere else it sells it. */
+private fun scannedOutside(code: String) {
+    if (user == null || document.querySelector(".sheet") != null) return
+    val item = shop.scanned(code)
+    if (item == null) return toast("No item has the barcode $code", if (rules.items) null else "Add item") { tab = Tab.Items; render(); editItem(null, code) }
+    when (tab) {
+        Tab.Sell -> tap(item.code, 1)
+        Tab.Items -> editItem(item)
+        Tab.Stock -> if (!rules.stock) countItem(item)
+        else -> { tab = Tab.Sell; render(); tap(item.code, 1) }
+    }
+}
+
 private fun Element.methodRow(m: PayMethod, action: () -> Unit) = button("", "item", action = action).apply {
     el("span", "name") {
         el("b", text = if (m.type == PayType.CASH) m.type.label else m.network)
@@ -734,7 +777,7 @@ private fun changeText(change: Money) = if (change > 0) ". Change ${formatMoney(
 
 private fun settle(sale: Sale) = askMethod(sale, null) { m, change ->
     act {
-        save(shop.settle(sale.id, m.id, Date.now().toLong()))
+        save(shop.settle(sale.id, m.id, Date.now().toLong(), user?.name ?: ""))
         render()
         toast("Paid ${formatMoney(sale.total)}, ${m.label}" + changeText(change), "Undo") { act { save(shop.unsettle(sale.id)); render() } }
     }
@@ -770,6 +813,40 @@ private fun editMethod(method: PayMethod?, then: () -> Unit): Unit = sheet(if (m
     if (method != null) button(if (method.disabled) "Use again" else "Stop using", "link wide") { act { store(!method.disabled) } }
 }
 
+private fun editTax(tax: Tax?): Unit = sheet(tax?.label ?: "New tax") { close ->
+    if (tax != null && tax.id.startsWith("E-")) {
+        el("p", text = "This comes from ERPNext. Change it there.")
+        submit("OK") { close() }
+        return@sheet
+    }
+    if (team != null) el("p", "note", "Open Mii on all your phones first, so that they all have this version.")
+    val name = field("Name", tax?.name ?: "VAT")
+    val rate = field("Rate (%)", tax?.let { formatRate(it.rate).dropLast(1) } ?: "", "decimal", "16")
+    var included = tax?.included ?: shop.activeTaxes.firstOrNull()?.included ?: true
+    val choices = el("div", "pills wrap") { setAttribute("role", "group"); setAttribute("aria-label", "Your prices") }
+    val what = el("p", "note")
+    fun show() {
+        choices.textContent = ""
+        for ((label, value) in listOf("In your prices" to true, "Added on top" to false)) choices.button(label, if (value == included) "pill on" else "pill") { included = value; show() }
+            .setAttribute("aria-pressed", "${value == included}")
+        val on = LineTax("", parseRate(rate.value) ?: 1600, included).on(10000)
+        what.textContent = if (included) "An item of ${formatMoney(10000)} still costs that, with ${formatMoney(on)} tax in it."
+        else "An item of ${formatMoney(10000)} then costs ${formatMoney(10000 + on)}."
+    }
+    rate.oninput = { show() }
+    show()
+    suspend fun store(usual: Boolean, hide: Boolean) {
+        val percent = requireNotNull(parseRate(rate.value)) { "Enter the rate, like 16" }
+        save(shop.saveTax(Tax(tax?.id ?: newId(), name.value, percent, included, usual, hide)))
+        close()
+        render()
+    }
+    submit("Save") { store(tax?.usual ?: false, tax?.disabled ?: false) }
+    if (tax != null && !tax.disabled && !tax.usual) button("Make it the usual tax", "pill wide") { act { store(true, false) } }
+    if (tax != null) button(if (tax.disabled) "Use again" else "Stop using", "link wide") { act { store(tax.usual, !tax.disabled) } }
+    if (tax == null) rate.focus()
+}
+
 private fun finish(shown: Sale, methodId: String, change: Money = 0) = act {
     val current = shop.sales[shown.id]
     // Another phone may have added to the sale, or closed it, while the payment was being chosen.
@@ -777,7 +854,7 @@ private fun finish(shown: Sale, methodId: String, change: Money = 0) = act {
         render()
         return@act toast("Another phone changed this sale. Check it.")
     }
-    save(shop.pay(current.id, methodId, Date.now().toLong()))
+    save(shop.pay(current.id, methodId, Date.now().toLong(), user?.name ?: ""))
     customerId = WALK_IN
     render()
     val what = if (methodId == UNPAID) "Unpaid: ${formatMoney(current.total)}, ${shop.customers.getValue(current.customerId).name}"
@@ -852,10 +929,10 @@ private fun orderPrice(input: HTMLInputElement): Money = if (input.value.isBlank
 private fun count(text: String): Int =
     requireNotNull(text.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter a whole number" }
 
-private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { close ->
+private fun editItem(item: Item?, scanned: String = ""): Unit = sheet(item?.name ?: "New item") { close ->
     var image = item?.image ?: ""
     val theirs = rules.items && item != null
-    if (theirs) el("p", "note", "Name, price, category and unit come from ERPNext. Change them there.")
+    if (theirs) el("p", "note", "Name, price, category, unit, tax and barcode come from ERPNext. Change them there.")
     val name = field("Item name", item?.name ?: "", hint = "Coke 500ml, Chicken & Chips")
     val price = field("Selling price", item?.let { priceText(it.price) } ?: "", "decimal")
     // Next to each other, because an iPhone's Next arrow skipped Unit when the categories were between them.
@@ -870,6 +947,28 @@ private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { clos
     val counts = item == null && !rules.stock
     val opening = if (counts) field("Opening stock (optional)", mode = "numeric", hint = "How many you have now") else null
     val order = if (counts) field("Order price (optional)", mode = "decimal", hint = "What one costs you") else null
+    val barcode = field("Barcode (optional)", item?.barcode ?: scanned)
+    barcode.disabled = theirs
+    // A scanner ends with Enter, which would save the item before it is finished.
+    barcode.onkeydown = { if (it.key == "Enter") { it.preventDefault(); barcode.blur() } }
+    if (!theirs) button("Scan the barcode") { scanOne { barcode.value = cleanBarcodes(barcode.value + " " + it) } }
+    var tax = item?.tax ?: ""
+    val taxes = shop.activeTaxes
+    if (taxes.isNotEmpty()) {
+        el("p", "note", "Tax")
+        val pills = el("div", "pills wrap") { setAttribute("role", "group"); setAttribute("aria-label", "Tax") }
+        val usual = shop.usualTax
+        fun show() {
+            pills.textContent = ""
+            // An item whose own tax is no longer in use is sold without one.
+            val now = if (tax.isEmpty() || tax == usual?.id) usual?.id ?: NO_TAX else tax.takeIf { id -> taxes.any { it.id == id } } ?: NO_TAX
+            for ((id, label) in taxes.map { it.id to it.label } + (NO_TAX to "No tax")) pills.button(label, if (id == now) "pill on" else "pill") {
+                tax = if (id == usual?.id) "" else id
+                show()
+            }.also { b -> b.setAttribute("aria-pressed", "${id == now}"); if (theirs) b.setAttribute("disabled", "") }
+        }
+        show()
+    }
     val code = field("Item code (same as the name)", item?.code ?: "")
     code.disabled = true
     if (item == null) name.oninput = { code.value = name.value.trim() }
@@ -885,7 +984,7 @@ private fun editItem(item: Item?): Unit = sheet(item?.name ?: "New item") { clos
         }
     }
     suspend fun store(hide: Boolean = false) {
-        val next = shop.saveItem(Item(item?.code ?: "", name.value, category.value, uom.value, price(price, "selling price"), image, hide))
+        val next = shop.saveItem(Item(item?.code ?: "", name.value, category.value, uom.value, price(price, "selling price"), image, hide, tax, barcode.value))
         val qty = opening?.value?.trim().orEmpty()
         save(if (qty.isEmpty()) next else next.setOpening(name.value.trim(), count(qty), orderPrice(order!!), price(price, "selling price"), stamp()))
         lastCategory = category.value.trim()
@@ -904,22 +1003,22 @@ private fun stock() {
     page("stock") {
         if (shop.activeItems.isEmpty()) el("p", "empty", "Add items first, then count them here.")
         val lines = shop.stock().associateBy { it.item.code }
-        itemRows(shop.activeItems, { left(lines.getValue(it.code).balance) }) { item ->
-            sheet(item.name) { close ->
-                val last = shop.lastOpening(item.code)
-                el("p", "note", "Count what you have now.")
-                val qty = field("Quantity (${item.uom})", mode = "numeric")
-                val order = field("Order price (optional)", last?.takeIf { it.orderPrice > 0 }?.let { priceText(it.orderPrice) } ?: "", "decimal")
-                val selling = field("Selling price", priceText(item.price), "decimal")
-                submit("Save") {
-                    save(shop.setOpening(item.code, count(qty.value), orderPrice(order), price(selling, "selling price"), stamp()))
-                    close()
-                    render()
-                }
-                qty.focus()
-            }
-        }
+        itemRows(shop.activeItems, { left(lines.getValue(it.code).balance) }, ::countItem)
     }
+}
+
+private fun countItem(item: Item) = sheet(item.name) { close ->
+    val last = shop.lastOpening(item.code)
+    el("p", "note", "Count what you have now.")
+    val qty = field("Quantity (${item.uom})", mode = "numeric")
+    val order = field("Order price (optional)", last?.takeIf { it.orderPrice > 0 }?.let { priceText(it.orderPrice) } ?: "", "decimal")
+    val selling = field("Selling price", priceText(item.price), "decimal")
+    submit("Save") {
+        save(shop.setOpening(item.code, count(qty.value), orderPrice(order), price(selling, "selling price"), stamp()))
+        close()
+        render()
+    }
+    qty.focus()
 }
 
 /** ERPNext keeps the stock, so there is nothing to count here. */
@@ -969,6 +1068,11 @@ private fun report() {
             el("span", text = if (team == null) "Earlier sales have no backup." else "Some sales are only on this phone.")
             button("Save backup", "pill") { act { backup() } }
         }
+        val mine = shop.openShift(user?.name ?: "")
+        if (isToday && mine != null) el("div", "row remind") {
+            el("span", text = "Your shift since ${shiftTime(mine.openedAt)}")
+            button("Close shift", "pill") { closeShift(mine) }
+        }
         val sold = shop.sold(day, startOfDay(day, 1))
         val open = shop.openSales
         val earlier = if (isToday) shop.unpaidSales - sold.unpaid.toSet() else emptyList()
@@ -1003,6 +1107,12 @@ private fun report() {
                 if (methods.size > 1) amounts("Total", sold.paidTotal).className = "sum"
             }
         }
+        val taxes = taxesIn(sold.all)
+        if (taxes.isNotEmpty()) {
+            el("h2", text = "Tax in these sales")
+            el("table") { for ((tax, sum) in taxes) amounts(tax.label, sum) }
+        }
+        shiftList(day, isToday, mine)
         if (people.isNotEmpty()) {
             el("h2", text = "Sales")
             el("table", "sales") {
@@ -1037,6 +1147,84 @@ private fun report() {
     }
 }
 
+private fun shiftTime(at: Long) = localDateTime(at).let { (date, time) -> if (at >= startOfToday()) time.take(5) else "$date ${time.take(5)}" }
+
+/** The shifts closed on this day, and today also the ones that are open. Without any, only an offer to start one. */
+private fun Element.shiftList(day: Long, isToday: Boolean, mine: Shift?) {
+    val closed = shop.shiftsClosed(day, startOfDay(day, 1))
+    val open = if (isToday) shop.shifts.values.filter { it.isOpen }.sortedBy { it.openedAt } else emptyList()
+    if (closed.isEmpty() && !isToday) return
+    el("h2", text = "Shifts")
+    if (closed.isNotEmpty() || open.isNotEmpty()) el("div", "list") {
+        for (s in closed + open) button("", "item") { if (s.isOpen && s.id == mine?.id) closeShift(s) else shiftDetails(s) }.apply {
+            el("span", "name") {
+                el("b", text = s.owner.ifEmpty { "No name" })
+                el("small", text = if (s.isOpen) "Since ${shiftTime(s.openedAt)}" else "${shiftTime(s.openedAt)} to ${localDateTime(s.closedAt!!).second.take(5)}")
+            }
+            el("span", "amount", if (s.isOpen) "Open" else differenceText(s.difference))
+        }
+    }
+    if (isToday && mine == null) {
+        el("p", "note", "Count the cash when you start and when you stop, to see if it is right.")
+        button("Start shift") { startShift() }
+    }
+}
+
+private fun startShift() = sheet("Start shift") { close ->
+    val cash = field("Cash you start with", mode = "decimal", hint = "0 if there is none")
+    submit("Start shift") {
+        save(shop.startShift(price(cash, "cash you start with"), stamp()))
+        close()
+        render()
+        toast("Shift started")
+    }
+    cash.focus()
+}
+
+private fun closeShift(shift: Shift) = sheet("Close shift") { close ->
+    el("p", "note", "Count all the cash, also what you started with.")
+    val cash = field("Cash you counted", mode = "decimal")
+    val result = el("p", "change") { setAttribute("role", "status"); hidden = true }
+    val should = el("p", "note") { hidden = true }
+    // Shown only once something is entered, so that people count first.
+    cash.oninput = {
+        val counted = parseMoney(cash.value)
+        for (e in listOf(result, should)) e.hidden = counted == null
+        if (counted != null) {
+            val expected = shop.expectedCash(shift)
+            result.textContent = differenceText(counted - expected)
+            should.textContent = "Started with ${formatMoney(shift.float)}, cash sales ${formatMoney(expected - shift.float)}, so ${formatMoney(expected)}."
+        }
+        null
+    }
+    val note = field("Note (optional)", hint = "K50 for charcoal")
+    submit("Close shift") {
+        save(shop.closeShift(shift.id, price(cash, "cash you counted"), note.value, Date.now().toLong()))
+        close()
+        render()
+        toast("Shift closed. ${differenceText(shop.shifts.getValue(shift.id).difference)}", "Undo") { act { save(shop.reopenShift(shift.id)); render() } }
+    }
+    cash.focus()
+}
+
+private fun shiftDetails(s: Shift) = sheet(s.owner.ifEmpty { "Shift" }) { close ->
+    el("p", "note", "Since ${shiftTime(s.openedAt)}" + if (s.isOpen) "" else ", closed ${shiftTime(s.closedAt!!)}")
+    val sold = shop.salesOf(s)
+    el("table") {
+        amounts("Started with", s.float)
+        for ((label, sum) in shop.paidByMethod(sold)) amounts(label, sum)
+        if (!s.isOpen) {
+            amounts("Cash there should be", s.expected).className = "sum"
+            amounts("Cash counted", s.counted).className = "sum"
+        }
+    }
+    if (!s.isOpen) el("p", "change", differenceText(s.difference))
+    if (s.note.isNotEmpty()) el("p", text = s.note)
+    if (!s.isOpen && s.owner == user?.name && shop.openShift(s.owner) == null) button("Open the shift again", "link wide") {
+        act { save(shop.reopenShift(s.id)); close(); render() }
+    }
+}
+
 private fun Element.amounts(name: String, vararg sums: Money) = el("tr") {
     el("td", text = name)
     for (sum in sums) el("td", text = if (sum == 0L) "–" else formatMoney(sum))
@@ -1063,7 +1251,9 @@ private fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerId
             el("span", "amount", formatMoney(l.amount))
         }
     }
+    for ((tax, sum) in sale.taxes) if (!tax.included) el("div", "row") { el("span", text = tax.label); el("span", "amount", formatMoney(sum)) }
     el("div", "row total") { el("span", text = "Total"); el("strong", text = formatMoney(sale.total)) }
+    for ((tax, sum) in sale.taxes) if (tax.included) el("p", "note", "${tax.label} in the total: ${formatMoney(sum)}")
     button("Send receipt", "pill strong wide") {
         act { note("receipt"); saveFile("receipt-$date-${time.take(5).replace(":", "h")}.pdf", "application/pdf", receipt(shop, sale, ::localDateTime)) }
     }
@@ -1090,6 +1280,15 @@ private fun more() {
             }
         }
         button("Add payment method") { editMethod(null) {} }
+        el("h2", text = "Taxes")
+        if (shop.taxes.isEmpty()) el("p", "note", "Only if you charge one, like VAT.")
+        else el("div", "list") {
+            for (t in shop.activeTaxes + shop.taxes.values.filter { it.disabled }) button("", "item") { editTax(t) }.apply {
+                el("span", "name") { el("b", text = t.label); el("small", text = if (t.included) "In your prices" else "Added to your prices") }
+                el("span", "note", if (t.disabled) "Not in use" else if (t.usual) "Usual" else "")
+            }
+        }
+        button("Add tax") { editTax(null) }
         // Amounts are bare numbers, so the currency can only be chosen before the first sale.
         if (shop.sales.isEmpty() && !rules.items && !rules.stock) {
             el("h2", text = "Currency")

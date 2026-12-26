@@ -144,7 +144,11 @@ fun receipt(shop: Shop, sale: Sale, dateTime: (Long) -> Pair<String, String>): B
     pdf.gap(8)
     pdf.rule()
     pdf.gap(4)
+    val (inside, added) = sale.taxes.partition { (tax, _) -> tax.included }
+    if (added.isNotEmpty()) pdf.line("Before tax", formatMoney(sale.lines.sumOf { it.amount }))
+    for ((tax, sum) in added) pdf.line(tax.label, formatMoney(sum))
     pdf.line("Total", formatMoney(sale.total), size = 17, bold = true)
+    for ((tax, sum) in inside) pdf.line("${tax.label} in the total", formatMoney(sum), size = 11, quiet = true)
     pdf.line(if (sale.isUnpaid) "Not paid yet" else "Paid by ${shop.receiptLabel(sale)}")
     pdf.gap(10)
     pdf.paragraph("Made with Mii POS. This is not a tax invoice.")
@@ -180,6 +184,7 @@ fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, until: Long 
             pdf.line(name(sale), formatMoney(sale.total), bold = true)
             pdf.line(note(sale), size = 11, quiet = true)
             for (l in sale.lines) pdf.line("${l.qty} x ${l.name}", formatMoney(l.amount), size = 11)
+            for ((tax, sum) in sale.taxes) if (!tax.included) pdf.line(tax.label, formatMoney(sum), size = 11)
             pdf.gap(8)
         }
     }
@@ -207,6 +212,23 @@ fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, until: Long 
         for ((label, sum) in shop.paidByMethod(paid)) pdf.line(label, formatMoney(sum))
         pdf.line("Total", formatMoney(sold.paidTotal), bold = true)
     }
+    val taxes = taxesIn(sold.all)
+    if (taxes.isNotEmpty()) {
+        heading("Tax in these sales")
+        for ((tax, sum) in taxes) pdf.line(tax.label, formatMoney(sum))
+    }
+    val shifts = shop.shiftsClosed(from, until)
+    if (shifts.isNotEmpty()) {
+        heading("Shifts")
+        for (s in shifts) {
+            pdf.keep(if (s.note.isEmpty()) 60 else 76)
+            pdf.line(s.owner.ifEmpty { "No name" }, differenceText(s.difference), bold = true)
+            pdf.line("${moment(s.openedAt)} to ${moment(s.closedAt!!)}", size = 11, quiet = true)
+            pdf.line("Started with ${formatMoney(s.float)}, should have ${formatMoney(s.expected)}", "Has ${formatMoney(s.counted)}", size = 11)
+            if (s.note.isNotEmpty()) pdf.line(s.note, size = 11, quiet = true)
+            pdf.gap(8)
+        }
+    }
     val closed = shop.closedSince(from, until)
     if (closed.isNotEmpty()) {
         heading("Items sold")
@@ -214,6 +236,7 @@ fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, until: Long 
             .map { lines -> Triple(lines.first().name, lines.sumOf { it.qty }, lines.sumOf { it.amount }) }
             .sortedByDescending { it.third }
             .forEach { (item, qty, amount) -> pdf.line("$qty x $item", formatMoney(amount)) }
+        for ((tax, sum) in taxesIn(closed)) if (!tax.included) pdf.line(tax.label, formatMoney(sum))
     }
     for ((who, part) in sold.byPerson()) {
         sales("Sold by $who", part.all.sortedBy { it.paidAt ?: it.closedAt }) {

@@ -141,3 +141,6 @@ body:has(.cart) .toast, .sheet ~ .toast { top: calc(12px + env(safe-area-inset-t
 }
 .plans { display: grid; gap: 12px; margin: 12px 0; } .plans section { border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 8px; } .plans h3, .plans p { margin: 0; } .plans .row { justify-content: space-between; }
 .iphone.typing .panel { padding-bottom: 60px; } .iphone.typing:not(.tight) .panel > [type=submit] { bottom: 54px; box-shadow: 0 30px 0 var(--page), 0 54px 0 var(--page); }
+.camera { position: relative; aspect-ratio: 4/3; max-height: 50dvh; background: var(--ink); border-radius: 14px; overflow: hidden; display: grid; place-items: center; } .camera .note { color: #fff; padding: 16px; text-align: center; }
+.camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pill:disabled { opacity: .55; cursor: default; }

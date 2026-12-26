@@ -35,6 +35,13 @@ self.addEventListener('fetch', (event) => {
       const page = await cache.match('/pos/app.txt');
       if (page) return new Response(page.body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
     }
-    return (await cache.match(event.request, { ignoreSearch: true })) ?? fetch(event.request);
+    const kept = await cache.match(event.request, { ignoreSearch: true });
+    if (kept || !new URL(event.request.url).pathname.startsWith('/pos/scan/')) return kept ?? fetch(event.request);
+    // The barcode reader is kept from its first use on, also by later versions of the app.
+    const scan = await caches.open('scan'), reader = await scan.match(event.request);
+    if (reader) return reader;
+    const response = await fetch(event.request);
+    if (response.ok) await scan.put(event.request, response.clone());
+    return response;
   })());
 });

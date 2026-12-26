@@ -20,9 +20,15 @@ data class Item(
     val price: Money,
     val image: String = "",
     val disabled: Boolean = false,
-)
+    /** The id of its tax, [NO_TAX], or empty for the shop's usual one. */
+    val tax: String = "",
+    /** Several are separated by spaces: a maker may change the code while old packets are still on the shelf. */
+    val barcode: String = "",
+) {
+    val barcodes: List<String> get() = barcode.split(" ").filter { it.isNotEmpty() }
+}
 
-data class Line(val code: String, val name: String, val uom: String, val rate: Money, val qty: Int) {
+data class Line(val code: String, val name: String, val uom: String, val rate: Money, val qty: Int, val tax: LineTax? = null) {
     val amount: Money get() = rate * qty
 }
 
@@ -52,11 +58,17 @@ data class Sale(
     val methodId: String? = null,
     /** Set only when the money came after the sale was closed. */
     val settledAt: Long? = null,
+    /** Who took the money, for their shift. Empty on sales from before there were shifts. */
+    val cashier: String = "",
 ) {
     val isOpen: Boolean get() = closedAt == null
     val isUnpaid: Boolean get() = !isOpen && methodId == UNPAID
     val paidAt: Long? get() = if (isUnpaid) null else settledAt ?: closedAt
-    val total: Money get() = lines.sumOf { it.amount }
+    /** The tax in this sale, for each kind of it. */
+    val taxes: List<Pair<LineTax, Money>> get() =
+        lines.filter { it.tax != null }.groupBy { it.tax!! }.map { (tax, lines) -> tax to tax.on(lines.sumOf { it.amount }) }
+    val total: Money get() = lines.sumOf { it.amount } + taxes.sumOf { (tax, sum) -> if (tax.included) 0 else sum }
+    val takenBy: String get() = cashier.ifEmpty { owner }
 }
 
 /** A stock count: from [at] on, the item has [qty] on hand. */
@@ -81,7 +93,6 @@ data class StockLine(val item: Item, val opening: Int, val sold: Int) {
 /** Who did something, when, and an id for the record it creates. */
 data class Stamp(val id: String, val at: Long, val user: String)
 
-/** Everything the till knows. Each action returns a new Shop and leaves this one untouched. */
 /**
  * What was sold, with the paid and the unpaid sales next to each other. Every sale counts once: on the day its money came
  * in, or while it is owed, on the day it was closed.
@@ -98,6 +109,7 @@ data class Sold(val paid: List<Sale>, val unpaid: List<Sale>) {
         .sortedWith(compareBy({ -it.second.total }, { it.first }))
 }
 
+/** Everything the till knows. Each action returns a new Shop and leaves this one untouched. */
 data class Shop(
     val customers: Map<String, Customer> = emptyMap(),
     val items: Map<String, Item> = emptyMap(),
@@ -105,6 +117,8 @@ data class Shop(
     val openings: Map<String, Opening> = emptyMap(),
     val moves: Map<String, Move> = emptyMap(),
     val methods: Map<String, PayMethod> = emptyMap(),
+    val taxes: Map<String, Tax> = emptyMap(),
+    val shifts: Map<String, Shift> = emptyMap(),
 ) {
     val openSales: List<Sale> get() = sales.values.filter { it.isOpen }
 
@@ -162,7 +176,7 @@ data class Shop(
         val after = maxOf(0, before + delta)
         if (after == before) return this
         val lines = when {
-            line == null -> sale.lines + Line(code, item.name, item.uom, item.price, after)
+            line == null -> sale.lines + Line(code, item.name, item.uom, item.price, after, taxOf(item)?.onLine())
             after == 0 -> sale.lines - line
             else -> sale.lines.map { if (it === line) it.copy(qty = after) else it }
         }
@@ -189,25 +203,25 @@ data class Shop(
         return copy(methods = methods + (clean.id to clean))
     }
 
-    fun pay(saleId: String, methodId: String, at: Long): Shop {
+    fun pay(saleId: String, methodId: String, at: Long, by: String = ""): Shop {
         val sale = sales.getValue(saleId)
         require(sale.isOpen) { "This sale is already closed" }
         if (methodId == UNPAID) require(sale.customerId != WALK_IN) { "Choose who owes this" }
         else require(methods[methodId]?.disabled == false) { "Choose how it was paid" }
-        return copy(sales = sales + (saleId to sale.copy(closedAt = at, methodId = methodId)))
+        return copy(sales = sales + (saleId to sale.copy(closedAt = at, methodId = methodId, cashier = if (methodId == UNPAID) "" else by)))
     }
 
     /** Records the money for a sale that was closed unpaid. */
-    fun settle(saleId: String, methodId: String, at: Long): Shop {
+    fun settle(saleId: String, methodId: String, at: Long, by: String = ""): Shop {
         val sale = sales.getValue(saleId)
         require(sale.isUnpaid) { "This sale is already paid" }
         require(methods[methodId]?.disabled == false) { "Choose how it was paid" }
-        return copy(sales = sales + (saleId to sale.copy(methodId = methodId, settledAt = at)))
+        return copy(sales = sales + (saleId to sale.copy(methodId = methodId, settledAt = at, cashier = by)))
     }
 
     /** Undoes [settle]. */
     fun unsettle(saleId: String): Shop =
-        copy(sales = sales + (saleId to sales.getValue(saleId).copy(methodId = UNPAID, settledAt = null)))
+        copy(sales = sales + (saleId to sales.getValue(saleId).copy(methodId = UNPAID, settledAt = null, cashier = "")))
 
     /** Corrects how a paid sale was paid. The time it was paid stays the same. */
     fun changeMethod(saleId: String, methodId: String): Shop {
@@ -242,8 +256,9 @@ data class Shop(
     fun reopen(saleId: String): Shop {
         val sale = sales.getValue(saleId)
         val newer = openSale(sale.customerId)
-        if (newer == null || newer.id == saleId) return copy(sales = sales + (saleId to sale.copy(closedAt = null, methodId = null, settledAt = null)))
-        return copy(sales = sales - newer.id + (saleId to sale.copy(closedAt = null, methodId = null, settledAt = null, lines = join(sale.lines, newer.lines))))
+        val open = sale.copy(closedAt = null, methodId = null, settledAt = null, cashier = "")
+        if (newer == null || newer.id == saleId) return copy(sales = sales + (saleId to open))
+        return copy(sales = sales - newer.id + (saleId to open.copy(lines = join(sale.lines, newer.lines))))
     }
 
     /** Puts an open sale under another customer, joining that customer's open sale if there is one. */
@@ -259,7 +274,7 @@ data class Shop(
     private fun join(a: List<Line>, b: List<Line>): List<Line> {
         val out = a.toMutableList()
         for (line in b) {
-            val i = out.indexOfFirst { it.code == line.code && it.rate == line.rate }
+            val i = out.indexOfFirst { it.code == line.code && it.rate == line.rate && it.tax == line.tax }
             if (i >= 0) out[i] = out[i].copy(qty = out[i].qty + line.qty) else out += line
         }
         return out
@@ -272,6 +287,7 @@ data class Shop(
             name = item.name.trim(),
             group = groups.firstOrNull { it.equals(item.group.trim(), ignoreCase = true) } ?: item.group.trim(),
             uom = item.uom.trim().ifEmpty { "Nos" },
+            barcode = cleanBarcodes(item.barcode),
         )
         require(clean.name.isNotEmpty()) { "Enter an item name" }
         require(clean.group.isNotEmpty()) { "Enter a category" }
@@ -279,7 +295,15 @@ data class Shop(
         if (item.code.isEmpty()) {
             require(items.keys.none { it.equals(clean.code, ignoreCase = true) }) { "${clean.code} is already an item" }
         }
+        for (code in clean.barcodes) scanned(code)?.let { other ->
+            require(other.code == clean.code) { "${other.name} already has the barcode $code" }
+        }
         return copy(items = items + (clean.code to clean))
+    }
+
+    /** The item with this barcode. One that is hidden does not count. */
+    fun scanned(barcode: String): Item? = cleanBarcodes(barcode).let { code ->
+        if (code.isEmpty()) null else items.values.firstOrNull { !it.disabled && it.barcodes.any { b -> sameBarcode(b, code) } }
     }
 
     /** Records counted stock. The selling price becomes the item's price. */

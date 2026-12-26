@@ -316,4 +316,32 @@ class SyncTest {
             assertTrue("c" in phone.shop.methods)
         }
     }
+
+    @Test fun taxesBarcodesAndShiftsReachTheOtherPhone() {
+        val (_, a, b) = phones()
+        a.act { it.saveTax(Tax("t", "VAT", 1600, included = false)).saveItem(it.items.getValue("COKE").copy(barcode = "123")).startShift(1000, a.stamp) }
+        a.act { it.change("m", "COKE", 1, a.stamp) }
+        both(a, b)
+        assertEquals(1740, b.shop.openSale("m")!!.total)
+        assertEquals("COKE", b.shop.scanned("123")!!.code)
+        b.act { it.change("m", "COKE", 1, b.stamp) }
+        a.act { it.change("m", "COKE", 1, a.stamp) }
+        both(a, b)
+        assertEquals(5220, a.shop.openSale("m")!!.total)
+        a.act { s -> s.pay(s.openSale("m")!!.id, "c", clock++, "a").let { it.closeShift(it.openShift("a")!!.id, 6220, "", clock++) } }
+        both(a, b)
+        assertEquals(a.shop.shifts, b.shop.shifts)
+        assertEquals(0, b.shop.shifts.values.single().difference)
+        assertEquals("a", b.shop.sales.values.single().cashier)
+    }
+
+    @Test fun whatAnOlderPhoneLeavesOutOfAnItemIsKept() {
+        val (server, a, b) = phones()
+        a.act { it.saveItem(it.items.getValue("COKE").copy(barcode = "123")) }
+        val key = Key("item", "COKE")
+        val old = server.latest.getValue(key)
+        server.latest[key] = old.copy(rev = "${++server.seq}", doc = old.doc - "tax" - "barcode" + ("price" to 1700L))
+        both(a, b)
+        assertEquals("123" to 1700L, b.shop.items.getValue("COKE").let { it.barcode to it.price })
+    }
 }
