@@ -19,7 +19,7 @@ class TestPlans(unittest.TestCase):
 	def setUp(self):
 		plans.first_plans()
 		site = frappe.get_single("Mii Plans")
-		site.ask_shops = 1
+		site.ask_shops, site.places = 1, 0
 		for p in site.plans:
 			p.price = "" if p.analysed == plans.EVERYTHING else "K50 a month"
 		site.save()
@@ -86,6 +86,32 @@ class TestPlans(unittest.TestCase):
 		plans.paid(self.team)  # once
 		settings = self.settings()
 		self.assertEqual((settings["ask"], settings["waiting"], settings["paid_until"]), (False, False, None))
+
+	def test_the_founder_places_run_out(self):
+		def offered(token):
+			offers = as_phone(token, api.plans_offered)
+			return offers["places_left"], [p["title"] for p in offers["plans"]]
+
+		everything = ["Free", "No names", "Private"]
+		self.assertEqual(offered(self.token), (None, everything))
+		frappe.db.set_single_value("Mii Plans", "places", frappe.db.count("Mii Team", {"founder": 1}) + 1)
+		late = api.start(shop="Late " + self.tag, phone="Till")["token"]
+		late_team = frappe.db.get_value("Mii Team", {"team_name": "Late " + self.tag})
+		self.assertEqual(offered(late), (1, everything))
+		self.choose("Private")
+		self.assertTrue(as_phone(late, api.choose_plan, plan="Private", who="Late")["waiting"])
+		plans.paid(self.team)
+		self.assertEqual(offered(late), (0, ["Free"]))
+		settings = as_phone(late, api.sync)["settings"]
+		self.assertEqual((settings["ask"], settings["waiting"], settings["analysed"]), (True, False, plans.NOTHING))
+		self.assertEqual(as_phone(late, api.choose_plan, plan="No names", who="Late")["error"], "plan")
+		self.assertRaises(frappe.ValidationError, plans.paid, late_team)
+		self.assertEqual(as_phone(late, api.choose_plan, plan="Free", who="Late")["analysed"], plans.EVERYTHING)
+		# Who has a place keeps it, also when changing the plan.
+		self.assertEqual(offered(self.token), (None, everything))
+		self.assertTrue(self.choose("No names")["waiting"])
+		plans.paid(self.team)
+		self.assertEqual(self.settings()["analysed"], plans.NO_NAMES)
 
 	def test_new_terms_do_not_change_what_was_agreed(self):
 		self.choose("No names")

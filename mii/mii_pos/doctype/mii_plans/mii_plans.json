@@ -6,6 +6,7 @@
  "field_order": [
   "ask_shops",
   "plans",
+  "places",
   "how_to_pay",
   "contact"
  ],
@@ -25,6 +26,14 @@
    "description": "The plan that analyses everything is the free one. A change here does not change what a shop already agreed to."
   },
   {
+   "fieldname": "places",
+   "fieldtype": "Int",
+   "label": "Founder places",
+   "default": "0",
+   "non_negative": 1,
+   "description": "The paid plans are offered until this many shops have paid. A place counts from the moment you record the payment. 0: no limit."
+  },
+  {
    "fieldname": "how_to_pay",
    "fieldtype": "Small Text",
    "label": "How to pay",
@@ -39,7 +48,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 22:30:00.000000",
+ "modified": "2026-12-26 07:30:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Plans",

@@ -49,14 +49,15 @@ private fun rulesFrom(settings: dynamic): Rules? =
 
 class Offer(val title: String, val price: String, val free: Boolean, val privacy: String, val support: String)
 
-class Offers(val plans: List<Offer>, val howToPay: String, val contact: String)
+/** [left] is how many more shops can have a paid plan, or null if there is no limit. */
+class Offers(val plans: List<Offer>, val howToPay: String, val contact: String, val left: Int?)
 
 suspend fun offers(team: Team): Offers {
     val answer = ask("plans_offered", team.token)
     val plans = (answer.plans as Array<dynamic>).map {
         Offer(it.title as String, it.price as String, it.free as Boolean, it.privacy as String, it.support as String)
     }
-    return Offers(plans, answer.how_to_pay as String, answer.contact as String)
+    return Offers(plans, answer.how_to_pay as String, answer.contact as String, answer.places_left as Int?)
 }
 
 suspend fun choosePlan(team: Team, title: String, who: String): Rules {

@@ -1361,7 +1361,9 @@ private fun choosePlan(): Unit = sheet("Privacy and support") { close ->
                 }
             }
         }
-        if (offers.plans.all { it.free }) place.el("p", "note", "The private plans have no price yet." + if (offers.contact.isEmpty()) "" else " Write to ${offers.contact}.")
+        if (offers.left == 0) place.el("p", "note", "All founder places are taken, so the private plans are not on offer now." + if (offers.contact.isEmpty()) "" else " Write to ${offers.contact} to be told when they are back.")
+        else if (offers.left != null) place.el("p", "note", "Founder places left: ${offers.left}. A place is yours once your payment is in.")
+        else if (offers.plans.all { it.free }) place.el("p", "note", "The private plans have no price yet." + if (offers.contact.isEmpty()) "" else " Write to ${offers.contact}.")
         place.el("p", "note", "We use it to improve Mii and to learn how shops sell. Tell your customers if you agree to their names being used. You can change your plan at any time." + if (offers.contact.isEmpty()) "" else " To stop without paying, write to ${offers.contact}.")
         place.el("a", "link", "Privacy page") { setAttribute("href", "/privacy"); setAttribute("target", "_blank") }
     }

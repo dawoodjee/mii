@@ -169,7 +169,8 @@ def _settings(team):
 @answers
 def plans_offered(**_):
 	"""The plans to choose from, and the shop's own."""
-	return plans.offered() | {"now": plans.state(_me().team)}
+	team = _me().team
+	return plans.offered(team) | {"now": plans.state(team)}
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

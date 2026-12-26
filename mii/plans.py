@@ -43,27 +43,42 @@ def is_on():
 	return bool(cint(frappe.db.get_single_value("Mii Plans", "ask_shops")))
 
 
+def places_left():
+	"""How many more shops can have a paid plan, or None if there is no limit. A shop has a place once its payment is recorded."""
+	places = cint(frappe.db.get_single_value("Mii Plans", "places"))
+	return max(0, places - frappe.db.count("Mii Team", {"founder": 1})) if places else None
+
+
+def _closed(team):
+	return not frappe.db.get_value("Mii Team", team, "founder") and places_left() == 0
+
+
 def state(team):
 	"""What the phones of a shop have to know: its plan, whether to ask for one, and what is analysed now."""
 	if not is_on():
 		return {"plan": None, "ask": False, "analysed": NOTHING}
 	t = frappe.db.get_value("Mii Team", team, ["plan", "analysed", "paid_until"], as_dict=True)
 	paid = t.analysed == EVERYTHING or bool(t.paid_until and getdate(t.paid_until) >= getdate(nowdate()))
+	waiting = bool(t.plan and not paid)
+	# Who chose a paid plan and was too late to pay for it is asked again too.
+	late = waiting and not t.paid_until and _closed(team)
 	# Who stops paying is asked again. Nothing is analysed meanwhile, because nobody agreed to that.
 	return {
-		"plan": t.plan, "ask": not t.plan or bool(t.paid_until and not paid), "analysed": t.analysed if t.plan and paid else NOTHING,
-		"waiting": bool(t.plan and not paid), "paid_until": str(t.paid_until) if t.paid_until and t.analysed != EVERYTHING and str(t.paid_until) < FOR_GOOD else None,
+		"plan": t.plan, "ask": not t.plan or late or bool(t.paid_until and not paid), "analysed": t.analysed if t.plan and paid else NOTHING,
+		"waiting": waiting and not late, "paid_until": str(t.paid_until) if t.paid_until and t.analysed != EVERYTHING and str(t.paid_until) < FOR_GOOD else None,
 	}  # fmt: skip
 
 
-def offered():
+def offered(team):
+	left, founder = places_left(), frappe.db.get_value("Mii Team", team, "founder")
+	closed = left == 0 and not founder
 	site = frappe.get_cached_doc("Mii Plans")
 	return {
-		"how_to_pay": site.how_to_pay or "", "contact": site.contact or "",
+		"how_to_pay": site.how_to_pay or "", "contact": site.contact or "", "places_left": None if founder else left,
 		"plans": [
 			{"title": p.title, "price": p.price or "", "free": p.analysed == EVERYTHING, "privacy": WORDS[p.analysed], "support": p.support or ""}
 			for p in site.plans
-			if p.price or p.analysed == EVERYTHING
+			if p.analysed == EVERYTHING or (p.price and not closed)
 		],
 	}  # fmt: skip
 
@@ -71,7 +86,7 @@ def offered():
 def choose(team, phone, title, who):
 	"""Notes who agreed to what, in the words they saw. A paid plan starts once the payment is recorded."""
 	plan = next((p for p in frappe.get_cached_doc("Mii Plans").plans if p.title == title), None)
-	if not plan or not (plan.price or plan.analysed == EVERYTHING):
+	if not plan or (plan.analysed != EVERYTHING and (not plan.price or _closed(team))):
 		return False
 	now = frappe.db.get_value("Mii Team", team, ["plan", "analysed", "paid_until"], as_dict=True)
 	over = now.paid_until and getdate(now.paid_until) < getdate(nowdate())
@@ -106,7 +121,12 @@ def paid(team: str, until: str | None = None):
 	doc = frappe.get_doc("Mii Team", team)
 	if not doc.plan or doc.analysed == EVERYTHING:
 		frappe.throw(_("This shop has not chosen a paid plan."))
-	frappe.db.set_value("Mii Team", team, "paid_until", getdate(until or FOR_GOOD))
+	# One at a time, so that the last place is not given twice.
+	frappe.db.sql("select value from tabSingles where doctype = 'Mii Plans' and field = 'places' for update")
+	if _closed(team):
+		frappe.throw(_("All founder places are taken. Give this shop its money back, or raise the number in Mii Plans."))
+	founder = doc.founder or places_left() is not None
+	frappe.db.set_value("Mii Team", team, {"paid_until": getdate(until or FOR_GOOD), "founder": int(founder)})
 
 
 # For the reports

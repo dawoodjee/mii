@@ -109,7 +109,8 @@ def _check_size(books, items):
 
 def _barcodes(books, items):
 	there = {}
-	for b in books.site.find("Item", [["Item Barcode", "barcode", "is", "set"]], ("name", "barcodes.barcode"), 0):
+	found = books.site.find("Item", [["Item Barcode", "barcode", "is", "set"]], ("name", "barcodes.barcode", "barcodes.idx"), 0)
+	for b in sorted(found, key=lambda b: b["idx"]):
 		there.setdefault(b["name"], []).append(b["barcode"])
 	for i in items:
 		i["barcode"] = " ".join(there.get(i["name"], []))

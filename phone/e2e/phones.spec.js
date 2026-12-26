@@ -440,6 +440,7 @@ test('a shop chooses what may be done with its data, and nothing is counted befo
   const free = dialog(page).getByRole('region', { name: 'Free' });
   await expect(free).toContainText('names of customers and staff', { timeout: 15000 });
   await expect(dialog(page).getByRole('region', { name: 'Private' })).toContainText('K100 a month');
+  await expect(dialog(page)).toContainText('Founder places left: 12.');
   await button(page, 'Not now').click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.locator('main')).toContainText('Nothing is analysed until you choose.');

@@ -47,7 +47,7 @@ const forPhones = {
   }),
   remove_phone: (me, { phone }) => { const p = phonesOf(me.team).find((x) => x.id === phone); if (p) p.removed = true; return {}; },
   set_currency: (me, { currency }) => { me.team.currency = currency; return settings(me.team); },
-  plans_offered: () => ({ how_to_pay: 'Send it to 0977 000 000 with the name of your shop.', contact: 'help@example.com', plans }),
+  plans_offered: () => ({ how_to_pay: 'Send it to 0977 000 000 with the name of your shop.', contact: 'help@example.com', places_left: 12, plans }),
   choose_plan: (me, { plan }) => { me.team.plan = plan; return settings(me.team); },
   erpnext_status: () => ({ connected: false }),
   sync: (me, { cursor, changes }) => {

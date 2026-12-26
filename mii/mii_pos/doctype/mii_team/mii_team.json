@@ -10,6 +10,7 @@
   "plan",
   "analysed",
   "paid_until",
+  "founder",
   "seq",
   "size",
   "recovery_hash",
@@ -48,6 +49,12 @@
    "fieldname": "paid_until",
    "fieldtype": "Date",
    "label": "Paid until",
+   "read_only": 1
+  },
+  {
+   "fieldname": "founder",
+   "fieldtype": "Check",
+   "label": "Has a founder place",
    "read_only": 1
   },
   {
@@ -91,7 +98,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 22:30:00.000000",
+ "modified": "2026-12-26 07:30:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Team",
