@@ -593,7 +593,7 @@ test('the next field is always in sight above Save while typing', async ({ page 
   }
 });
 
-for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844, 480], ['iPhone in Safari', 760, 415]]) {
+for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844, 480], ['iPhone in Safari', 760, 405]]) {
   // An iPhone keeps the page as tall as it was and only tells how much the keyboard leaves. It does not always count the
   // bar with the arrows on top of it, which is another 44 pixels.
   const inSight = (field) => field.evaluate((e, bottom) => {
@@ -640,8 +640,13 @@ for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844,
       await button(page, 'Close shift').click();
       await showKeyboard(page);
       expect(await fields.count()).toBe(2);
+      await fields.nth(0).focus();
+      await page.waitForTimeout(600); // after the app has followed the keyboard
       await fields.nth(0).fill('5');
+      await expect(dialog.getByRole('status')).toBeVisible();
       for (const n of [0, 1]) expect(await inSight(fields.nth(n)), `field ${n + 1}`).toBe(true);
+      const [note, go] = [await fields.nth(1).boundingBox(), await dialog.getByRole('button', { name: 'Close shift' }).boundingBox()];
+      expect(note.y + note.height).toBeLessThanOrEqual(go.y);
     });
 
     test('the button of a short panel is above the bar', async ({ page }) => {

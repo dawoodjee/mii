@@ -1184,19 +1184,23 @@ private fun startShift() = sheet("Start shift") { close ->
 }
 
 private fun closeShift(shift: Shift) = sheet("Close shift") { close ->
-    el("p", "note", "Count all the cash, also what you started with.")
-    val cash = field("Cash you counted", mode = "decimal")
+    val first = el("p", "note", "Count all the cash, also what you started with.")
+    // Shown only once something is entered, so that people count first. They are above the field, because below it they
+    // would push the note behind the button, where the keyboard's Next arrow can't reach it.
     val result = el("p", "change") { setAttribute("role", "status"); hidden = true }
     val should = el("p", "note") { hidden = true }
-    // Shown only once something is entered, so that people count first.
+    val cash = field("Cash you counted", mode = "decimal")
     cash.oninput = {
         val counted = parseMoney(cash.value)
         for (e in listOf(result, should)) e.hidden = counted == null
+        first.hidden = counted != null
         if (counted != null) {
             val expected = shop.expectedCash(shift)
             result.textContent = differenceText(counted - expected)
             should.textContent = "Started with ${formatMoney(shift.float)}, cash sales ${formatMoney(expected - shift.float)}, so ${formatMoney(expected)}."
         }
+        // The lines above can have grown.
+        cash.asDynamic().scrollIntoView(js("({ block: 'start' })"))
         null
     }
     val note = field("Note (optional)", hint = "K50 for charcoal")

@@ -14347,7 +14347,7 @@ function closeShift$lambda$lambda_0($this$el) {
   $this$el.hidden = true;
   return Unit_instance;
 }
-function closeShift$lambda$lambda_1($cash, $result, $should, $shift) {
+function closeShift$lambda$lambda_1($cash, $result, $should, $first, $shift) {
   return function (it) {
     var counted = parseMoney($cash.value);
     var _iterator__ex2g4s = listOf([$result, $should]).g();
@@ -14355,6 +14355,7 @@ function closeShift$lambda$lambda_1($cash, $result, $should, $shift) {
       var e = _iterator__ex2g4s.i();
       e.hidden = counted == null;
     }
+    $first.hidden = !(counted == null);
     var tmp;
     if (!(counted == null)) {
       var expected = expectedCash(get_shop(), $shift);
@@ -14362,6 +14363,8 @@ function closeShift$lambda$lambda_1($cash, $result, $should, $shift) {
       $should.textContent = 'Started with ' + formatMoney($shift.ke_1) + ', cash sales ' + formatMoney(subtract(expected, $shift.ke_1)) + ', so ' + formatMoney(expected) + '.';
       tmp = Unit_instance;
     }
+    // Inline function 'kotlin.js.asDynamic' call
+    $cash.scrollIntoView({block: 'start'});
     return null;
   };
 }
@@ -14487,11 +14490,11 @@ function closeShift$lambda$slambda_0($shift, $cash, $note, $close, resultContinu
 }
 function closeShift$lambda($shift) {
   return function ($this$sheet, close) {
-    el($this$sheet, 'p', 'note', 'Count all the cash, also what you started with.');
-    var cash = field($this$sheet, 'Cash you counted', VOID, 'decimal');
+    var first = el($this$sheet, 'p', 'note', 'Count all the cash, also what you started with.');
     var result = el($this$sheet, 'p', 'change', VOID, closeShift$lambda$lambda);
     var should = el($this$sheet, 'p', 'note', VOID, closeShift$lambda$lambda_0);
-    cash.oninput = closeShift$lambda$lambda_1(cash, result, should, $shift);
+    var cash = field($this$sheet, 'Cash you counted', VOID, 'decimal');
+    cash.oninput = closeShift$lambda$lambda_1(cash, result, should, first, $shift);
     var note = field($this$sheet, 'Note (optional)', VOID, VOID, 'K50 for charcoal');
     submit($this$sheet, 'Close shift', closeShift$lambda$slambda_0($shift, cash, note, close, null));
     cash.focus();
