@@ -9,4 +9,5 @@ xcrun simctl install "$id" build/ios/Build/Products/Debug-iphonesimulator/Mii.ap
 xcrun simctl launch "$id" com.adawoodjee.mii
 sleep 20
 xcrun simctl io "$id" screenshot pictures/iphone.png
+sips -Z 1200 pictures/iphone.png
 xcrun simctl spawn "$id" launchctl list | grep com.adawoodjee.mii

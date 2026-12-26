@@ -9,7 +9,7 @@ keytool -genkeypair -keystore "$key" -storepass android -alias try -keyalg RSA -
 "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$key" --ks-pass pass:android --out pictures/try.apk "$apk"
 adb install -r pictures/try.apk
 rm pictures/try.apk*
-adb logcat -c
+adb logcat -c || true # Android 8 sometimes refuses
 adb shell am start -W -n com.adawoodjee.mii/.MainActivity
 sleep 15
 adb exec-out screencap -p > pictures/android.png

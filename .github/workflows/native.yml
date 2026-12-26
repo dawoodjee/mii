@@ -47,6 +47,10 @@ jobs:
           disable-animations: true
           working-directory: phone/native
           script: sh try-android.sh
+      # Claude works where the files of a run can't be downloaded, but its log can be read.
+      - name: The picture as text
+        if: always()
+        run: cd pictures && for f in *.png; do echo "BEGIN $f"; base64 < "$f" | tr -d '\n' | fold -w 4000; echo; echo "END $f"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -72,6 +76,10 @@ jobs:
           xcodebuild -project ios/Mii.xcodeproj -scheme Mii -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO -quiet
           mkdir -p pictures/Payload && cp -R build/ios/Build/Products/Release-iphoneos/Mii.app pictures/Payload/
           cd pictures && zip -qr Mii-unsigned.ipa Payload && rm -r Payload && ls -l
+      # Claude works where the files of a run can't be downloaded, but its log can be read.
+      - name: The picture as text
+        if: always()
+        run: cd pictures && for f in *.png; do echo "BEGIN $f"; base64 < "$f" | tr -d '\n' | fold -w 4000; echo; echo "END $f"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: iphone, path: phone/native/pictures/ }
