@@ -1,0 +1,63 @@
+plugins {
+    kotlin("multiplatform")
+    kotlin("plugin.compose")
+    id("com.android.kotlin.multiplatform.library")
+}
+
+val compose = "1.13.0"
+
+// The till that the web app has too, and its test server.
+val testServer by tasks.registering(Sync::class) {
+    from("../../src/jvmTest/kotlin") { include("mii/TestPhone.kt") }
+    into(layout.buildDirectory.dir("test-server"))
+}
+
+kotlin {
+    compilerOptions { optIn.addAll("kotlin.time.ExperimentalTime", "kotlin.uuid.ExperimentalUuidApi") }
+    android {
+        namespace = "com.adawoodjee.mii.ui"
+        compileSdk { version = release(37) { minorApiLevel = 1 } }
+        minSdk = 26
+    }
+    // Only for the tests and pictures of the screens.
+    jvm()
+    for (ios in listOf(iosArm64(), iosSimulatorArm64())) ios.binaries.framework {
+        baseName = "MiiUI"
+        isStatic = true
+    }
+
+    sourceSets {
+        commonMain {
+            kotlin.srcDir("../../src/commonMain/kotlin")
+            dependencies {
+                api("org.jetbrains.compose.runtime:runtime:$compose")
+                implementation("org.jetbrains.compose.foundation:foundation:$compose")
+                implementation("org.jetbrains.compose.ui:ui:$compose")
+                implementation("org.jetbrains.compose.ui:ui-backhandler:$compose")
+                implementation("org.jetbrains.compose.components:components-resources:$compose")
+                implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+                implementation("androidx.sqlite:sqlite-bundled:2.7.1")
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+                implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.9.1")
+                implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+            }
+        }
+        androidMain { kotlin.srcDir("src/javaMain/kotlin") }
+        jvmMain { kotlin.srcDir("src/javaMain/kotlin") }
+        iosTest.dependencies {
+            implementation(kotlin("test"))
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+        }
+        jvmTest {
+            kotlin.srcDir(testServer)
+            dependencies {
+                implementation(kotlin("test-junit"))
+                implementation("org.jetbrains.compose.ui:ui-test-junit4:$compose")
+                implementation("org.jetbrains.compose.desktop:desktop-jvm-linux-x64:$compose")
+                implementation("org.xerial:sqlite-jdbc:3.55.0.0")
+            }
+        }
+    }
+}
+
+tasks.withType<Test> { systemProperty("pictures", layout.buildDirectory.dir("pictures").get().asFile.path) }

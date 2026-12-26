@@ -96,3 +96,6 @@ if __name__ == "__main__":
     for size in (512, 192):
         render((size, size), 0.76).save(f"web/mii-moss-{size}.png")
     render((720, 400), 0.80, clear=True).save("web/mii-moss.webp", quality=90)
+    # The native apps. Android shows only the middle of its picture, in a shape that each maker chooses.
+    render((1024, 1024), 0.76).save("native/ios/Mii/Assets.xcassets/AppIcon.appiconset/icon.png")
+    render((432, 432), 0.57).save("native/android/src/main/res/mipmap-xxxhdpi/icon_front.png")

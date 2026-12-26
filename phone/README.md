@@ -10,6 +10,7 @@ internet, and keeps its data in SQLite on the phone.
 - `web`: page, styles, SQLite worker and offline worker.
 - `site`: what the website needs around the app. `index.html` is the landing page, `privacy.html`, `support.html` and `terms.html` go to `/privacy`, `/support` and `/terms`, and `opener.html` is the page at `/pos`.
 - `scripts`: `logo.py` draws the logo and the icons and `shots.mjs` takes the landing page's screenshots. `website.py` puts all of this online.
+- `native`: the app for Android and iPhone, with one set of screens for both. See `native/README.md`.
 - `e2e`: full sales in a phone-sized browser, including one with no internet.
 
 ## Commands

@@ -1,0 +1,77 @@
+name: Native apps
+
+on:
+  push:
+    paths: [phone/native/**, phone/src/commonMain/**, phone/src/jvmTest/**, .github/workflows/native.yml]
+  pull_request:
+    paths: [phone/native/**, phone/src/commonMain/**, phone/src/jvmTest/**, .github/workflows/native.yml]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: phone/native
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Android that Mii runs on, and a new one.
+        api: [26, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
+      - name: The screens, without a phone
+        if: matrix.api == 36
+        run: ./gradlew :ui:jvmTest
+      - run: ./gradlew :android:assembleDebug :android:assembleDebugAndroidTest :android:assembleRelease
+      - name: The first sale on Android, and a start of the small version
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.api == 26 && 'default' || 'google_apis' }}
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          working-directory: phone/native
+          script: sh try-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-${{ matrix.api }}
+          path: |
+            phone/native/pictures/
+            phone/native/ui/build/pictures/
+            phone/native/android/build/reports/
+
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :ui:iosSimulatorArm64Test
+      - name: Start it on a simulated iPhone
+        run: sh try-iphone.sh
+      - name: Build it for real iPhones, not signed
+        run: |
+          xcodebuild -project ios/Mii.xcodeproj -scheme Mii -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO -quiet
+          mkdir -p pictures/Payload && cp -R build/ios/Build/Products/Release-iphoneos/Mii.app pictures/Payload/
+          cd pictures && zip -qr Mii-unsigned.ipa Payload && rm -r Payload && ls -l
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone, path: phone/native/pictures/ }
