@@ -15,6 +15,7 @@ So far it has the PIN, selling, paying, adding an item and joining a shop. Items
 
     ./gradlew :ui:jvmTest                # the screens, without a phone
     ./gradlew :android:assembleDebug     # android/build/outputs/apk/debug
+    ./gradlew :android:assembleTrial     # the same, small and fast, to try on a phone
     sh try-android.sh                    # on a phone or emulator
     sh try-iphone.sh                     # on a simulated iPhone, on a Mac with Xcode
 

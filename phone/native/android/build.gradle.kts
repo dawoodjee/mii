@@ -29,6 +29,13 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
+        // As fast and small as the real one, with the name of the test version. For trying it on a phone.
+        create("trial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".test"
+            resValue("string", "name", "Mii test")
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 }
 
