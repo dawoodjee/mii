@@ -304,7 +304,7 @@ def delete_for_good(deletion: str, confirm: str | None = None):
 	frappe.db.sql("update `tabMii Record` set `before` = null, deletion = null where deletion = %s", deletion)
 	d.db_set("status", "Gone for good")
 	if d.whole_shop:
-		for doctype in ("Mii Record", "Mii Phone", "Mii Posting", "Mii ERPNext", "Mii Deletion"):
+		for doctype in ("Mii Record", "Mii Phone", "Mii Posting", "Mii ERPNext", "Mii Deletion", "Mii Usage", "Mii Agreement"):
 			frappe.db.delete(doctype, {"team": team})
 		frappe.db.delete("Mii Team", {"name": team})
 	return True

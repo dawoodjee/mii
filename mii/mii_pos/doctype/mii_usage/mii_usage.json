@@ -7,7 +7,9 @@
   "team",
   "day",
   "what",
-  "times"
+  "times",
+  "version",
+  "device"
  ],
  "fields": [
   {
@@ -36,11 +38,21 @@
    "fieldtype": "Int",
    "label": "Times",
    "in_list_view": 1
+  },
+  {
+   "fieldname": "version",
+   "fieldtype": "Data",
+   "label": "Version"
+  },
+  {
+   "fieldname": "device",
+   "fieldtype": "Data",
+   "label": "Kind of phone"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 22:30:00.000000",
+ "modified": "2026-12-26 10:45:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Usage",

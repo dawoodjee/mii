@@ -9,4 +9,7 @@ after_install = "mii.plans.first_plans"
 
 scheduler_events = {"cron": {"*/5 * * * *": ["mii.erpnext.send_all"]}}
 
-page_renderer = ["mii.pages.PhoneApp"]
+# The management app is one of the tiles after signing in.
+add_to_apps_screen = [{"name": "mii", "logo": "/manage/icon.png", "title": "Mii Manage", "route": "/manage", "has_permission": "mii.office.may_manage"}]
+
+page_renderer = ["mii.pages.PhoneApp", "mii.pages.ManageApp"]

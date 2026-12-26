@@ -20,6 +20,8 @@ Mii needs Frappe 16 and a site with HTTPS, because browsers only let an app work
 
 Then open `/pos` of that site on a phone, add it to the Home Screen, and start selling. More > Share this shop lets other
 phones join. Mii Settings in the Desk is for connecting ERPNext and for deleting test data.
+`/manage` is an app for a System Manager, on a phone or a computer: the shops and their phones, plans and payments, and how
+shops that agreed to it use Mii.
 
 ## With ERPNext
 
@@ -56,6 +58,7 @@ that a bench can install Mii without Java. The rest is the Frappe app:
 - `mii/api.py`: everything a phone can ask for. A phone proves itself with its own token, so one lost phone can be cut off.
 - `mii/mii_pos/doctype`: `Mii Team` (a shop), `Mii Phone` and `Mii Record` (the latest version of each sale, item and so on).
 - `mii/pages.py`: serves the phone app at `/pos`.
+- `mii/office.py` and `mii/insight.py`: what the management app at `/manage` asks for. Its screens are in `phone/manage`.
 - `mii/manage.py`: for a System Manager, let a new phone in (on the page of a `Mii Team`), and delete data (on `Mii Settings`, or a
   single sale from the list of `Mii Record`). Deleted records stay in their row until the `Mii Deletion` is put back or deleted for good.
 - `mii/test_*.py`: run with `bench --site <site> run-tests --app mii`.

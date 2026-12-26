@@ -38,6 +38,13 @@ const inFrappe = '../mii/phone_app';
 rmSync(inFrappe, { recursive: true, force: true });
 cpSync('dist', inFrappe, { recursive: true });
 writeFileSync(join(inFrappe, 'opener.html'), '<!doctype html>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width">\n<title>Mii POS</title>\n' + readFileSync('site/opener.html', 'utf8'));
+// The management app at /manage. It is only in the Frappe app, which checks who may open it (mii/pages.py).
+const manage = '../mii/manage_app';
+rmSync(manage, { recursive: true, force: true });
+cpSync('manage/web', manage, { recursive: true });
+cpSync('manage/build/compileSync/js/main/productionExecutable/kotlin', join(manage, 'kotlin'), { recursive: true, filter: (f) => !f.endsWith('.map') });
+cpSync('web/mii.css', join(manage, 'mii.css'));
+cpSync('web/mii-moss-192.png', join(manage, 'icon.png'));
 // The landing page's pictures. They are not in FILES, because the app does not need them offline.
 for (const f of readdirSync('site').filter((f) => f.endsWith('.png'))) cpSync(join('site', f), join('dist/pos', f));
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));

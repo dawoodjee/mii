@@ -1,0 +1,96 @@
+{
+ "actions": [],
+ "creation": "2026-12-26 10:45:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "team",
+  "shop",
+  "plan",
+  "amount",
+  "reference",
+  "until",
+  "undone",
+  "before_until",
+  "before_founder"
+ ],
+ "fields": [
+  {
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "label": "Shop",
+   "options": "Mii Team",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "shop",
+   "fieldtype": "Data",
+   "label": "Name of the shop",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "plan",
+   "fieldtype": "Data",
+   "label": "Plan",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Data",
+   "label": "What came in",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reference",
+   "fieldtype": "Data",
+   "label": "Reference",
+   "search_index": 1
+  },
+  {
+   "fieldname": "until",
+   "fieldtype": "Date",
+   "label": "Paid until",
+   "description": "Empty for a price that is paid once."
+  },
+  {
+   "fieldname": "undone",
+   "fieldtype": "Check",
+   "label": "Undone",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "before_until",
+   "fieldtype": "Date",
+   "label": "Paid until before this",
+   "hidden": 1
+  },
+  {
+   "fieldname": "before_founder",
+   "fieldtype": "Check",
+   "label": "Had a founder place before this",
+   "hidden": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 10:45:00.000000",
+ "modified_by": "Administrator",
+ "module": "Mii POS",
+ "name": "Mii Payment",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "in_create": 1,
+ "title_field": "shop"
+}

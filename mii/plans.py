@@ -107,11 +107,12 @@ def note_use(me, use):
 	frappe.db.set_value("Mii Phone", me.name, {"device": device, "app_version": version}, update_modified=False)
 	for what, n in (use.get("counts") or {}).items():
 		if what in COUNTS and 0 < cint(n) < 10_000:
-			row = frappe.db.get_value("Mii Usage", {"team": me.team, "day": nowdate(), "what": what})
+			one = {"team": me.team, "day": nowdate(), "what": what, "device": device, "version": version}
+			row = frappe.db.get_value("Mii Usage", one)
 			if row:
 				frappe.db.sql("update `tabMii Usage` set times = times + %s where name = %s", (cint(n), row))
 			else:
-				frappe.get_doc({"doctype": "Mii Usage", "team": me.team, "day": nowdate(), "what": what, "times": cint(n)}).insert(ignore_permissions=True)
+				frappe.get_doc({"doctype": "Mii Usage", **one, "times": cint(n)}).insert(ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["POST"])

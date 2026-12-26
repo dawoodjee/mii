@@ -1,4 +1,4 @@
-"""Serves the phone app at /pos, so that installing this app on a site is all it takes.
+"""Serves the phone app at /pos and the management app at /manage, so that installing this app on a site is all it takes.
 
 The files come from `npm run build`. They cannot be under /assets: the app has to answer for /pos itself to work without
 internet, and a browser only allows that to a worker that comes from the top of the site.
@@ -7,11 +7,14 @@ internet, and a browser only allows that to a worker that comes from the top of 
 import mimetypes
 from pathlib import Path
 
+import frappe
+from frappe import _
 from frappe.website.page_renderers.base_renderer import BaseRenderer
 from werkzeug.wrappers import Response
 
 FOLDER = Path(__file__).parent / "phone_app"
-TYPES = {".js": "application/javascript", ".wasm": "application/wasm", ".webp": "image/webp"}
+MANAGE = Path(__file__).parent / "manage_app"
+TYPES = {".js": "application/javascript", ".mjs": "application/javascript", ".wasm": "application/wasm", ".webp": "image/webp"}
 
 
 class PhoneApp(BaseRenderer):
@@ -28,9 +31,39 @@ class PhoneApp(BaseRenderer):
 		return self.file is not None and self.file.is_file()
 
 	def render(self):
-		kind = TYPES.get(self.file.suffix) or mimetypes.guess_type(self.file)[0] or "application/octet-stream"
-		response = Response(self.file.read_bytes(), mimetype=kind)
-		# A phone keeps its own copy, and has to see a new version at once.
-		response.headers["Cache-Control"] = "no-cache"
-		response.headers["X-Content-Type-Options"] = "nosniff"
-		return response
+		return _send(self.file)
+
+
+def _send(file):
+	kind = TYPES.get(file.suffix) or mimetypes.guess_type(file)[0] or "application/octet-stream"
+	response = Response(file.read_bytes(), mimetype=kind)
+	# A phone keeps its own copy, and has to see a new version at once.
+	response.headers["Cache-Control"] = "no-cache"
+	response.headers["X-Content-Type-Options"] = "nosniff"
+	return response
+
+
+class ManageApp(BaseRenderer):
+	"""The management app. Its files hold nothing secret, but the page is only for whoever may use it (mii/office.py)."""
+
+	def can_render(self):
+		if self.path == "manage":
+			return (MANAGE / "index.html").is_file()
+		return self._file() is not None
+
+	def _file(self):
+		if not self.path.startswith("manage/"):
+			return None
+		file = (MANAGE / self.path.removeprefix("manage/")).resolve()
+		return file if file.is_relative_to(MANAGE.resolve()) and file.is_file() and file.suffix != ".html" else None
+
+	def render(self):
+		if self.path != "manage":
+			return _send(self._file())
+		if frappe.session.user == "Guest":
+			return Response(status=302, headers={"Location": "/login?redirect-to=/manage", "Cache-Control": "no-store"})
+		if "System Manager" not in frappe.get_roles():
+			return Response(_("Only a System Manager of this site can open this page."), status=403, mimetype="text/plain")
+		page = (MANAGE / "index.html").read_text(encoding="utf-8").replace("{{ csrf }}", frappe.utils.escape_html(frappe.sessions.get_csrf_token()))
+		headers = {"Cache-Control": "no-store", "X-Frame-Options": "SAMEORIGIN", "X-Content-Type-Options": "nosniff"}
+		return Response(page, mimetype="text/html", headers=headers)
