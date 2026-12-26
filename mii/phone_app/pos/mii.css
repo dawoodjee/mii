@@ -34,7 +34,7 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .pills > * { flex: none; }
 .pills.wrap { flex-wrap: wrap; }
-.list + .pills.wrap { margin-top: 12px; }
+.list + .pills.wrap, .page > .list + .pill { margin-top: 12px; }
 
 .tabs { display: flex; background: var(--side); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
 .tabs button { flex: 1; min-height: 44px; border-radius: 22px; color: var(--quiet); font-size: 14px; }
@@ -144,3 +144,4 @@ body:has(.cart) .toast, .sheet ~ .toast { top: calc(12px + env(safe-area-inset-t
 .camera { position: relative; aspect-ratio: 4/3; max-height: 50dvh; background: var(--ink); border-radius: 14px; overflow: hidden; display: grid; place-items: center; } .camera .note { color: #fff; padding: 16px; text-align: center; }
 .camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pill:disabled { opacity: .55; cursor: default; }
+.lines { white-space: pre-line; }

@@ -4,6 +4,9 @@ A till on your phone for shops and restaurants. It opens from an icon on the Hom
 and shares sales between phones through your own Frappe site. ERPNext is welcome, but not needed.
 
 - Tap items, take cash, mobile money or card, or let a customer pay later.
+- Add your sales tax, in the price or on top, and leave out what is exempt.
+- Scan barcodes with the camera, or with a scanner that types.
+- Open and close a shift to see whether the cash is right.
 - See the day's sales by person and payment method, and send the report or a receipt as a PDF.
 - Use the items, prices, customers and stock that your ERPNext already has.
 - Several phones can serve the same table. What they sold offline is joined when they are back online.
@@ -32,11 +35,17 @@ API key. On another site: on a phone, More, ERPNext, with an API key. ERPNext is
 "Check now", and for the items of each sale. The shop's currency becomes the company's, unless the shop already has sales in
 another one.
 
+Barcodes come along with the items. If the company has a default Sales Taxes and Charges Template with only taxes On Net
+Total, it is used on the phones, with the item tax templates of items and item groups. Otherwise the taxes set up on a phone
+are sent to the company's tax account.
+
 ## Limits
 
-- Sales taxes, barcodes and shifts are not there yet. If a default tax in ERPNext changes the total of a sale, that sale is
-  held back and the phone says so.
+- One tax on each item; ERPNext's split of it, such as CGST and SGST, shows as one. If ERPNext still makes another total
+  of a sale, that sale is held back and the phone says so.
+- Shifts stay in Mii. They do not become POS Opening and Closing Entries in ERPNext.
 - Amounts have two decimals, and quantities are whole numbers.
+- On an iPhone the camera needs a barcode reader of 1 MB, which is loaded the first time it is used.
 - The PIN tells users apart. It does not encrypt anything.
 
 ## How it is made

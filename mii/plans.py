@@ -25,6 +25,7 @@ FIRST = (
 	("No names", NO_NAMES, "Help by email within two working days."),
 	("Private", NOTHING, "Help by email or WhatsApp within one working day."),
 )
+FOR_GOOD = "2099-12-31"  # what is kept for a shop that paid once
 COUNTS = {"Sell", "Items", "Stock", "Report", "More", "pdf", "receipt", "error"}
 
 
@@ -51,7 +52,7 @@ def state(team):
 	# Who stops paying is asked again. Nothing is analysed meanwhile, because nobody agreed to that.
 	return {
 		"plan": t.plan, "ask": not t.plan or bool(t.paid_until and not paid), "analysed": t.analysed if t.plan and paid else NOTHING,
-		"waiting": bool(t.plan and not paid), "paid_until": str(t.paid_until) if t.paid_until and t.analysed != EVERYTHING else None,
+		"waiting": bool(t.plan and not paid), "paid_until": str(t.paid_until) if t.paid_until and t.analysed != EVERYTHING and str(t.paid_until) < FOR_GOOD else None,
 	}  # fmt: skip
 
 
@@ -99,13 +100,13 @@ def note_use(me, use):
 
 
 @frappe.whitelist(methods=["POST"])
-def paid(team: str, until: str):
-	"""Records that a shop paid for its plan, up to and including this day."""
+def paid(team: str, until: str | None = None):
+	"""Records that a shop paid for its plan, up to and including this day. Without a day it paid once."""
 	frappe.only_for("System Manager")
 	doc = frappe.get_doc("Mii Team", team)
 	if not doc.plan or doc.analysed == EVERYTHING:
 		frappe.throw(_("This shop has not chosen a paid plan."))
-	frappe.db.set_value("Mii Team", team, "paid_until", getdate(until))
+	frappe.db.set_value("Mii Team", team, "paid_until", getdate(until or FOR_GOOD))
 
 
 # For the reports

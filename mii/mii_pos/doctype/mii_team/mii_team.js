@@ -16,7 +16,7 @@ frappe.ui.form.on("Mii Team", {
 		if (frm.doc.plan && frm.doc.analysed !== "Everything") {
 			if (!frm.doc.paid_until) frm.set_intro(__("This shop chose {0} and has not paid yet. Nothing of it is analysed.", [frm.doc.plan]), "orange");
 			frm.add_custom_button(__("Record a payment"), () => frappe.prompt(
-				{ fieldname: "until", fieldtype: "Date", label: __("Paid until"), reqd: 1, default: frappe.datetime.add_months(frm.doc.paid_until || frappe.datetime.get_today(), 1) },
+				{ fieldname: "until", fieldtype: "Date", label: __("Paid until"), description: __("Leave it empty for a price that is paid once.") },
 				async ({ until }) => { await frappe.call({ method: "mii.plans.paid", args: { team: frm.doc.name, until } }); frm.reload_doc(); },
 				__("Record a payment")));
 		}

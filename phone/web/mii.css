@@ -34,7 +34,7 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .pills > * { flex: none; }
 .pills.wrap { flex-wrap: wrap; }
-.list + .pills.wrap { margin-top: 12px; }
+.list + .pills.wrap, .page > .list + .pill { margin-top: 12px; }
 
 .tabs { display: flex; background: var(--side); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
 .tabs button { flex: 1; min-height: 44px; border-radius: 22px; color: var(--quiet); font-size: 14px; }

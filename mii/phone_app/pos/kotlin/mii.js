@@ -7646,7 +7646,7 @@ function use() {
   if (get_counting().j())
     return null;
   var tmp0_elvis_lhs = device();
-  return mapOf([to('device', tmp0_elvis_lhs == null ? 'Other' : tmp0_elvis_lhs), to('version', '0.8.0'), to('counts', get_counting())]);
+  return mapOf([to('device', tmp0_elvis_lhs == null ? 'Other' : tmp0_elvis_lhs), to('version', '0.9.0'), to('counts', get_counting())]);
 }
 function setRules(new_0, $completion) {
   var tmp = new $setRulesCOROUTINE$(new_0, $completion);
@@ -12314,7 +12314,7 @@ protoOf($invoke$storeCOROUTINE$_0).j7 = function () {
 function editTax$lambda($tax) {
   return function ($this$sheet, close) {
     var tmp;
-    if (!($tax == null) && startsWith($tax.kh_1, 'E-')) {
+    if (!($tax == null) && get_rules().kb_1 && startsWith($tax.kh_1, 'E-')) {
       el($this$sheet, 'p', VOID, 'This comes from ERPNext. Change it there.');
       submit($this$sheet, 'OK', editTax$lambda$slambda_0(close, null));
       return Unit_instance;
@@ -12805,7 +12805,7 @@ function items$lambda$lambda_1($hidden) {
     return Unit_instance;
   };
 }
-function editItem$lambda$show$lambda($tax, $id, $usual, $pills, $taxes, $theirs) {
+function editItem$lambda$show$lambda($tax, $id, $usual, $pills, $taxes, $theirTax) {
   return function () {
     var tmp;
     var tmp0_safe_receiver = $usual;
@@ -12815,7 +12815,7 @@ function editItem$lambda$show$lambda($tax, $id, $usual, $pills, $taxes, $theirs)
       tmp = $id;
     }
     $tax._v = tmp;
-    invoke$show_2($pills, $tax, $usual, $taxes, $theirs);
+    invoke$show_2($pills, $tax, $usual, $taxes, $theirTax);
     return Unit_instance;
   };
 }
@@ -12870,7 +12870,7 @@ function editItem$lambda$lambda_3($this$el) {
   $this$el.setAttribute('aria-label', 'Tax');
   return Unit_instance;
 }
-function invoke$show_2(pills, tax, usual, taxes, theirs) {
+function invoke$show_2(pills, tax, usual, taxes, theirTax) {
   pills.textContent = '';
   var tmp;
   var tmp_0;
@@ -12937,9 +12937,9 @@ function invoke$show_2(pills, tax, usual, taxes, theirs) {
     var label = _destruct__k2r9zo.w9();
     var tmp_4 = id === now ? 'pill on' : 'pill';
     // Inline function 'kotlin.also' call
-    var this_2 = button(pills, label, tmp_4, VOID, editItem$lambda$show$lambda(tax, id, usual, pills, taxes, theirs));
+    var this_2 = button(pills, label, tmp_4, VOID, editItem$lambda$show$lambda(tax, id, usual, pills, taxes, theirTax));
     this_2.setAttribute('aria-pressed', '' + (id === now));
-    if (theirs) {
+    if (theirTax) {
       this_2.setAttribute('disabled', '');
     }
   }
@@ -13371,21 +13371,52 @@ function editItem$lambda($item, $scanned) {
     var theirs = get_rules().kb_1 && !($item == null);
     var tmp;
     if (theirs) {
-      el($this$sheet, 'p', 'note', 'Name, price, category, unit, tax and barcode come from ERPNext. Change them there.');
-      tmp = Unit_instance;
+      var tmp0 = get_activeTaxes(get_shop());
+      var tmp$ret$0;
+      $l$block_0: {
+        // Inline function 'kotlin.collections.any' call
+        var tmp_0;
+        if (isInterface(tmp0, Collection)) {
+          tmp_0 = tmp0.j();
+        } else {
+          tmp_0 = false;
+        }
+        if (tmp_0) {
+          tmp$ret$0 = false;
+          break $l$block_0;
+        }
+        var _iterator__ex2g4s = tmp0.g();
+        while (_iterator__ex2g4s.h()) {
+          var element = _iterator__ex2g4s.i();
+          if (startsWith(element.kh_1, 'E-')) {
+            tmp$ret$0 = true;
+            break $l$block_0;
+          }
+        }
+        tmp$ret$0 = false;
+      }
+      tmp = tmp$ret$0;
+    } else {
+      tmp = false;
+    }
+    var theirTax = tmp;
+    var tmp_1;
+    if (theirs) {
+      el($this$sheet, 'p', 'note', 'Name, price, category, unit' + (theirTax ? ', tax' : '') + ' and barcode come from ERPNext. Change them there.');
+      tmp_1 = Unit_instance;
     }
     var tmp2_safe_receiver = $item;
     var tmp3_elvis_lhs = tmp2_safe_receiver == null ? null : tmp2_safe_receiver.jf_1;
     var name = field($this$sheet, 'Item name', tmp3_elvis_lhs == null ? '' : tmp3_elvis_lhs, VOID, 'Coke 500ml, Chicken & Chips');
     var tmp4_safe_receiver = $item;
-    var tmp_0;
+    var tmp_2;
     if (tmp4_safe_receiver == null) {
-      tmp_0 = null;
+      tmp_2 = null;
     } else {
       // Inline function 'kotlin.let' call
-      tmp_0 = priceText(tmp4_safe_receiver.mf_1);
+      tmp_2 = priceText(tmp4_safe_receiver.mf_1);
     }
-    var tmp5_elvis_lhs = tmp_0;
+    var tmp5_elvis_lhs = tmp_2;
     var price = field($this$sheet, 'Selling price', tmp5_elvis_lhs == null ? '' : tmp5_elvis_lhs, 'decimal');
     var both = el($this$sheet, 'div', 'two');
     var tmp6_safe_receiver = $item;
@@ -13394,19 +13425,19 @@ function editItem$lambda($item, $scanned) {
     var tmp8_safe_receiver = $item;
     var tmp9_elvis_lhs = tmp8_safe_receiver == null ? null : tmp8_safe_receiver.lf_1;
     var uom = field(both, 'Unit', tmp9_elvis_lhs == null ? 'Nos' : tmp9_elvis_lhs);
-    var tmp_1;
+    var tmp_3;
     if (!theirs) {
       el($this$sheet, 'div', 'pills', VOID, editItem$lambda$lambda(category));
-      tmp_1 = Unit_instance;
+      tmp_3 = Unit_instance;
     }
-    var tmp_2;
+    var tmp_4;
     if ($item == null) {
       category.onfocus = editItem$lambda$lambda_0(category);
-      tmp_2 = Unit_instance;
+      tmp_4 = Unit_instance;
     }
-    var _iterator__ex2g4s = listOf([name, price, category, uom]).g();
-    while (_iterator__ex2g4s.h()) {
-      var it = _iterator__ex2g4s.i();
+    var _iterator__ex2g4s_0 = listOf([name, price, category, uom]).g();
+    while (_iterator__ex2g4s_0.h()) {
+      var it = _iterator__ex2g4s_0.i();
       it.disabled = theirs;
     }
     var counts = $item == null && !get_rules().lb_1;
@@ -13417,45 +13448,45 @@ function editItem$lambda($item, $scanned) {
     var barcode = field($this$sheet, 'Barcode (optional)', tmp11_elvis_lhs == null ? $scanned : tmp11_elvis_lhs);
     barcode.disabled = theirs;
     barcode.onkeydown = editItem$lambda$lambda_1(barcode);
-    var tmp_3;
+    var tmp_5;
     if (!theirs) {
       button($this$sheet, 'Scan the barcode', VOID, VOID, editItem$lambda$lambda_2(barcode));
-      tmp_3 = Unit_instance;
+      tmp_5 = Unit_instance;
     }
     var tmp12_safe_receiver = $item;
     var tmp13_elvis_lhs = tmp12_safe_receiver == null ? null : tmp12_safe_receiver.pf_1;
     var tax = {_v: tmp13_elvis_lhs == null ? '' : tmp13_elvis_lhs};
     var taxes = get_activeTaxes(get_shop());
-    var tmp_4;
+    var tmp_6;
     // Inline function 'kotlin.collections.isNotEmpty' call
     if (!taxes.j()) {
       el($this$sheet, 'p', 'note', 'Tax');
       var pills = el($this$sheet, 'div', 'pills wrap', VOID, editItem$lambda$lambda_3);
       var usual = get_usualTax(get_shop());
-      invoke$show_2(pills, tax, usual, taxes, theirs);
-      tmp_4 = Unit_instance;
+      invoke$show_2(pills, tax, usual, taxes, theirTax);
+      tmp_6 = Unit_instance;
     }
     var tmp14_safe_receiver = $item;
     var tmp15_elvis_lhs = tmp14_safe_receiver == null ? null : tmp14_safe_receiver.if_1;
     var code = field($this$sheet, 'Item code (same as the name)', tmp15_elvis_lhs == null ? '' : tmp15_elvis_lhs);
     code.disabled = true;
-    var tmp_5;
+    var tmp_7;
     if ($item == null) {
       name.oninput = editItem$lambda$lambda_4(code, name);
-      tmp_5 = Unit_instance;
+      tmp_7 = Unit_instance;
     }
     el($this$sheet, 'div', 'field photo', VOID, editItem$lambda$lambda_5(image));
     submit($this$sheet, 'Save', editItem$lambda$slambda_0(close, $item, name, category, uom, price, image, tax, barcode, opening, order, null));
     if ($item == null) {
       button($this$sheet, 'Save and add another', 'pill wide', VOID, editItem$lambda$lambda_6($item, name, category, uom, price, image, tax, barcode, opening, order));
     } else {
-      var tmp_6 = $item.of_1 ? 'Show in menu' : 'Hide from menu';
-      button($this$sheet, tmp_6, 'link wide', VOID, editItem$lambda$lambda_7($item, close, name, category, uom, price, image, tax, barcode, opening, order));
+      var tmp_8 = $item.of_1 ? 'Show in menu' : 'Hide from menu';
+      button($this$sheet, tmp_8, 'link wide', VOID, editItem$lambda$lambda_7($item, close, name, category, uom, price, image, tax, barcode, opening, order));
     }
-    var tmp_7;
+    var tmp_9;
     if ($item == null) {
       name.focus();
-      tmp_7 = Unit_instance;
+      tmp_9 = Unit_instance;
     }
     return Unit_instance;
   };
@@ -14974,7 +15005,7 @@ function more$lambda_0($this$page) {
   if (get_inIphoneBrowser()) {
     el($this$page, 'p', 'note', 'The Home Screen app starts empty. To move there, save a backup here and restore it there.');
   }
-  el($this$page, 'p', 'note version', 'Mii POS 0.8.0');
+  el($this$page, 'p', 'note version', 'Mii POS 0.9.0');
   if (!get_updateReady() && get_worker() != null) {
     button($this$page, 'Check for updates', 'link updates', VOID, more$lambda$lambda_9);
   }
@@ -15647,7 +15678,7 @@ function howToPay$lambda($offers) {
       tmp = this_0;
     }
     var tmp$ret$0 = tmp;
-    el($this$sheet, 'p', VOID, tmp$ret$0);
+    el($this$sheet, 'p', 'lines', tmp$ret$0);
     var tmp_0;
     // Inline function 'kotlin.text.isNotEmpty' call
     var this_1 = $offers.d1g_1;

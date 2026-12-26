@@ -83,6 +83,9 @@ class TestPlans(unittest.TestCase):
 		self.choose("Private")
 		plans.paid(self.team, add_days(nowdate(), 30))
 		self.assertEqual((self.found(), self.settings()["analysed"]), (set(), plans.NOTHING))
+		plans.paid(self.team)  # once
+		settings = self.settings()
+		self.assertEqual((settings["ask"], settings["waiting"], settings["paid_until"]), (False, False, None))
 
 	def test_new_terms_do_not_change_what_was_agreed(self):
 		self.choose("No names")
