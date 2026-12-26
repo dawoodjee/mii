@@ -9,15 +9,23 @@ import kotlin.js.Promise
 import kotlin.math.abs
 import kotlin.math.hypot
 
-data class User(val id: String, val name: String, val salt: String, val pinHash: String)
-
 enum class Tab(val label: String) { Sell("Sell"), Items("Items"), Stock("Stock"), Report("Report"), More("More") }
 
-private val db = Db()
 private val root get() = document.getElementById("app") as HTMLElement
-private var shop = Shop()
-private var users = listOf<User>()
-private var user: User? = null
+private val till = Till(Browser, object : Screen {
+    override fun changed() = refresh()
+    override fun cutOff(name: String) { render(); toast("No longer sharing $name. Sales stay here.") }
+    override fun usersForgotten() { clearToast(); render() }
+    override fun paidTwice(text: String) = toast(text, "OK")
+})
+private val server get() = till.server
+private val shop get() = till.shop
+private val users get() = till.users
+private val user get() = till.user
+private val team get() = till.team
+private val rules get() = till.rules
+private val sync get() = till.sync
+private val sharer get() = till.sharer
 private var tab = Tab.Sell
 private var customerId = WALK_IN
 /** The category on the Sell page. Null is the Popular page. */
@@ -49,7 +57,7 @@ private fun reload() = act { window.location.reload() }
 private fun followKeyboard() {
     val view = window.asDynamic().visualViewport ?: return
     // An iPhone puts a bar with arrows on top of the keyboard and does not always tell. The panels leave room for it (mii.css).
-    if (device() == "iPhone") document.documentElement!!.classList.add("iphone")
+    if (Browser.name == "iPhone") document.documentElement!!.classList.add("iphone")
     fun fit() {
         if (view.scale as Double > 1.01) return // zoomed in by the user
         val typing = window.innerHeight - (view.height as Double) > 150
@@ -95,166 +103,24 @@ fun main() = launch(::fatal) {
         window.setInterval({ launch({}) { findUpdate() } }, 60 * 60_000)
         if (offline.controller != null) offline.oncontrollerchange = { newVersion() }
     }
-    val version = db.run(listOf(Sql("schema", "PRAGMA user_version")))[0][0][0] as Int
-    migrate(version).let { if (it.isNotEmpty()) db.run(it) }
-    load()
-    if (WALK_IN !in shop.customers) {
-        setRules(Rules(usualCurrency(js("Intl.DateTimeFormat().resolvedOptions().timeZone") as String)))
-        save(shop.copy(customers = mapOf(WALK_IN to Customer(WALK_IN, "Walk-in"))))
-    }
+    till.open()
+    window.addEventListener("online", { if (team != null) sharer.soon(0) })
+    document.addEventListener("visibilitychange", { if (Browser.visible && team != null) sharer.soon(0) })
     window.navigator.asDynamic().storage?.persist?.call(window.navigator.asDynamic().storage)
     if (updateReady && users.isNotEmpty()) return@launch window.location.reload() // it arrived while opening
     render()
     if (team != null) sharer.soon(0)
 }
 
-private suspend fun load() {
-    val rows = db.run((SHOP_TABLES + "user").map { Sql(it, "SELECT * FROM $it") })
-    shop = shopFrom(rows)
-    users = rows.last().map { User(it[0] as String, it[1] as String, it[2] as String, it[3] as String) }
-    val (settings, pending, revs) = db.run(listOf("setting", "sync_pending", "sync_rev").map { Sql(it, "SELECT * FROM $it") })
-    val setting = settings.associate { it[0] as String to it[1] as String }
-    team = setting["token"]?.let { Team(setting["shop"] ?: "", setting["phone"] ?: "", it) }
-    forgot = setting["forgot"]
-    rules = Rules(setting["currency"] ?: HOME_CURRENCY, setting["erpnext"].orEmpty().contains("items"), setting["erpnext"].orEmpty().contains("stock"))
-    currency = rules.currency
-    sync = syncFrom(pending, revs, setting["cursor"]) { docFrom(JSON.parse(it)) }
-}
+private fun stamp() = till.stamp()
 
-private fun stamp() = Stamp(newId(), Date.now().toLong(), user?.name ?: "")
+private suspend fun save(next: Shop) = till.save(next)
 
-private suspend fun save(next: Shop) {
-    store(next, if (team == null) sync else sync.noting(shop, next))
-    if (team != null) sharer.soon()
-}
-
-/** Stores the shop and what is left to share in one go, so that the two always match. */
-private suspend fun store(next: Shop, state: SyncState, more: List<Sql> = emptyList()) {
-    val sql = changes(shop, next) + syncChanges(sync, state) { toJson(it) } + more
-    if (sql.isNotEmpty()) db.run(sql)
-    shop = next
-    sync = state
-}
-
-private var team: Team? = null
-private var rules = Rules()
-
-/** How often each part of the app was used since the last exchange. Only counted once the shop has agreed to it. */
-private val counts = mutableMapOf<String, Int>()
-/** What is on its way to the server. */
-private var counting = emptyMap<String, Int>()
-
-private fun note(what: String) {
-    if (team != null && rules.plan.counts) counts[what] = (counts[what] ?: 0) + 1
-}
-
-private fun device() = listOf("iPhone", "iPad", "Android").firstOrNull { it in window.navigator.userAgent }
-
-private fun use(): Map<String, Any?>? {
-    if (!rules.plan.counts) { counts.clear(); counting = emptyMap(); return null }
-    counting = counts.filterValues { it > 0 }
-    if (counting.isEmpty()) return null
-    return mapOf("device" to (device() ?: "Other"), "version" to APP_VERSION, "counts" to counting)
-}
-
-private suspend fun setRules(new: Rules) {
-    if (new == rules) return
-    val rows = listOf("currency" to new.currency, "erpnext" to listOfNotNull("items".takeIf { new.items }, "stock".takeIf { new.stock }).joinToString(","))
-    db.run(rows.map { (name, value) -> Sql("setting", "INSERT OR REPLACE INTO setting VALUES (?,?)", listOf(name, value)) })
-    rules = new
-    currency = new.currency
-}
-
-private var sync = SyncState()
-/** The last request from the server to remove this phone's users that was carried out. */
-private var forgot: String? = null
-private val sharer = Sharer { share() }
-
-/** Sends and receives once. True when there is more to do straight away. */
-private suspend fun share(): Boolean {
-    val team = team ?: return false
-    var out = emptyList<Outgoing>()
-    // Each half waits its turn between the taps. The request itself does not, so a slow connection never holds up selling.
-    acted {
-        val (ready, changes) = prepare(shop, sync, 25, ::newId)
-        store(shop, ready)
-        out = changes
-    }
-    val answer = try {
-        exchange(team, sync.cursor, out, use())
-    } catch (e: Refused) {
-        if (e.reason == "removed") acted { leaveTeam(); render(); toast("No longer sharing ${team.shop}. Sales stay here.") }
-        throw e
-    }
-    acted {
-        if (mii.team != team) return@acted
-        for ((what, n) in counting) counts[what] = (counts[what] ?: 0) - n
-        counting = emptyMap()
-        val old = shop
-        val (next, state) = settle(shop, sync, answer.accepted, answer.records, answer.cursor, ::newId)
-        store(next, state)
-        val before = rules
-        answer.rules?.let { setRules(it) }
-        if (rules != before || changedRecords(old, next).isNotEmpty()) refresh()
-        old.paidDifferentlyIn(next).firstOrNull()?.let { s ->
-            val name = next.customers[s.customerId]?.name
-            toast("Another phone recorded ${formatMoney(s.total)} for $name as ${next.methodLabel(s)}. Paid twice?", "OK")
-        }
-        if (answer.forgetUsers != null && answer.forgetUsers != forgot) forgetUsers(answer.forgetUsers)
-    }
-    return answer.more || (out.isNotEmpty() && waiting(shop, sync).isNotEmpty())
-}
-
-/** Someone removed the users in Mii Settings on the server. Items and sales stay, and the next person adds themselves. */
-private suspend fun forgetUsers(request: String) {
-    db.run(listOf(Sql("user", "DELETE FROM user"), Sql("setting", "INSERT OR REPLACE INTO setting VALUES (?,?)", listOf("forgot", request))))
-    forgot = request
-    users = emptyList()
-    user = null
-    clearToast()
-    render()
-}
-
-/** The shop's currency stays: its amounts do not change by sharing them. */
-private val clearSharing = listOf("sync_pending", "sync_rev").map { Sql(it, "DELETE FROM $it") } + Sql("setting", "DELETE FROM setting WHERE name <> 'currency'")
-
-private suspend fun enterTeam(new: Team) {
-    val rows = listOf("shop" to new.shop, "phone" to new.phone, "token" to new.token)
-        .map { (name, value) -> Sql("setting", "INSERT OR REPLACE INTO setting VALUES (?,?)", listOf(name, value)) }
-    db.run(clearSharing)
-    forgot = null
-    sync = SyncState()
-    store(shop, SyncState().noting(Shop(), shop), rows)
-    team = new
-    sharer.soon(0)
-}
-
-private suspend fun leaveTeam() {
-    sharer.stop()
-    db.run(clearSharing)
-    rules = Rules(rules.currency)
-    forgot = null
-    sync = SyncState()
-    team = null
-}
-
-private var queue: Promise<Any?> = Promise.resolve(null)
-
-/** Like [act], for work that goes on afterwards: waits until [block] had its turn, and passes on its failure. */
-private suspend fun acted(block: suspend () -> Unit) {
-    val turn = queue.then { Promise<Any?> { done, fail -> launch(fail) { block(); done(null) } } }.then { it }
-    queue = turn.catch { null }
-    turn.await()
-}
+private fun note(what: String) = till.note(what)
 
 /** Runs actions one after another, so quick taps never overwrite each other, and shows the result only once saved. */
-private fun act(block: suspend () -> Unit) {
-    queue = queue.then {
-        Promise<Any?> { done, _ ->
-            launch({ e -> note("error"); toast(e.message ?: "That did not work"); done(null) }) { block(); done(null) }
-        }
-    }.then { it }
-}
+private fun act(block: suspend () -> Unit) =
+    launch({ e -> note("error"); toast(e.message ?: "That did not work") }) { Browser.inTurn(block) }
 
 private fun fatal(e: Throwable) {
     root.textContent = ""
@@ -345,7 +211,7 @@ private fun watchClock() {
 
 private fun lockNow() {
     clearToast()
-    user = null
+    till.signOut()
     if (updateReady) reload() else render()
 }
 
@@ -408,35 +274,14 @@ private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit)
 private fun Element.submit(text: String, action: suspend () -> Unit) =
     el("button", "pill strong wide", text) { setAttribute("type", "submit"); onclick = { act(action) } }
 
-private suspend fun addUser(name: String, pin: String): User {
-    val clean = name.trim()
-    require(clean.isNotEmpty()) { "Enter a name" }
-    require(users.none { it.name.equals(clean, ignoreCase = true) }) { "$clean is already a user" }
-    require(Regex("\\d{4}").matches(pin)) { "The PIN must be 4 digits" }
-    val id = newId()
-    val new = User(id, clean, id, hashPin(pin, id))
-    db.run(listOf(Sql("user", "INSERT INTO user VALUES (?,?,?,?)", listOf(new.id, new.name, new.salt, new.pinHash))))
-    users = users + new
-    return new
-}
-
-private suspend fun setPin(old: User, pin: String) {
-    require(Regex("\\d{4}").matches(pin)) { "The PIN must be 4 digits" }
-    val salt = newId()
-    val new = old.copy(salt = salt, pinHash = hashPin(pin, salt))
-    db.run(listOf(Sql("user", "UPDATE user SET salt = ?, pin_hash = ? WHERE id = ?", listOf(new.salt, new.pinHash, new.id))))
-    users = users.map { if (it.id == new.id) new else it }
-}
-
 private fun editUser(who: User): Unit = sheet(who.name) { close ->
     val pin = newPin("New 4-digit PIN")
-    submit("Save") { setPin(who, pin.value); close(); render(); toast("New PIN saved for ${who.name}") }
+    submit("Save") { till.setPin(who, pin.value); close(); render(); toast("New PIN saved for ${who.name}") }
     if (who.id != user?.id) button("Remove ${who.name}", "link wide") {
         sheet("Remove ${who.name}?") { done ->
             el("p", text = "Their sales stay.")
             submit("Remove") {
-                db.run(listOf(Sql("user", "DELETE FROM user WHERE id = ?", listOf(who.id))))
-                users = users - who
+                till.removeUser(who)
                 done()
                 render()
             }
@@ -456,7 +301,7 @@ private fun firstUser() {
             onsubmit = { it.preventDefault() }
             val name = field("Name")
             val pin = newPin("4-digit PIN")
-            submit("Start") { user = addUser(name.value, pin.value); render() }
+            submit("Start") { till.addFirstUser(name.value, pin.value); render() }
         }
         restoreButton("link")
     }
@@ -475,8 +320,8 @@ private fun lock() {
         if (who == null) return@el
         keypad("PIN") { entered, pad ->
             if (entered.length == 4) act {
-                val right = hashPin(entered, who.salt) == who.pinHash
-                if (right) user = who else { toast("Wrong PIN"); pad.clear() }
+                val right = till.signIn(who, entered)
+                if (!right) { toast("Wrong PIN"); pad.clear() }
                 render()
                 if (right) offerSafety()
             }
@@ -849,13 +694,12 @@ private fun editTax(tax: Tax?): Unit = sheet(tax?.label ?: "New tax") { close ->
 }
 
 private fun finish(shown: Sale, methodId: String, change: Money = 0) = act {
-    val current = shop.sales[shown.id]
+    val current = till.pay(shown, methodId)
     // Another phone may have added to the sale, or closed it, while the payment was being chosen.
-    if (current == null || !current.isOpen || current.lines != shown.lines) {
+    if (current == null) {
         render()
         return@act toast("Another phone changed this sale. Check it.")
     }
-    save(shop.pay(current.id, methodId, Date.now().toLong(), user?.name ?: ""))
     customerId = WALK_IN
     render()
     val what = if (methodId == UNPAID) "Unpaid: ${formatMoney(current.total)}, ${shop.customers.getValue(current.customerId).name}"
@@ -1311,7 +1155,7 @@ private fun more() {
             sheet("New user") { close ->
                 val name = field("Name")
                 val pin = newPin("4-digit PIN")
-                submit("Save") { addUser(name.value, pin.value); close(); render() }
+                submit("Save") { till.addUser(name.value, pin.value); close(); render() }
                 name.focus()
             }
         }
@@ -1349,7 +1193,7 @@ private fun choosePlan(): Unit = sheet("Privacy and support") { close ->
     el("p", text = "On the free plan we analyse what your shop shares. Paid plans limit that or stop it.")
     val place = el("div", "plans") { el("p", "note", "Loading.") }
     launch({ place.textContent = ""; place.el("p", "note", it.message ?: "That did not work") }) {
-        val offers = offers(team)
+        val offers = server.offers(team)
         place.textContent = ""
         for (o in offers.plans) place.el("section") {
             setAttribute("aria-label", o.title)
@@ -1359,7 +1203,7 @@ private fun choosePlan(): Unit = sheet("Privacy and support") { close ->
             if (o.title == rules.plan.name && !rules.plan.ask) el("p", "note", "Your plan")
             else button(if (o.free) "Agree and use for free" else "Choose ${o.title}", "pill wide") {
                 act {
-                    setRules(choosePlan(team, o.title, user?.name ?: ""))
+                    till.choosePlan(o.title)
                     close()
                     render()
                     if (o.free) toast("You can change this in More") else howToPay(o, offers)
@@ -1386,7 +1230,7 @@ private fun chooseCurrency() = sheet("Currency") { close ->
     el("div", "list") {
         for (c in CURRENCIES) button("", "item") {
             act {
-                setRules(team?.let { shopCurrency(it, c.code) } ?: Rules(c.code))
+                till.chooseCurrency(c.code)
                 close()
                 render()
             }
@@ -1413,8 +1257,8 @@ private fun Element.sharing() {
         status.textContent = when {
             sharer.problem != null -> sharer.problem + if (n > 0) " $left waiting." else ""
             n > 0 -> "Sending. $left waiting."
-            sharer.lastDone == 0.0 -> "Connecting."
-            else -> "Up to date. Last checked ${localDateTime(sharer.lastDone.toLong()).second.take(5)}."
+            sharer.lastDone == 0L -> "Connecting."
+            else -> "Up to date. Last checked ${localDateTime(sharer.lastDone).second.take(5)}."
         }
     }
     show()
@@ -1422,7 +1266,7 @@ private fun Element.sharing() {
     sharer.soon(0)
     val list = el("div", "list")
     launch({}) {
-        for (p in teamPhones(team)) list.button("", "item") { if (p.me) stopSharing() else cutOff(team, p) }.apply {
+        for (p in server.teamPhones(team)) list.button("", "item") { if (p.me) stopSharing() else cutOff(team, p) }.apply {
             el("span", "name") {
                 el("b", text = p.name.ifBlank { "No name" })
                 el("small", text = if (p.me) "This phone" else seenText(p.seen))
@@ -1435,7 +1279,7 @@ private fun Element.sharing() {
     }
     val safety = el("div", "row remind") { hidden = true }
     launch({}) {
-        val age = recoveryAge(team)
+        val age = server.recoveryAge(team)
         safety.hidden = false
         safety.el("span", text = if (age == null) "If you lose this phone, a recovery code brings your shop back." else "Recovery code made ${agoText(age)}.")
         safety.button(if (age == null) "Get the code" else "Make a new one", "pill") { if (age == null) recovery() else renewRecovery() }
@@ -1461,7 +1305,7 @@ private fun Element.sharing() {
     el("h2", text = "ERPNext")
     val place = el("section", "erp") { setAttribute("aria-label", "ERPNext"); el("p", "note", "Connecting.") }
     fun show(erp: ErpNext) { place.textContent = ""; place.erpNext(team, erp, ::show) }
-    launch({ e -> place.textContent = ""; place.el("p", "note", e.message ?: "That did not work") }) { show(erpStatus(team)) }
+    launch({ e -> place.textContent = ""; place.el("p", "note", e.message ?: "That did not work") }) { show(server.erpStatus(team)) }
 }
 
 private fun Element.erpNext(team: Team, erp: ErpNext, show: (ErpNext) -> Unit) {
@@ -1492,25 +1336,25 @@ private fun Element.erpNext(team: Team, erp: ErpNext, show: (ErpNext) -> Unit) {
         button("", "item") {
             useErpNext(
                 "Items and prices", erp.priceList, "Use ERPNext's items", "Use Mii's own",
-                "Items, prices, customers and payment methods come from ERPNext. You change them there.", "Which price list?", { on, name -> erpItems(team, on, name) }, show,
+                "Items, prices, customers and payment methods come from ERPNext. You change them there.", "Which price list?", { on, name -> server.erpItems(team, on, name) }, show,
             )
         }.apply { el("span", "name") { el("b", text = "Items and prices"); el("small", text = erp.priceList ?: "Mii's own") } }
         button("", "item") {
             useErpNext(
                 "Stock", erp.warehouse, "Use ERPNext's stock", "Use Mii's own",
-                "Phones show ERPNext's stock, and each new sale is taken out of it. You count it there.", "Which warehouse?", { on, name -> erpStock(team, on, name) }, show,
+                "Phones show ERPNext's stock, and each new sale is taken out of it. You count it there.", "Which warehouse?", { on, name -> server.erpStock(team, on, name) }, show,
             )
         }.apply { el("span", "name") { el("b", text = "Stock"); el("small", text = erp.warehouse ?: "Mii's own") } }
     }
     el("div", "pills wrap") {
         button(if (erp.failed.isNotEmpty() || erp.problem != null) "Try again" else "Check now") {
-            act { erpRetry(team).let(show) }
-            window.setTimeout({ if (isConnected) launch({}) { show(erpStatus(team)) } }, 4000)
+            act { server.erpRetry(team).let(show) }
+            window.setTimeout({ if (isConnected) launch({}) { show(server.erpStatus(team)) } }, 4000)
         }
         button("Disconnect") {
             sheet("Disconnect ERPNext?") { close ->
                 el("p", text = "New sales are no longer sent.")
-                submit("Disconnect") { show(erpDisconnect(team)); close() }
+                submit("Disconnect") { show(server.erpDisconnect(team)); close() }
             }
         }
     }
@@ -1570,7 +1414,7 @@ private fun connectErpNext(team: Team, show: (ErpNext) -> Unit) = sheet("Connect
     val secret = field("API secret") // readable, because an iPhone offers to save anything shown as dots as a password
     val choice = Choice(this)
     submit("Connect") {
-        val erp = erpConnect(team, url.value, key.value, secret.value, choice.picked)
+        val erp = server.erpConnect(team, url.value, key.value, secret.value, choice.picked)
         if (erp.choices.isNotEmpty()) return@submit choice.ask("Which company is this shop?", erp.choices)
         close()
         show(erp)
@@ -1599,7 +1443,7 @@ private fun recovery(): Unit = sheet("Recovery code") { close ->
         if (text.isNotEmpty() && sendText("mii-recovery-code.txt", "Recovery code of ${team.shop} for Mii POS (${window.location.host}/pos): $text")) close()
     }
     launch({ place.textContent = ""; toast(it.message ?: "That did not work") }) {
-        text = recoveryCode(team).chunked(4).joinToString(" ")
+        text = server.recoveryCode(team).chunked(4).joinToString(" ")
         place.textContent = text
         stale = true // the page behind still offers to make a code
     }
@@ -1622,18 +1466,18 @@ private fun startSharing(title: String = "Share this shop", why: String? = null)
     if (why != null) el("p", text = why)
     el("p", "note", "Items and sales are copied to ${window.location.host}. Other phones can join.")
     val name = field("Shop name")
-    val phone = field("Name of this phone", device() ?: "", hint = "For example, Till")
-    submit("Start sharing") { enterTeam(startTeam(name.value, phone.value.ifBlank { "Phone" })); close(); render(); recovery() }
+    val phone = field("Name of this phone", Browser.name ?: "", hint = "For example, Till")
+    submit("Start sharing") { till.startSharing(name.value, phone.value.ifBlank { "Phone" }); close(); render(); recovery() }
     if (why != null) button("Not today", "link wide") { close() } else name.focus()
 }
 
 private fun joinSharing() = sheet("Join a shop") { close ->
     el("p", "note", "From the other phone: More, Add a phone. Or your recovery code.")
     val code = field("Code", hint = "8 digits or your recovery code")
-    val phone = field("Name of this phone", device() ?: "", hint = "For example, Waiter")
+    val phone = field("Name of this phone", Browser.name ?: "", hint = "For example, Waiter")
     if (shop.items.isNotEmpty() || shop.sales.isNotEmpty())
         el("p", "note", "This phone's ${items(shop.items.size)} and ${sales(shop.sales.size)} are added to the shop. Count your stock again after joining.")
-    submit("Join") { enterTeam(joinTeam(code.value, phone.value.ifBlank { "Phone" }, currency.takeIf { shop.sales.isNotEmpty() })); close(); render(); toast("Joined ${team!!.shop}") }
+    submit("Join") { till.joinSharing(code.value, phone.value.ifBlank { "Phone" }); close(); render(); toast("Joined ${team!!.shop}") }
     code.focus()
 }
 
@@ -1641,13 +1485,13 @@ private fun invite() = sheet("Add a phone") { close ->
     val code = el("p", "code", "…")
     el("p", "note", "On the other phone: add yourself, then More, Join with a code. Works once, for 10 minutes.")
     launch({ code.textContent = ""; toast(it.message ?: "That did not work") }) {
-        code.textContent = inviteCode(team ?: return@launch).chunked(4).joinToString(" ")
-        val before = teamPhones(team ?: return@launch).map { it.id }.toSet()
+        code.textContent = server.inviteCode(team ?: return@launch).chunked(4).joinToString(" ")
+        val before = server.teamPhones(team ?: return@launch).map { it.id }.toSet()
         while (code.isConnected) {
             Promise<Unit> { done, _ -> window.setTimeout({ done(Unit) }, 3000) }.await()
             if (!code.isConnected) break
             // Losing the connection for a moment is no reason to stop looking.
-            val new = try { teamPhones(team ?: break).firstOrNull { it.id !in before } } catch (e: Refused) { null } ?: continue
+            val new = try { server.teamPhones(team ?: break).firstOrNull { it.id !in before } } catch (e: Refused) { null } ?: continue
             close()
             render()
             toast("${new.name} joined")
@@ -1661,16 +1505,16 @@ private fun stopSharing() = sheet("Stop sharing?") { close ->
     if (n > 0) el("p", text = if (n == 1) "1 change was not sent yet." else "$n changes were not sent yet.")
     submit("Stop sharing") {
         val old = team
-        leaveTeam()
+        till.leaveTeam()
         close()
         render()
-        if (old != null) launch({}) { removePhone(old, old.phone) }
+        if (old != null) launch({}) { server.removePhone(old, old.phone) }
     }
 }
 
 private fun cutOff(team: Team, phone: TeamPhone) = sheet(phone.name) { close ->
     el("p", text = "It keeps its sales, but gets nothing new.")
-    submit("Remove ${phone.name}") { removePhone(team, phone.id); close(); render() }
+    submit("Remove ${phone.name}") { server.removePhone(team, phone.id); close(); render() }
 }
 
 /** Works at any time and with no internet. On a phone it opens the share sheet, where WhatsApp is one of the choices. */
@@ -1713,24 +1557,18 @@ private fun Element.restoreButton(cls: String) {
 
 private suspend fun backup() {
     val at = Date.now().toLong()
-    val rows = db.run(SHOP_TABLES.map { Sql(it, "SELECT * FROM $it") })
-    val text = toJson(mapOf("app" to "Mii POS", "version" to 1, "currency" to currency, "erpnext" to erpnextDocs(shop, ::localDateTime), "tables" to SHOP_TABLES.zip(rows).toMap()))
+    val text = till.backup()
     if (saveFile("mii-pos-${localDateTime(at).first}.json", "application/json", text)) {
         lastBackup = at
         render()
     }
 }
 
-/** Reads the file fully before asking, so a bad file can never replace good data. */
 private suspend fun restore(text: String) {
-    val (next, money) = try {
-        val data = JSON.parse<dynamic>(text)
-        shopFrom(SHOP_TABLES.map { t -> (data.tables[t] ?: arrayOf<Any>()).unsafeCast<Array<Array<Any?>>>().map { it.toList() } }) to (data.currency as String? ?: HOME_CURRENCY)
-    } catch (e: Throwable) {
-        throw IllegalArgumentException("That file is not a Mii POS backup")
-    }
+    val backup = till.readBackup(text)
+    val next = backup.shop
     sheet("Replace everything?") { close ->
         el("p", text = "${items(shop.items.size)} and ${sales(shop.sales.size)} here become ${items(next.items.size)} and ${sales(next.sales.size)} from the backup.")
-        submit("Replace") { save(next); setRules(Rules(money)); customerId = WALK_IN; close(); render(); toast("Backup restored") }
+        submit("Replace") { till.restore(backup); customerId = WALK_IN; close(); render(); toast("Backup restored") }
     }
 }
