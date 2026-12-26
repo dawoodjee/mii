@@ -26,6 +26,8 @@ from requests.adapters import HTTPAdapter
 from urllib3.connection import HTTPSConnection
 from urllib3.connectionpool import HTTPSConnectionPool
 
+from mii import tax
+
 UNPAID = "unpaid"
 ORDER = ("customer", "item", "method", "sale")
 TYPES = {"CASH": ("Cash", "default_cash_account"), "MOBILE": ("Phone", "default_bank_account"), "BANK": ("Bank", "default_bank_account")}
@@ -276,6 +278,7 @@ class Books:
 		self.site = Here(link.user) if link.user else Site(link.url, link.api_key, link.get_password("api_secret"))
 		self.team, self.zone = link.team, ZoneInfo(link.time_zone)
 		self.company = self.site.get("Company", link.company)
+		self._usual_tax = self._tax_account = None
 		self.touched = set()  # the items whose stock changed in ERPNext in this run
 
 	def name_there(self, kind, id):
@@ -311,7 +314,8 @@ class Books:
 			group, uom = i["group"] or "Products", i["uom"] or "Nos"
 			self.site.ensure("UOM", [["name", "=", uom]], lambda: {"uom_name": uom})
 			self.site.ensure("Item Group", [["name", "=", group]], lambda: {"item_group_name": group, "parent_item_group": self.top_group()})
-			return {"item_code": code, "item_name": i["name"], "item_group": group, "stock_uom": uom, "is_stock_item": 1}
+			barcodes = [{"barcode": b} for b in i.get("barcode", "").split()]
+			return {"item_code": code, "item_name": i["name"], "item_group": group, "stock_uom": uom, "is_stock_item": 1, "barcodes": barcodes}
 
 		name = self.site.ensure("Item", [["item_code", "=", code]], make)
 		# Added on a phone: its price goes along once, and from then on ERPNext decides.
@@ -390,7 +394,7 @@ class Books:
 
 	def invoice(self, s, method, mark, from_stock):
 		date, time = self.date(s["closedAt"])
-		total = sum(line["rate"] * line["qty"] for line in s["lines"]) / 100
+		total, taxes = tax.total(s) / 100, tax.of(s)
 		doc = {
 			"company": self.company["name"], "customer": self.customer(s["customer"]), "currency": self.company["default_currency"],
 			"set_posting_time": 1, "posting_date": date, "posting_time": time, "due_date": date,
@@ -410,10 +414,11 @@ class Books:
 			name, account = self.payment(method)
 			doc |= {"is_pos": 1, "payments": [{"mode_of_payment": name, "account": account, "amount": total}]}
 		# As a draft first, so that a tax or price rule in ERPNext can never change the total unnoticed.
-		draft = self.site.add("Sales Invoice", **doc)
-		if abs(draft["grand_total"] - total) > 0.005:
-			self.site.delete("Sales Invoice", draft["name"])
-			raise Rejected(f"ERPNext makes the total {draft['grand_total']:.2f} instead of {total:.2f}. Check its default sales tax.")
+		draft = self.draft(doc, self.tax_rows(taxes), total, taxes)
+		if not draft and (taxes or self.has_taxes()):
+			draft = self.draft(doc, self.exact_rows(taxes), total, taxes)
+		if not draft:
+			raise Rejected(f"ERPNext makes the total {self.wrong:.2f} instead of {total:.2f}. Set up the same sales tax there and in Mii.")
 		try:
 			self.site.change("Sales Invoice", draft["name"], docstatus=1)
 		except Rejected:
@@ -422,6 +427,71 @@ class Books:
 		if from_stock:
 			self.touched.update(line["code"] for line in s["lines"])
 		return draft["name"]
+
+	def draft(self, doc, rows, total, taxes):
+		"""The invoice, not submitted yet, or None if ERPNext works out another total or tax."""
+		draft = self.site.add("Sales Invoice", **doc, taxes=rows)
+		wanted = sum(t["amount"] for t in taxes) / 100
+		# One side may round a tax that is in the prices the other way. The total is the same then.
+		if abs(draft["grand_total"] - total) < 0.005 and (not rows or rows[0]["charge_type"] == "Actual" or abs(draft["total_taxes_and_charges"] - wanted) < 0.015):
+			return draft
+		self.wrong = draft["grand_total"]
+		self.site.delete("Sales Invoice", draft["name"])
+		return None
+
+	def usual_tax(self):
+		"""The rows of the company's default sales tax, if it is one that Mii can work with: a share of the price."""
+		if self._usual_tax is None:
+			self._usual_tax = []
+			try:
+				default = self.site.find("Sales Taxes and Charges Template", [["company", "=", self.company["name"]], ["is_default", "=", 1], ["disabled", "=", 0]], limit=1)
+				rows = self.site.get("Sales Taxes and Charges Template", default[0]["name"])["taxes"] if default else []
+			except Rejected:
+				rows = []  # this user may not see taxes
+			if rows and all(r["charge_type"] == "On Net Total" for r in rows) and len({r["included_in_print_rate"] for r in rows}) == 1 and sum(r["rate"] for r in rows) > 0:
+				self._usual_tax = [{k: r[k] for k in ("charge_type", "account_head", "rate", "description", "included_in_print_rate", "cost_center")} for r in rows]
+		return self._usual_tax
+
+	def has_taxes(self):
+		return any(not json.loads(d).get("deleted") for d in frappe.get_all("Mii Record", {"team": self.team, "kind": "tax"}, pluck="data"))
+
+	def tax_rows(self, taxes):
+		"""The tax as ERPNext would write it, right as long as all items have the same one. Where they don't, ERPNext may know that itself."""
+		if not taxes:
+			return []
+		main = max(taxes, key=lambda t: t["amount"])
+		usual = self.usual_tax()
+		if usual and round(sum(r["rate"] for r in usual) * 100) == main["rate"] and bool(usual[0]["included_in_print_rate"]) == main["included"]:
+			return usual
+		return [self.tax_row(main, charge_type="On Net Total", rate=main["rate"] / 100, included_in_print_rate=int(main["included"]))]
+
+	def exact_rows(self, taxes):
+		"""The tax as amounts, for a mix of taxes. One that is in the prices is taken out of the income again."""
+		rows = []
+		for t in taxes:
+			amount = t["amount"] / 100
+			rows.append(self.tax_row(t, charge_type="Actual", tax_amount=amount))
+			if t["included"]:
+				rows.append(self.tax_row(t, charge_type="Actual", tax_amount=-amount, account_head=self.company["default_income_account"]))
+		# Without a row, ERPNext would add its own tax.
+		return rows or [self.tax_row({"name": "No tax", "rate": 0}, charge_type="Actual", tax_amount=0)]
+
+	def tax_row(self, t, **values):
+		return {"account_head": self.tax_account(t["name"]), "description": f"{t['name']} {t['rate'] / 100:g}%", "cost_center": self.company.get("cost_center"), **values}
+
+	def tax_account(self, name):
+		"""Where the tax goes: to the account of the default sales tax, or else to one for taxes, added if there is none."""
+		if usual := self.usual_tax():
+			return usual[0]["account_head"]
+		if not self._tax_account:
+			ours = [["company", "=", self.company["name"]], ["account_type", "=", "Tax"], ["root_type", "=", "Liability"], ["disabled", "=", 0]]
+			found = self.site.find("Account", [*ours, ["is_group", "=", 0]], ("name", "account_name"), order="creation asc")
+			group = found or self.site.find("Account", [*ours, ["is_group", "=", 1]], limit=1)
+			if not group:
+				raise Rejected(f"In ERPNext, add an account of the type Tax for {self.company['name']}.")
+			same = [a for a in found if a["account_name"].casefold() == name.casefold()]
+			self._tax_account = (same or found or [self.site.add("Account", account_name=name, parent_account=group[0]["name"], company=self.company["name"], account_type="Tax")])[0]["name"]
+		return self._tax_account
 
 	def pay_later(self, invoice, s, mark):
 		name, account = self.payment(s["method"])
@@ -435,6 +505,11 @@ class Books:
 			reference_no=mark, reference_date=date,
 			references=[{"reference_doctype": "Sales Invoice", "reference_name": invoice, "allocated_amount": amount}],
 		)  # fmt: skip
+
+
+def account_words(books, account):
+	"""An account's name without its number and the company's letters: "VAT" for "2310 - VAT - MR"."""
+	return books.site.get("Account", account)["account_name"]
 
 
 def method_name(m):

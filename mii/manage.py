@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from mii import api, erpnext
+from mii import api, erpnext, tax
 
 WALK_IN = "walk-in"
 # The kinds that sales point to, and the field of a sale that does.
@@ -20,7 +20,7 @@ USED_BY_SALES = {
 	"customer": lambda sale: {sale["customer"]},
 	"method": lambda sale: {sale["method"]},
 }
-WORDS = {"sale": "sale", "item": "item", "customer": "customer", "method": "payment method", "opening": "stock count", "move": "stock movement"}
+WORDS = {"sale": "sale", "item": "item", "customer": "customer", "method": "payment method", "opening": "stock count", "move": "stock movement", "tax": "tax", "shift": "shift"}
 
 
 def _allowed():
@@ -38,10 +38,6 @@ def _docs(team, *kinds):
 		if not r.doc.get("deleted") and (r.kind != "sale" or r.doc["lines"]):
 			docs[r.kind][r.record_id] = r
 	return docs
-
-
-def _total(sale):
-	return sum(line["rate"] * line["qty"] for line in sale["lines"])
 
 
 @frappe.whitelist(methods=["POST"])
@@ -93,13 +89,16 @@ def _chosen(team, picks, upto, with_sales):
 	items = {r.record_id for r in chosen if r.kind == "item"}
 	for kind in ("opening", "move"):
 		chosen += [r for r in docs[kind].values() if (picks.get("stock") and shown(r)) or r.doc["code"] in items]
+	for kind in ("shift", "tax"):
+		ids = picks.get(kind) or []
+		chosen += [r for id, r in docs[kind].items() if shown(r) and (ids == "all" or id in ids)]
 	return chosen, kept
 
 
 def _in_words(chosen, users=0, phones=0):
 	counts = {kind: sum(r.kind == kind for r in chosen) for kind in WORDS}
-	parts = [f"{n} {WORDS[kind]}{'' if n == 1 else 's'}" for kind, n in counts.items() if n]
-	total = sum(_total(r.doc) for r in chosen if r.kind == "sale")
+	parts = [f"{n} {WORDS[kind]}{'' if n == 1 else 'es' if kind == 'tax' else 's'}" for kind, n in counts.items() if n]
+	total = sum(tax.total(r.doc) for r in chosen if r.kind == "sale")
 	if users:
 		parts.append(f"all users on {users} phone{'' if users == 1 else 's'}")
 	if phones:

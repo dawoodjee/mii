@@ -144,3 +144,4 @@ body:has(.cart) .toast, .sheet ~ .toast { top: calc(12px + env(safe-area-inset-t
 .camera { position: relative; aspect-ratio: 4/3; max-height: 50dvh; background: var(--ink); border-radius: 14px; overflow: hidden; display: grid; place-items: center; } .camera .note { color: #fff; padding: 16px; text-align: center; }
 .camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pill:disabled { opacity: .55; cursor: default; }
+.lines { white-space: pre-line; }

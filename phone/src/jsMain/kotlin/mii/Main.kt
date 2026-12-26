@@ -814,7 +814,7 @@ private fun editMethod(method: PayMethod?, then: () -> Unit): Unit = sheet(if (m
 }
 
 private fun editTax(tax: Tax?): Unit = sheet(tax?.label ?: "New tax") { close ->
-    if (tax != null && tax.id.startsWith("E-")) {
+    if (tax != null && rules.items && tax.id.startsWith("E-")) {
         el("p", text = "This comes from ERPNext. Change it there.")
         submit("OK") { close() }
         return@sheet
@@ -932,7 +932,8 @@ private fun count(text: String): Int =
 private fun editItem(item: Item?, scanned: String = ""): Unit = sheet(item?.name ?: "New item") { close ->
     var image = item?.image ?: ""
     val theirs = rules.items && item != null
-    if (theirs) el("p", "note", "Name, price, category, unit, tax and barcode come from ERPNext. Change them there.")
+    val theirTax = theirs && shop.activeTaxes.any { it.id.startsWith("E-") }
+    if (theirs) el("p", "note", "Name, price, category, unit${if (theirTax) ", tax" else ""} and barcode come from ERPNext. Change them there.")
     val name = field("Item name", item?.name ?: "", hint = "Coke 500ml, Chicken & Chips")
     val price = field("Selling price", item?.let { priceText(it.price) } ?: "", "decimal")
     // Next to each other, because an iPhone's Next arrow skipped Unit when the categories were between them.
@@ -965,7 +966,7 @@ private fun editItem(item: Item?, scanned: String = ""): Unit = sheet(item?.name
             for ((id, label) in taxes.map { it.id to it.label } + (NO_TAX to "No tax")) pills.button(label, if (id == now) "pill on" else "pill") {
                 tax = if (id == usual?.id) "" else id
                 show()
-            }.also { b -> b.setAttribute("aria-pressed", "${id == now}"); if (theirs) b.setAttribute("disabled", "") }
+            }.also { b -> b.setAttribute("aria-pressed", "${id == now}"); if (theirTax) b.setAttribute("disabled", "") }
         }
         show()
     }
@@ -1368,7 +1369,7 @@ private fun choosePlan(): Unit = sheet("Privacy and support") { close ->
 }
 
 private fun howToPay(o: Offer, offers: Offers) = sheet("${o.title}: ${o.price}") { close ->
-    el("p", text = offers.howToPay.ifEmpty { "We will tell you how to pay." })
+    el("p", "lines", offers.howToPay.ifEmpty { "We will tell you how to pay." })
     if (offers.contact.isNotEmpty()) el("p", text = "Questions: ${offers.contact}")
     el("p", "note", "Nothing of your shop is analysed from now on, also while your payment is on its way.")
     submit("OK") { close() }

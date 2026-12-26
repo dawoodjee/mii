@@ -12,6 +12,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, getdate, now_datetime, nowdate
 
+from mii import tax
+
 EVERYTHING, NO_NAMES, NOTHING = "Everything", "Everything but names", "Nothing"
 WORDS = {
 	EVERYTHING: "We analyse all you share: sales, items, prices, the names of customers and staff, and how you use the app.",
@@ -125,7 +127,7 @@ def sales(shops, days):
 	for team, data in rows:
 		s = json.loads(data)
 		if s["closedAt"] is not None and s["closedAt"] >= since:
-			yield shops[team], s, sum(line["rate"] * line["qty"] for line in s["lines"]) / 100
+			yield shops[team], s, tax.total(s) / 100
 
 
 def categories(shops):

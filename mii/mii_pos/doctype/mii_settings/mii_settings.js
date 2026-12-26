@@ -3,7 +3,7 @@
 // Nothing on this page is saved. The braces keep these names apart from those of other pages.
 {
 	const LISTS = { item: "items", customer: "customers", method: "methods", phone: "phones" };
-	const CHOICES = ["all_sales", "with_sales", "stock", "users"];
+	const CHOICES = ["all_sales", "with_sales", "stock", "shifts", "taxes", "users"];
 
 	const call = async (method, args) => (await frappe.call({ method: `mii.manage.${method}`, args, freeze: true })).message;
 	const text = (value) => frappe.utils.escape_html(String(value ?? ""));
@@ -76,7 +76,7 @@
 
 	function everything(frm) {
 		if (!frm.mii) return frappe.msgprint(__("Choose a shop first."));
-		for (const field of ["all_sales", "stock", "users"]) frm.doc[field] = 1;
+		for (const field of ["all_sales", "stock", "shifts", "taxes", "users"]) frm.doc[field] = 1;
 		frm.refresh_fields();
 		for (const kind of ["item", "customer", "method"]) area(frm, LISTS[kind]).find("input").prop("checked", true);
 		clean(frm);
@@ -86,7 +86,7 @@
 	async function next(frm) {
 		if (!frm.mii) return frappe.msgprint(__("Choose a shop first."));
 		const d = frm.doc, { data } = frm.mii;
-		const picks = { sale: d.all_sales ? "all" : null, stock: d.stock ? "all" : null };
+		const picks = { sale: d.all_sales ? "all" : null, stock: d.stock ? "all" : null, shift: d.shifts ? "all" : null, tax: d.taxes ? "all" : null };
 		for (const kind of ["item", "customer", "method"]) picks[kind] = ticked(frm, LISTS[kind]);
 		const args = { team: d.team, picks: JSON.stringify(picks), upto: data.upto, with_sales: d.with_sales ? 1 : 0, users: d.users ? 1 : 0, phones: JSON.stringify(ticked(frm, "phones")) };
 		const plan = await call("preview", args);

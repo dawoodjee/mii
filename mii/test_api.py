@@ -3,7 +3,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from mii import api
+from mii import api, tax
 
 
 def as_phone(token, method, **kwargs):
@@ -77,6 +77,20 @@ class TestApi(IntegrationTestCase):
 				cursor, more = page["cursor"], page["more"]
 				seen += [r["id"] for r in page["records"]]
 		self.assertEqual(seen, [f"I{i}" for i in range(7)])
+
+	def test_an_older_version_of_the_app_does_not_undo_taxes_and_barcodes(self):
+		vat = {"name": "VAT", "rate": 1600, "included": False}
+		line = {"code": "Coke", "name": "Coke", "uom": "Nos", "rate": 1500, "qty": 1}
+		bread = line | {"code": "Bread"}
+		self.sync(self.a, 0, change("Coke", tax="-", barcode="123"), change("s", kind="sale", lines=[line | {"tax": vat}, bread], tax=240, closedAt=None))
+		self.sync(self.b, 0, change("Coke", rev=1, price=2), change("s", rev=2, kind="sale", lines=[line | {"qty": 2}, bread], closedAt=None))
+		coke, sale = (r["doc"] for r in self.sync(self.a, 2)["records"])
+		self.assertEqual(coke, {"tax": "-", "barcode": "123", "price": 2})
+		self.assertEqual([(line["qty"], line.get("tax")) for line in sale["lines"]], [(2, vat), (1, None)])
+		self.assertEqual(tax.total(sale | {"lines": sale["lines"][:1]}), 3480)
+		# A phone that knows taxes can take them off.
+		self.sync(self.a, 4, change("Coke", rev=3, tax="", barcode=""), change("s", rev=4, kind="sale", lines=[line], tax=0, closedAt=None))
+		self.assertNotIn("tax", self.sync(self.b, 4)["records"][1]["doc"]["lines"][0])
 
 	def test_a_bad_request_changes_nothing(self):
 		good = change("Coke")

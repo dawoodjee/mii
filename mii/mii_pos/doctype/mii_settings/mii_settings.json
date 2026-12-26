@@ -20,6 +20,8 @@
   "with_sales",
   "more_section",
   "stock",
+  "shifts",
+  "taxes",
   "users",
   "phones_section",
   "phones"
@@ -99,7 +101,7 @@
   {
    "fieldname": "more_section",
    "fieldtype": "Section Break",
-   "label": "Stock and users",
+   "label": "Stock, shifts, taxes and users",
    "depends_on": "team"
   },
   {
@@ -107,6 +109,17 @@
    "fieldtype": "Check",
    "label": "All stock counts and movements",
    "description": "Stock starts again from zero."
+  },
+  {
+   "fieldname": "shifts",
+   "fieldtype": "Check",
+   "label": "All shifts and their cash counts"
+  },
+  {
+   "fieldname": "taxes",
+   "fieldtype": "Check",
+   "label": "All taxes",
+   "description": "New sales are then without tax. Sales that are there keep theirs."
   },
   {
    "fieldname": "users",
@@ -128,7 +141,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-25 18:30:00.000000",
+ "modified": "2026-12-26 07:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Settings",

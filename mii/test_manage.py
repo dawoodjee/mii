@@ -208,3 +208,11 @@ class TestManage(IntegrationTestCase):
 		self.assertEqual(api.join(code="A" * 16, phone="New")["error"], "code")
 		manage.delete_shop(self.team, "Test shop")
 		self.assertEqual(api.join(code=code, phone="New")["error"], "code")
+
+	def test_shifts_and_taxes_can_be_deleted(self):
+		self.sync(0, change("t", kind="tax", name="VAT", rate=1600), change("s", kind="shift", owner="Adam"))
+		self.assertEqual(self.preview(shift="all")["what"], "1 shift")
+		deletion = self.delete(shift="all", tax="all")
+		self.assertTrue(self.docs()["t"]["deleted"] and self.docs()["s"]["deleted"])
+		manage.put_back(deletion)
+		self.assertEqual(self.docs()["t"], {"name": "VAT", "rate": 1600})

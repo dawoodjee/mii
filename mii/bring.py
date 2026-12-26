@@ -22,9 +22,12 @@ def everything(books):
 	items = _items(books)
 	if books.link.items:
 		_check_size(books, items)
+		_barcodes(books, items)
+		taxes = _taxes(books, items)
 		customers = books.site.find("Customer", [["disabled", "=", 0]], ("name", "customer_name"), MAX_CUSTOMERS, "modified desc")
 		methods = _methods(books)
 		with Records(books.team) as records:
+			_put_taxes(records, taxes)
 			_put_items(records, items)
 			_put_customers(records, customers)
 			_put_methods(records, methods)
@@ -104,6 +107,74 @@ def _check_size(books, items):
 		raise erpnext.Rejected(f"{books.link.price_list} has prices for {len(items):,} items, and Mii takes up to {MAX_ITEMS:,}. Use a shorter price list.")
 
 
+def _barcodes(books, items):
+	there = {}
+	for b in books.site.find("Item", [["Item Barcode", "barcode", "is", "set"]], ("name", "barcodes.barcode"), 0):
+		there.setdefault(b["name"], []).append(b["barcode"])
+	for i in items:
+		i["barcode"] = " ".join(there.get(i["name"], []))
+
+
+def _taxes(books, items):
+	"""The taxes there, and which one each item has. None when ERPNext has no usual sales tax: then the phones decide.
+
+	Mii has one tax on an item. Where ERPNext splits it, such as into CGST and SGST, it is their sum.
+	"""
+	rows = books.usual_tax()
+	if not rows:
+		return None
+	name = " + ".join(erpnext.account_words(books, r["account_head"]) for r in rows)
+	included = bool(rows[0]["included_in_print_rate"])
+	today = datetime.now(books.zone).strftime("%Y-%m-%d")
+
+	def template(doctype):
+		"""The item tax template that goes for each of these today."""
+		found = {}
+		fields = ("name", "taxes.item_tax_template", "taxes.tax_category", "taxes.valid_from", "taxes.minimum_net_rate")
+		for t in books.site.find(doctype, [["Item Tax", "item_tax_template", "is", "set"]], fields, 0):
+			since = str(t["valid_from"] or "")
+			if not t["tax_category"] and not t["minimum_net_rate"] and since <= today and since >= found.get(t["name"], ("",))[0]:
+				found[t["name"]] = (since, t["item_tax_template"])
+		return {k: v[1] for k, v in found.items()}
+
+	by_item, by_group = template("Item"), template("Item Group")
+	above = {g["name"]: g["parent_item_group"] for g in books.site.find("Item Group", [], ("name", "parent_item_group"), 0)} if by_group else {}
+
+	def of_group(group):
+		seen = set()
+		while group and group not in by_group and group not in seen:
+			seen.add(group)
+			group = above.get(group)
+		return by_group.get(group)
+
+	def rate(template):
+		if template not in known:
+			own = {t["tax_type"]: t["tax_rate"] for t in books.site.get("Item Tax Template", template)["taxes"]} if template else {}
+			known[template] = round(sum(own.get(r["account_head"], r["rate"]) for r in rows) * 100)
+		return known[template]
+
+	known = {}
+	usual = rate(None)
+	taxes = {_id("tax"): {"name": name, "rate": usual, "included": included, "usual": True, "disabled": False}}
+	for i in items:
+		own = rate(by_item.get(i["name"]) or of_group(i["item_group"]))
+		i["tax"] = "" if own == usual else _id(f"tax {own}") if own else "-"
+		if own and own != usual:
+			taxes[i["tax"]] = {"name": name, "rate": own, "included": included, "usual": False, "disabled": False}
+	return taxes
+
+
+def _put_taxes(records, taxes):
+	"""With taxes from ERPNext, those that were set up on a phone are no longer used."""
+	old = records.of("tax")
+	for id, r in old.items():
+		if id not in (taxes or {}) and not r.doc.get("deleted") and (taxes or id.startswith("E-")):
+			records.put("tax", id, r.doc | {"usual": False, "disabled": True}, r, r.erpnext_name)
+	for id, doc in (taxes or {}).items():
+		if id not in old or not old[id].doc.get("deleted"):
+			records.put("tax", id, doc, old.get(id), doc["name"])
+
+
 def _put_items(records, items):
 	old = records.of("item")
 	by_code = {code.casefold(): code for code in old}
@@ -118,6 +189,7 @@ def _put_items(records, items):
 		doc = {
 			"name": i["item_name"] or i["name"], "group": i["item_group"], "uom": i["stock_uom"], "price": round(i["price"] * 100),
 			"image": was["image"], "disabled": was["disabled"] and not r.stopped,
+			"tax": i.get("tax", was.get("tax", "")), "barcode": i["barcode"],
 		}  # fmt: skip
 		records.put("item", code, doc, r, i["name"])
 	_stop(records, "item", old, there)

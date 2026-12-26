@@ -19,7 +19,7 @@ from frappe.utils import cint, convert_utc_to_system_timezone, now_datetime
 
 from mii import erpnext, plans
 
-KINDS = {"customer", "item", "sale", "opening", "move", "method"}
+KINDS = {"customer", "item", "sale", "opening", "move", "method", "tax", "shift"}
 MAX_CHANGES = 200
 PAGE = 100  # with a photo on every item this is 3 MB, which a slow connection can still take
 MAX_RECORD = 300_000  # characters; an item's photo is about 30,000
@@ -232,6 +232,8 @@ def sync(cursor: int | str = 0, changes: list | str | None = None, use: dict | N
 		if (old.rev if old else 0) != c["rev"]:
 			refused.append(c["name"])
 			continue
+		if old:
+			c["data"] = _with_what_is_new(c["kind"], json.loads(old.data), c["data"])
 		seq += 1
 		size += len(c["data"]) - (len(old.data) if old else 0)
 		applied = json.loads(old.applied) if old else {}
@@ -436,6 +438,19 @@ def _list(changes):
 	if not isinstance(changes, list) or len(changes) > MAX_CHANGES:
 		raise Refused("changes", "Too many changes at once")
 	return changes
+
+
+def _with_what_is_new(kind, old, data):
+	"""A phone with an older version of the app leaves out what it does not know yet. That stays as it was."""
+	new = json.loads(data)
+	if kind == "item":
+		new = {k: old[k] for k in ("tax", "barcode") if k in old and k not in new} | new
+	elif kind == "sale" and "tax" not in new:
+		taxes = {(line["code"], line["rate"]): line["tax"] for line in old.get("lines", []) if line.get("tax")}
+		new["lines"] = [line | ({"tax": taxes[line["code"], line["rate"]]} if (line["code"], line["rate"]) in taxes else {}) for line in new["lines"]]
+	else:
+		return data
+	return json.dumps(new, separators=(",", ":"), ensure_ascii=False)
 
 
 def _checked(team, c):

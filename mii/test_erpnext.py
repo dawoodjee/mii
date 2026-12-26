@@ -158,6 +158,44 @@ class TestSending(unittest.TestCase):
 		self.assertIn("87.58 instead of 75.50", status["failed"][0]["error"])
 		self.assertEqual(self.invoices("tax"), [])
 
+	def taxed(self, name, *taxes, qty=1, **values):
+		"""A sale of an item of 45.50 for each of these taxes, or None for an item without one."""
+		lines = [self.line("Chicken & Chips" if i else "Coke", qty, 4550) | ({"tax": t} if t else {}) for i, t in enumerate(taxes)]
+		self.sale(name, lines=lines, tax=0, **values)
+
+	def books(self, name):
+		"""What the submitted invoice of this sale wrote to each kind of account."""
+		frappe.db.commit()
+		invoice = frappe.get_value("Sales Invoice", {"remarks": ("like", f"Mii POS {name}{self.tag} %"), "docstatus": 1})
+		rows = frappe.db.sql(
+			"""select a.root_type, a.account_type, sum(g.credit - g.debit) from `tabGL Entry` g join tabAccount a on a.name = g.account
+			where g.voucher_no = %s and g.is_cancelled = 0 group by a.root_type, a.account_type""",
+			invoice,
+		)  # fmt: skip
+		return {("Tax" if type == "Tax" else root): round(sum, 2) for root, type, sum in rows if root != "Asset"}
+
+	def test_the_tax_of_a_sale_goes_to_the_tax_account(self):
+		inside, on_top = ({"name": "VAT", "rate": 1600, "included": i} for i in (True, False))
+		self.put("tax", "t", name="VAT", rate=1600, included=True, usual=True, disabled=False)
+		self.taxed("in", inside, inside)
+		self.taxed("top", on_top, on_top)
+		self.taxed("mixin", inside, None)
+		self.taxed("mixtop", on_top, None)
+		self.taxed("two", on_top, on_top | {"rate": 750}, qty=3)
+		self.taxed("none", None)
+		self.taxed("owed", on_top, customer="m", method="unpaid")
+		self.connect()
+		self.assertEqual(self.send()["failed"], [])
+		self.assertEqual(self.books("in"), {"Income": 78.45, "Tax": 12.55})
+		self.assertEqual(self.books("top"), {"Income": 91, "Tax": 14.56})
+		self.assertEqual(self.books("mixin"), {"Income": 84.72, "Tax": 6.28})
+		self.assertEqual(self.books("mixtop"), {"Income": 91, "Tax": 7.28})
+		self.assertEqual(self.books("two"), {"Income": 273, "Tax": 21.84 + 10.24})
+		self.assertEqual(self.books("none"), {"Income": 45.5})
+		self.assertEqual(self.invoices("top"), [(1, 105.56, 0, "Walk-in")])
+		self.assertEqual(self.invoices("owed"), [(1, 52.78, 52.78, "Mary & Co")])
+		self.assertEqual(frappe.db.count("Sales Invoice", {"remarks": ("like", f"Mii POS %{self.tag} %")}), 7) # no drafts are left
+
 	def test_a_wrong_key_is_refused_and_a_lost_one_is_told(self):
 		self.assertEqual(self.connect(secret="wrong")["error"], "erpnext")
 		self.assertFalse(self.phone(api.erpnext_status)["connected"])
@@ -179,12 +217,13 @@ class TestSharing(TestSending):
 	test_what_failed_is_told_and_goes_once_it_is_fixed = None
 	test_a_tax_that_would_change_the_total_is_noticed = None
 	test_a_wrong_key_is_refused_and_a_lost_one_is_told = None
+	test_the_tax_of_a_sale_goes_to_the_tax_account = None
 
 	def setUp(self):
 		super().setUp()
 		self.list = self.make("Price List", price_list_name="Mii " + self.tag, selling=1, enabled=1, currency="ZMW")
 		self.shelf = self.make("Warehouse", warehouse_name="Mii " + self.tag, company=self.company)
-		self.fanta = self.item("Fanta", 12.5)
+		self.fanta = self.item("Fanta", 12.5, barcodes=[{"barcode": f"{n}{self.tag}"} for n in (1, 2)])
 		self.haircut = self.item("Haircut", 40, is_stock_item=0)
 		self.item("Flour", None)
 		self.count(self.fanta, 10)
@@ -259,7 +298,7 @@ class TestSharing(TestSending):
 		self.use(items=True, price_list=self.list)
 		self.look()
 		items = self.shown("item")
-		self.assertEqual(items[self.fanta], {"name": self.fanta, "group": "Products", "uom": "Nos", "price": 1250, "image": "", "disabled": False})
+		self.assertEqual(items[self.fanta], {"name": self.fanta, "group": "Products", "uom": "Nos", "price": 1250, "image": "", "disabled": False, "tax": "", "barcode": f"1{self.tag} 2{self.tag}"})
 		self.assertIn("Coke", items)  # added on the phone
 		self.assertFalse([i for i in items if i.startswith("Flour")])  # has no price
 		self.assertIn({"name": "Bwalya " + self.tag}, self.shown("customer").values())
@@ -284,7 +323,7 @@ class TestSharing(TestSending):
 		self.put("item", self.fanta, name="Mine", group="Mine", uom="Nos", price=1, image="photo", disabled=True)
 		self.look()
 		fanta = self.shown("item")[self.fanta]
-		self.assertEqual(fanta, {"name": self.fanta, "group": "Products", "uom": "Nos", "price": 1375, "image": "photo", "disabled": True})
+		self.assertEqual(fanta, {"name": self.fanta, "group": "Products", "uom": "Nos", "price": 1375, "image": "photo", "disabled": True, "tax": "", "barcode": f"1{self.tag} 2{self.tag}"})
 		self.assertTrue(self.shown("item")[self.haircut]["disabled"])
 		frappe.db.set_value("Item", self.haircut, "disabled", 0)
 		self.look()
@@ -293,6 +332,53 @@ class TestSharing(TestSending):
 
 		self.use(items=False)
 		self.assertFalse(self.phone(api.sync)["settings"]["items"])
+
+	def test_taxes_come_from_there(self):
+		abbr = frappe.db.get_value("Company", self.company, "abbr")
+		group = frappe.db.get_value("Account", {"company": self.company, "account_type": "Tax", "is_group": 1})
+		self.assertTrue(group)
+		names = [f"{n} {self.tag}" for n in ("CGST", "SGST")]
+		accounts = [self.make("Account", account_name=n, parent_account=group, company=self.company, account_type="Tax") for n in names]
+		half = lambda rate: [{"tax_type": a, "tax_rate": rate} for a in accounts]  # noqa: E731
+		low = self.make("Item Tax Template", title="Low " + self.tag, company=self.company, taxes=half(2.5))
+		free = self.make("Item Tax Template", title="Free " + self.tag, company=self.company, taxes=half(0))
+		rows = [{"charge_type": "On Net Total", "account_head": a, "rate": 9, "description": a} for a in accounts]
+		default = frappe.get_all("Sales Taxes and Charges Template", {"company": self.company, "is_default": 1}, pluck="name")
+		template = self.make("Sales Taxes and Charges Template", title="GST " + self.tag, company=self.company, is_default=1, taxes=rows)
+		self.addCleanup(self.set_default_tax, template, default)
+		rice = self.item("Rice", 100, taxes=[{"item_tax_template": low}])
+		self.make("Item Group", item_group_name="Books " + self.tag, parent_item_group="All Item Groups", taxes=[{"item_tax_template": free}])
+		book = self.make("Item", item_code="Book " + self.tag, item_group="Books " + self.tag, stock_uom="Nos", is_stock_item=0)
+		self.make("Item Price", item_code=book, price_list=self.list, price_list_rate=30)
+		self.put("tax", "mine", name="VAT", rate=1600, included=True, usual=True, disabled=False)
+		self.connect()
+		self.use(items=True, price_list=self.list)
+		self.look()
+		taxes, items = self.shown("tax"), self.shown("item")
+		self.assertTrue(taxes["mine"]["disabled"])
+		usual = next(t for t in taxes.values() if t["usual"])
+		self.assertEqual((usual["name"], usual["rate"], usual["included"]), (" + ".join(names), 1800, False))
+		self.assertEqual(taxes[items[rice]["tax"]]["rate"], 500)
+		self.assertEqual((items[self.haircut]["tax"], items[book]["tax"]), ("", "-"))
+
+		on = lambda t: {"name": t["name"], "rate": t["rate"], "included": t["included"]}  # noqa: E731
+		lines = [self.line(self.haircut, 1, 4000) | {"tax": on(usual)}, self.line(rice, 1, 10000) | {"tax": on(taxes[items[rice]["tax"]])}, self.line(book, 1, 3000)]
+		self.sale("gst", lines=lines, tax=1220)
+		self.assertEqual(self.look()["failed"], [])
+		invoice = frappe.get_doc("Sales Invoice", {"remarks": ("like", f"Mii POS gst{self.tag} %")})
+		self.assertEqual((invoice.grand_total, [t.tax_amount for t in invoice.taxes]), (182.2, [6.1, 6.1]))
+		self.assertTrue(invoice.taxes[0].account_head.endswith(abbr))
+
+		# Without a default tax there, the phones decide again.
+		self.set_default_tax(template, [])
+		self.look()
+		self.assertTrue(all(t["disabled"] for t in self.shown("tax").values()))
+
+	def set_default_tax(self, template, default):
+		frappe.db.set_value("Sales Taxes and Charges Template", template, {"is_default": 0, "disabled": 1})
+		for name in default:
+			frappe.db.set_value("Sales Taxes and Charges Template", name, "is_default", 1)
+		frappe.db.commit()
 
 	def test_a_sale_to_a_customer_and_method_from_there(self):
 		name = self.make("Customer", customer_name="Chanda " + self.tag, customer_type="Individual")
