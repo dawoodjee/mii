@@ -9,6 +9,8 @@ import org.w3c.dom.*
 private enum class Page(val title: String) { Today("Today"), Shops("Shops"), Subscribers("Subscribers"), Insights("Insights"), Settings("Settings") }
 
 private val root get() = document.getElementById("app") as HTMLElement
+/** The same picture on every page, so that it does not load again and blink. */
+private val logo by lazy { document.createElement("img").apply { setAttribute("src", "/manage/icon.png"); setAttribute("alt", "") } }
 private var toastTimer = 0
 /** Counts the pages that were opened, so that a slow answer for an earlier one is not shown. */
 private var opened = 0
@@ -33,7 +35,7 @@ private fun show() {
     root.className = "manage"
     root.el("nav") {
         setAttribute("aria-label", "Pages")
-        el("img") { setAttribute("src", "/manage/icon.png"); setAttribute("alt", "") }
+        appendChild(logo)
         for (p in Page.entries) button(p.title, if (p == page) "on" else "") { go(p.name) }.apply { if (p == page) setAttribute("aria-current", "page") }
     }
     val main = root.el("main", "page")
