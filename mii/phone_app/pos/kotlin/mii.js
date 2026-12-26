@@ -14338,12 +14338,12 @@ function startShift$lambda$slambda_0($cash, $close, resultContinuation) {
 }
 function closeShift$lambda$lambda($this$el) {
   _init_properties_Main_kt__xi25uv();
-  $this$el.setAttribute('role', 'status');
   $this$el.hidden = true;
   return Unit_instance;
 }
 function closeShift$lambda$lambda_0($this$el) {
   _init_properties_Main_kt__xi25uv();
+  $this$el.setAttribute('role', 'status');
   $this$el.hidden = true;
   return Unit_instance;
 }
@@ -14491,8 +14491,8 @@ function closeShift$lambda$slambda_0($shift, $cash, $note, $close, resultContinu
 function closeShift$lambda($shift) {
   return function ($this$sheet, close) {
     var first = el($this$sheet, 'p', 'note', 'Count all the cash, also what you started with.');
-    var result = el($this$sheet, 'p', 'change', VOID, closeShift$lambda$lambda);
-    var should = el($this$sheet, 'p', 'note', VOID, closeShift$lambda$lambda_0);
+    var should = el($this$sheet, 'p', 'note', VOID, closeShift$lambda$lambda);
+    var result = el($this$sheet, 'p', 'change', VOID, closeShift$lambda$lambda_0);
     var cash = field($this$sheet, 'Cash you counted', VOID, 'decimal');
     cash.oninput = closeShift$lambda$lambda_1(cash, result, should, first, $shift);
     var note = field($this$sheet, 'Note (optional)', VOID, VOID, 'K50 for charcoal');

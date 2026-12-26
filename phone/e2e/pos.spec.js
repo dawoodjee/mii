@@ -644,6 +644,7 @@ for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844,
       await page.waitForTimeout(600); // after the app has followed the keyboard
       await fields.nth(0).fill('5');
       await expect(dialog.getByRole('status')).toBeVisible();
+      expect(await inSight(dialog.getByRole('status')), 'the result').toBe(true);
       for (const n of [0, 1]) expect(await inSight(fields.nth(n)), `field ${n + 1}`).toBe(true);
       const [note, go] = [await fields.nth(1).boundingBox(), await dialog.getByRole('button', { name: 'Close shift' }).boundingBox()];
       expect(note.y + note.height).toBeLessThanOrEqual(go.y);

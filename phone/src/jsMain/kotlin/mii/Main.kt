@@ -1187,8 +1187,8 @@ private fun closeShift(shift: Shift) = sheet("Close shift") { close ->
     val first = el("p", "note", "Count all the cash, also what you started with.")
     // Shown only once something is entered, so that people count first. They are above the field, because below it they
     // would push the note behind the button, where the keyboard's Next arrow can't reach it.
-    val result = el("p", "change") { setAttribute("role", "status"); hidden = true }
     val should = el("p", "note") { hidden = true }
+    val result = el("p", "change") { setAttribute("role", "status"); hidden = true }
     val cash = field("Cash you counted", mode = "decimal")
     cash.oninput = {
         val counted = parseMoney(cash.value)

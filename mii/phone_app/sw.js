@@ -1,5 +1,5 @@
 // Keeps the whole app on the phone. VERSION and FILES are filled in by scripts/build.mjs.
-const VERSION = '59b58996c201';
+const VERSION = '1f08820b886d';
 const FILES = ["/pos/app.txt","/pos/db-worker.js","/pos/kotlin/kotlin-kotlin-stdlib.js","/pos/kotlin/kotlin_org_jetbrains_kotlin_kotlin_dom_api_compat.js","/pos/kotlin/mii.js","/pos/manifest.json","/pos/mii-moss-192.png","/pos/mii-moss-512.png","/pos/mii-moss.webp","/pos/mii.css","/pos/sqlite/sqlite3.js","/pos/sqlite/sqlite3.wasm"];
 
 self.addEventListener('install', (event) => {
