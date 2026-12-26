@@ -79,6 +79,7 @@ private fun followKeyboard() {
     view.addEventListener("resize") { fit() }
     view.addEventListener("scroll") { fit() }
     window.addEventListener("scroll", { fit() })
+    window.addEventListener("orientationchange", { window.setTimeout({ fit() }, 600) }) // once it has finished turning
     fit()
 }
 

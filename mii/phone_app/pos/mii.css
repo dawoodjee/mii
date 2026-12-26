@@ -7,6 +7,7 @@
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; touch-action: manipulation; }
+html { text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
 body {
   background: var(--page); color: var(--ink); overflow: hidden; -webkit-tap-highlight-color: transparent;
   font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -48,7 +49,7 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .groups > div button { min-height: 44px; padding: 0; color: var(--quiet); border-bottom: 2px solid transparent; white-space: nowrap; }
 .groups .on { color: var(--ink); font-weight: 600; border-color: var(--strong); }
 .grid { touch-action: pan-y; overflow-y: auto; padding: 12px 16px; display: grid; gap: 10px; align-content: start; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
-.tile { position: relative; background: var(--side); border-radius: 14px; padding: 10px; min-height: 88px; text-align: left; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.tile { user-select: none; -webkit-user-select: none; position: relative; background: var(--side); border-radius: 14px; padding: 10px; min-height: 88px; text-align: left; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .tile.on { background: var(--on); }
 .tile img { flex: none; width: 100%; height: 72px; object-fit: cover; border-radius: 8px; margin-bottom: 4px; }
 .tile b { font-weight: 600; font-size: 15px; line-height: 1.2; }
@@ -134,13 +135,20 @@ body:has(.cart) .toast, .sheet ~ .toast { top: calc(12px + env(safe-area-inset-t
   .sheet { align-items: center; } .panel { border-radius: 20px; }
 }
 /* A phone on its side. */
+@media (max-height: 480px) and (min-width: 560px) and (max-width: 759px) {
+  .sell { grid-template-columns: minmax(0, 1fr) 270px; grid-template-rows: auto auto 1fr; }
+  .sell > .pills, .groups, .grid { grid-column: 1; }
+  .cart { grid-column: 2; grid-row: 1 / -1; border: 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .cart ul { flex: 1; max-height: none; }
+}
 @media (max-height: 480px) {
   .panel input, .pills + .field input { scroll-margin-top: 24px; } .typing .panel { padding-top: 8px; gap: 8px; } .typing .panel > .row { display: none; }
   .center { padding: 12px 24px; gap: 8px; }
   .key, form .key { height: 44px; } .keys, form .keys { gap: 6px 12px; } .dots { padding: 4px; }
 }
 .plans { display: grid; gap: 12px; margin: 12px 0; } .plans section { border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 8px; } .plans h3, .plans p { margin: 0; } .plans .row { justify-content: space-between; }
-.iphone.typing .panel { padding-bottom: 60px; } .iphone.typing:not(.tight) .panel > [type=submit] { bottom: 54px; box-shadow: 0 30px 0 var(--page), 0 54px 0 var(--page); }
+.iphone.typing .panel { padding-bottom: 60px; } /* Sticky counts from inside the padding, so the button needs no room of its own. */
+.iphone.typing:not(.tight) .panel > [type=submit] { bottom: 0; box-shadow: 0 30px 0 var(--page), 0 60px 0 var(--page); }
 .camera { position: relative; aspect-ratio: 4/3; max-height: 50dvh; background: var(--ink); border-radius: 14px; overflow: hidden; display: grid; place-items: center; } .camera .note { color: #fff; padding: 16px; text-align: center; }
 .camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pill:disabled { opacity: .55; cursor: default; }

@@ -593,7 +593,7 @@ test('the next field is always in sight above Save while typing', async ({ page 
   }
 });
 
-for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844, 480]]) {
+for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844, 480], ['iPhone in Safari', 760, 415]]) {
   // An iPhone keeps the page as tall as it was and only tells how much the keyboard leaves. It does not always count the
   // bar with the arrows on top of it, which is another 44 pixels.
   const inSight = (field) => field.evaluate((e, bottom) => {
@@ -625,6 +625,23 @@ for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844,
         await fields.nth(from).focus();
         expect(await inSight(fields.nth(to)), `from field ${from + 1} to ${to + 1}`).toBe(true);
       }
+    });
+
+    test('the button does not cover the fields of a shift', async ({ page }) => {
+      await button(page, 'Report').click();
+      await button(page, 'Start shift').click();
+      await showKeyboard(page);
+      const dialog = page.getByRole('dialog');
+      const fields = dialog.locator('input:enabled');
+      await fields.first().focus();
+      expect(await inSight(fields.first())).toBe(true);
+      await fields.first().fill('100');
+      await dialog.getByRole('button', { name: 'Start shift' }).click();
+      await button(page, 'Close shift').click();
+      await showKeyboard(page);
+      expect(await fields.count()).toBe(2);
+      await fields.nth(0).fill('5');
+      for (const n of [0, 1]) expect(await inSight(fields.nth(n)), `field ${n + 1}`).toBe(true);
     });
 
     test('the button of a short panel is above the bar', async ({ page }) => {
@@ -918,4 +935,16 @@ test('a shift says whether the cash is right', async ({ page }) => {
   await page.locator('.list .item', { hasText: 'Adam' }).click();
   await expect(page.getByRole('dialog')).toContainText('Cash there should beK115');
   await expect(page.getByRole('dialog')).toContainText('Right');
+});
+
+test('a small phone on its side shows the items next to the cart', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await start(page);
+  await addItem(page, 'Coke', '15', 'Drinks');
+  await button(page, 'Sell').click();
+  await tile(page, 'Coke').click();
+  const [items, cart] = [await page.locator('.grid').boundingBox(), await page.locator('.cart').boundingBox()];
+  expect(cart.x).toBeGreaterThanOrEqual(items.x + items.width);
+  expect(items.height).toBeGreaterThan(120);
+  await expect(button(page, 'Pay')).toBeInViewport({ ratio: 1 });
 });

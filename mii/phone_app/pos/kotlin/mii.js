@@ -7562,6 +7562,8 @@ function followKeyboard() {
   view.addEventListener('scroll', followKeyboard$lambda_1(view));
   var tmp_1 = window;
   tmp_1.addEventListener('scroll', followKeyboard$lambda_2(view));
+  var tmp_2 = window;
+  tmp_2.addEventListener('orientationchange', followKeyboard$lambda_3(view));
   followKeyboard$fit(view);
 }
 function main() {
@@ -9006,6 +9008,19 @@ function followKeyboard$lambda_1($view) {
 function followKeyboard$lambda_2($view) {
   return function (it) {
     followKeyboard$fit($view);
+    return Unit_instance;
+  };
+}
+function followKeyboard$lambda$lambda_0($view) {
+  return function () {
+    followKeyboard$fit($view);
+    return Unit_instance;
+  };
+}
+function followKeyboard$lambda_3($view) {
+  return function (it) {
+    var tmp = window;
+    tmp.setTimeout(followKeyboard$lambda$lambda_0($view), 600);
     return Unit_instance;
   };
 }
@@ -19138,7 +19153,7 @@ protoOf(camera$slambda).j7 = function () {
             var tmp_3 = this;
             var tmp_4;
             if (e.name == 'NotAllowedError') {
-              tmp_4 = "Allow the camera for this page in your phone's settings, then try again.";
+              tmp_4 = "Mii needs the camera to scan. Try again and tap Allow. If you are not asked, allow it in your phone's settings.";
             } else {
               tmp_4 = 'No camera was found.';
             }

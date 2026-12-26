@@ -69,7 +69,7 @@ fun Element.camera(found: (String) -> Boolean) {
         val stream = try {
             (devices.getUserMedia(wish) as Promise<dynamic>).await()
         } catch (e: Throwable) {
-            throw Exception(if (e.asDynamic().name == "NotAllowedError") "Allow the camera for this page in your phone's settings, then try again." else "No camera was found.")
+            throw Exception(if (e.asDynamic().name == "NotAllowedError") "Mii needs the camera to scan. Try again and tap Allow. If you are not asked, allow it in your phone's settings." else "No camera was found.")
         }
         fun stop() { for (track in stream.getTracks() as Array<dynamic>) track.stop() }
         try {
