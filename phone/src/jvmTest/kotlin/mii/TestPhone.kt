@@ -124,6 +124,8 @@ class TestServer {
     var forgetUsers: String? = null
     var plan: Doc = emptyMap()
     var lastUse: Any? = null
+    /** What it says about the shop's ERPNext. */
+    var erpnext: Doc = mapOf("connected" to false, "here" to true)
 
     fun remove(token: String) { phones -= token }
 
@@ -135,6 +137,7 @@ class TestServer {
             return mapOf("token" to new, "phone" to "phone-${phones.size}", "shop" to "Test shop")
         }
         if (token !in phones) return mapOf("error" to "removed", "message" to "This phone is no longer part of the shop")
+        if ("erpnext" in method) return erpnext
         check(method == "sync")
         lastUse = body["use"]
         val accepted = mutableListOf<Row>()

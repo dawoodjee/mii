@@ -178,6 +178,24 @@ class TillTest {
         assertEquals(mapOf("Sell" to 1L), (world.lastUse as Map<*, *>)["counts"])
     }
 
+    @Test fun what_the_server_says_about_erpnext_is_understood() {
+        val (a, _) = shared()
+        val team = a.till.team!!
+        val none = now { a.till.server.erpStatus(team) }
+        assertFalse(none.connected)
+        assertTrue(none.here)
+        assertEquals("", none.company)
+        world.erpnext = mapOf(
+            "connected" to true, "here" to false, "url" to "https://shop.example.com", "company" to "Shop", "problem" to null, "sent" to 3, "waiting" to 1,
+            "failed" to listOf(mapOf("kind" to "sale", "id" to "S-1", "error" to "No stock")), "price_list" to "Standard Selling", "warehouse" to null,
+        )
+        val erp = now { a.till.server.erpStatus(team) }
+        assertEquals(listOf("Shop", null, 3, 1, "Standard Selling", null), listOf(erp.company, erp.problem, erp.sent, erp.waiting, erp.priceList, erp.warehouse))
+        assertEquals("No stock", erp.failed.single().error)
+        world.erpnext = mapOf("warehouses" to listOf("Shop", "Store"))
+        assertEquals(listOf("Shop", "Store"), now { a.till.server.erpStock(team, true, null) }.choices)
+    }
+
     @Test fun a_backup_brings_the_shop_to_another_phone() {
         val a = phone("Android")
         a.menu()
