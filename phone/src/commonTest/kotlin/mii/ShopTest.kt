@@ -131,7 +131,9 @@ class ShopTest {
         assertEquals("K1,234,567.05", formatMoney(123456705))
         assertEquals("K25", formatMoney(2500))
         assertEquals(125050, parseMoney("1,250.5"))
-        for (bad in listOf("", "abc", "-5", "1.234", ".")) assertNull(parseMoney(bad))
+        assertEquals(100000, parseMoney("1,000"))
+        assertEquals(123456700, parseMoney("K1,234,567"))
+        for (bad in listOf("", "abc", "-5", "1.234", ".", "2,5", "25,50", "0,500", "1,00,000", "1000,000", ",500", "1,000,")) assertNull(parseMoney(bad))
     }
 
     @Test fun savingWritesOnlyWhatChanged() {

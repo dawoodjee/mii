@@ -361,10 +361,10 @@ fun formatMoney(m: Money): String {
     return (if (m < 0) "-" else "") + moneySign + whole + if (cents == 0L) "" else "." + cents.toString().padStart(2, '0')
 }
 
-/** Reads "25", "25.5" or "1,250.00". Returns null for anything else. */
+/** Reads "25", "25.5" or "1,250.00". Returns null for anything else, also for "2,5", which must not become 25. */
 fun parseMoney(text: String): Money? {
-    val clean = text.trim().removePrefix(moneySign.trim()).replace(",", "").trim()
-    if (!Regex("""\d{1,9}(\.\d{1,2})?""").matches(clean)) return null
-    val parts = clean.split(".")
+    val clean = text.trim().removePrefix(moneySign.trim()).trim()
+    if (!Regex("""(\d{1,9}|[1-9]\d{0,2}(,\d{3}){1,2})(\.\d{1,2})?""").matches(clean)) return null
+    val parts = clean.replace(",", "").split(".")
     return parts[0].toLong() * 100 + (parts.getOrNull(1)?.padEnd(2, '0')?.toLong() ?: 0)
 }
