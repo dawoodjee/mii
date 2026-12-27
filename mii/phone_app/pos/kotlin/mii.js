@@ -363,8 +363,8 @@ initMetadataForLambda(editItem$lambda$lambda$slambda, CoroutineImpl, VOID, [0]);
 initMetadataForLambda(editItem$lambda$lambda$slambda_1, CoroutineImpl, VOID, [0]);
 initMetadataForCoroutine($invoke$storeCOROUTINE$_1, CoroutineImpl);
 initMetadataForLambda(countItem$lambda$slambda, CoroutineImpl, VOID, [0]);
-initMetadataForClass(sam$kotlin_Comparator$0_16, 'sam$kotlin_Comparator$0', VOID, VOID, [Comparator, FunctionAdapter]);
 initMetadataForLambda(report$lambda$lambda$lambda$slambda, CoroutineImpl, VOID, [0]);
+initMetadataForClass(sam$kotlin_Comparator$0_16, 'sam$kotlin_Comparator$0', VOID, VOID, [Comparator, FunctionAdapter]);
 initMetadataForLambda(startShift$lambda$slambda, CoroutineImpl, VOID, [0]);
 initMetadataForLambda(closeShift$lambda$slambda$lambda$slambda, CoroutineImpl, VOID, [0]);
 initMetadataForLambda(closeShift$lambda$slambda, CoroutineImpl, VOID, [0]);
@@ -12746,15 +12746,15 @@ function get_reportPeriod() {
   return reportPeriod;
 }
 var reportPeriod;
-function set_allItems(_set____db54di) {
+function set_reportTab(_set____db54di) {
   _init_properties_Main_kt__xi25uv();
-  allItems = _set____db54di;
+  reportTab = _set____db54di;
 }
-function get_allItems() {
+function get_reportTab() {
   _init_properties_Main_kt__xi25uv();
-  return allItems;
+  return reportTab;
 }
-var allItems;
+var reportTab;
 function set_allSales(_set____db54di) {
   _init_properties_Main_kt__xi25uv();
   allSales = _set____db54di;
@@ -13574,7 +13574,60 @@ function report() {
   var tmp_2 = stamp();
   var report = summary(tmp_0, span, tmp_1, tmp_2, localDateTime$ref()).xh(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, get_shop().zv(sold.yh_1));
   header('Report', report$lambda(span));
-  page('report', report$lambda_0(span, isToday, today, report, sold, oneDay, isNow));
+  page('report', report$lambda_0(span, isToday, today, report, isNow, sold, oneDay));
+}
+function saleList(_this__u8e3s4, sold, earlier, oneDay) {
+  _init_properties_Main_kt__xi25uv();
+  var people = sold.oi();
+  if (people.j())
+    el(_this__u8e3s4, 'p', 'note', 'No sales.');
+  else {
+    el(_this__u8e3s4, 'table', 'sales', VOID, saleList$lambda(people, oneDay));
+    var tmp;
+    if (!oneDay) {
+      var tmp$ret$0;
+      $l$block_0: {
+        // Inline function 'kotlin.collections.any' call
+        var tmp_0;
+        if (isInterface(people, Collection)) {
+          tmp_0 = people.j();
+        } else {
+          tmp_0 = false;
+        }
+        if (tmp_0) {
+          tmp$ret$0 = false;
+          break $l$block_0;
+        }
+        var _iterator__ex2g4s = people.g();
+        while (_iterator__ex2g4s.h()) {
+          var element = _iterator__ex2g4s.i();
+          if (element.s9_1.ci().l() > 10) {
+            tmp$ret$0 = true;
+            break $l$block_0;
+          }
+        }
+        tmp$ret$0 = false;
+      }
+      tmp = tmp$ret$0;
+    } else {
+      tmp = false;
+    }
+    if (tmp) {
+      var tmp_1 = get_allSales() ? 'Show fewer' : 'Show all ' + sales(sold.ci().l());
+      button(_this__u8e3s4, tmp_1, 'link more', VOID, saleList$lambda_0);
+    }
+    el(_this__u8e3s4, 'p', 'note', 'Tap a sale to correct it, send a receipt or mark it paid.');
+  }
+  // Inline function 'kotlin.collections.isNotEmpty' call
+  if (!earlier.j()) {
+    el(_this__u8e3s4, 'h2', VOID, 'Owed from earlier days');
+    el(_this__u8e3s4, 'table', 'sales', VOID, saleList$lambda_1(earlier));
+  }
+}
+function stockList(_this__u8e3s4) {
+  _init_properties_Main_kt__xi25uv();
+  el(_this__u8e3s4, 'table', VOID, VOID, stockList$lambda);
+  el(_this__u8e3s4, 'p', 'note', get_rules().vb_1 ? 'From ERPNext, less what was just sold.' : 'Sold since the last count, open sales included.');
 }
 function shiftTime(at) {
   _init_properties_Main_kt__xi25uv();
@@ -14696,6 +14749,7 @@ function render$lambda$lambda($t) {
   return function () {
     set_tab($t);
     set_reportDay(null);
+    set_reportTab('Summary');
     note($t.t1_1);
     render();
     return Unit_instance;
@@ -18587,36 +18641,6 @@ function report$lambda($span) {
     return Unit_instance;
   };
 }
-function sam$kotlin_Comparator$0_16(function_0) {
-  this.m1w_1 = function_0;
-}
-protoOf(sam$kotlin_Comparator$0_16).d9 = function (a, b) {
-  return this.m1w_1(a, b);
-};
-protoOf(sam$kotlin_Comparator$0_16).compare = function (a, b) {
-  return this.d9(a, b);
-};
-protoOf(sam$kotlin_Comparator$0_16).d2 = function () {
-  return this.m1w_1;
-};
-protoOf(sam$kotlin_Comparator$0_16).equals = function (other) {
-  var tmp;
-  if (!(other == null) ? isInterface(other, Comparator) : false) {
-    var tmp_0;
-    if (!(other == null) ? isInterface(other, FunctionAdapter) : false) {
-      tmp_0 = equals(this.d2(), other.d2());
-    } else {
-      tmp_0 = false;
-    }
-    tmp = tmp_0;
-  } else {
-    tmp = false;
-  }
-  return tmp;
-};
-protoOf(sam$kotlin_Comparator$0_16).hashCode = function () {
-  return hashCode(this.d2());
-};
 function report$lambda$lambda$lambda($today, $p) {
   return function () {
     var tmp0_safe_receiver = get_reportDay();
@@ -18783,11 +18807,27 @@ function report$lambda$lambda_3($mine) {
     return Unit_instance;
   };
 }
-function report$lambda$lambda_4() {
-  _init_properties_Main_kt__xi25uv();
-  set_allItems(!get_allItems());
-  render();
-  return Unit_instance;
+function report$lambda$lambda$lambda_5($t) {
+  return function () {
+    set_reportTab($t);
+    render();
+    return Unit_instance;
+  };
+}
+function report$lambda$lambda_4($tabs, $tab) {
+  return function ($this$el) {
+    $this$el.setAttribute('role', 'tablist');
+    var _iterator__ex2g4s = $tabs.g();
+    while (_iterator__ex2g4s.h()) {
+      var t = _iterator__ex2g4s.i();
+      var tmp = t === $tab ? 'on' : '';
+      // Inline function 'kotlin.apply' call
+      var this_0 = button($this$el, t, tmp, VOID, report$lambda$lambda$lambda_5(t));
+      this_0.setAttribute('role', 'tab');
+      this_0.setAttribute('aria-selected', '' + (t === $tab));
+    }
+    return Unit_instance;
+  };
 }
 function report$lambda$lambda_5($today, $report) {
   return function (part) {
@@ -18806,127 +18846,7 @@ function report$lambda$lambda_5($today, $report) {
     return Unit_instance;
   };
 }
-function invoke$date(today, at) {
-  return shortDate(localDateTime(at).r9_1, localDateTime(today).r9_1);
-}
-function invoke$time(oneDay, today, at) {
-  return (oneDay ? '' : invoke$date(today, at) + ' ') + take(localDateTime(at).s9_1, 5);
-}
-function report$lambda$lambda$lambda_5($this$el) {
-  _init_properties_Main_kt__xi25uv();
-  var _iterator__ex2g4s = listOf(['', 'Paid', 'Unpaid']).g();
-  while (_iterator__ex2g4s.h()) {
-    var h = _iterator__ex2g4s.i();
-    el($this$el, 'th', VOID, h);
-  }
-  return Unit_instance;
-}
-function report$lambda$lambda$lambda_6($who) {
-  return function ($this$el) {
-    el($this$el, 'th', VOID, $who).setAttribute('colspan', '3');
-    return Unit_instance;
-  };
-}
-function report$lambda$lambda$lambda_7(a, b) {
-  _init_properties_Main_kt__xi25uv();
-  // Inline function 'kotlin.comparisons.compareValuesBy' call
-  var tmp0_elvis_lhs = b.ff();
-  var tmp = tmp0_elvis_lhs == null ? b.bf_1 : tmp0_elvis_lhs;
-  var tmp0_elvis_lhs_0 = a.ff();
-  var tmp$ret$2 = tmp0_elvis_lhs_0 == null ? a.bf_1 : tmp0_elvis_lhs_0;
-  return compareValues(tmp, tmp$ret$2);
-}
-function report$lambda$lambda_6($people, $oneDay, $today) {
-  return function ($this$el) {
-    el($this$el, 'tr', VOID, VOID, report$lambda$lambda$lambda_5);
-    var _iterator__ex2g4s = $people.g();
-    while (_iterator__ex2g4s.h()) {
-      var _destruct__k2r9zo = _iterator__ex2g4s.i();
-      var who = _destruct__k2r9zo.w9();
-      var part = _destruct__k2r9zo.x9();
-      if ($people.l() > 1) {
-        el($this$el, 'tr', 'who', VOID, report$lambda$lambda$lambda_6(who));
-      }
-      // Inline function 'kotlin.collections.sortedByDescending' call
-      var this_0 = part.ci();
-      // Inline function 'kotlin.comparisons.compareByDescending' call
-      var tmp = report$lambda$lambda$lambda_7;
-      var tmp$ret$1 = new sam$kotlin_Comparator$0_16(tmp);
-      var list = sortedWith(this_0, tmp$ret$1);
-      var _iterator__ex2g4s_0 = ($oneDay || get_allSales() ? list : take_0(list, 10)).g();
-      while (_iterator__ex2g4s_0.h()) {
-        var s = _iterator__ex2g4s_0.i();
-        var tmp0_elvis_lhs = s.ff();
-        soldRow($this$el, s, invoke$time($oneDay, $today, tmp0_elvis_lhs == null ? ensureNotNull(s.bf_1) : tmp0_elvis_lhs));
-      }
-      amounts($this$el, $people.l() > 1 ? 'Sub-total' : 'Total', longArrayOf([part.ai(), part.bi()])).className = 'sum';
-    }
-    return Unit_instance;
-  };
-}
-function report$lambda$lambda_7() {
-  _init_properties_Main_kt__xi25uv();
-  set_allSales(!get_allSales());
-  render();
-  return Unit_instance;
-}
-function report$lambda$lambda_8($earlier, $today) {
-  return function ($this$el) {
-    var _iterator__ex2g4s = $earlier.g();
-    while (_iterator__ex2g4s.h()) {
-      var s = _iterator__ex2g4s.i();
-      soldRow($this$el, s, invoke$date($today, ensureNotNull(s.bf_1)));
-    }
-    var tmp = new Long(0, 0);
-    // Inline function 'kotlin.collections.sumOf' call
-    var this_0 = $earlier;
-    var sum = new Long(0, 0);
-    var _iterator__ex2g4s_0 = this_0.g();
-    while (_iterator__ex2g4s_0.h()) {
-      var element = _iterator__ex2g4s_0.i();
-      var tmp_0 = sum;
-      var tmp$ret$1 = element.dg();
-      sum = add(tmp_0, tmp$ret$1);
-    }
-    var tmp$ret$0 = sum;
-    amounts($this$el, 'Total', longArrayOf([tmp, tmp$ret$0])).className = 'sum';
-    return Unit_instance;
-  };
-}
-function report$lambda$lambda_9($this$el) {
-  _init_properties_Main_kt__xi25uv();
-  var counted = get_shop().gw();
-  el($this$el, 'tr', VOID, VOID, report$lambda$lambda$lambda_8);
-  var _iterator__ex2g4s = get_shop().hw().g();
-  while (_iterator__ex2g4s.h()) {
-    var line = _iterator__ex2g4s.i();
-    if (!get_rules().vb_1 || counted.m(line.qu_1.it_1)) {
-      el($this$el, 'tr', VOID, VOID, report$lambda$lambda$lambda_9(line));
-    }
-  }
-  return Unit_instance;
-}
-function report$lambda$lambda$lambda_8($this$el) {
-  _init_properties_Main_kt__xi25uv();
-  var _iterator__ex2g4s = (get_rules().vb_1 ? listOf(['Item', 'Left']) : listOf(['Item', 'Opening', 'Sold', 'Balance'])).g();
-  while (_iterator__ex2g4s.h()) {
-    var h = _iterator__ex2g4s.i();
-    el($this$el, 'th', VOID, h);
-  }
-  return Unit_instance;
-}
-function report$lambda$lambda$lambda_9($line) {
-  return function ($this$el) {
-    el($this$el, 'td', VOID, $line.qu_1.jt_1);
-    var _iterator__ex2g4s = (get_rules().vb_1 ? listOf_0($line.tu()) : listOf([$line.ru_1, $line.su_1, $line.tu()])).g();
-    while (_iterator__ex2g4s.h()) {
-      var n = _iterator__ex2g4s.i();
-      el($this$el, 'td', VOID, '' + n);
-    }
-    return Unit_instance;
-  };
-}
-function report$lambda_0($span, $isToday, $today, $report, $sold, $oneDay, $isNow) {
+function report$lambda_0($span, $isToday, $today, $report, $isNow, $sold, $oneDay) {
   return function ($this$page) {
     $this$page.classList.add('report');
     el($this$page, 'div', 'periods', VOID, report$lambda$lambda_0($span, $today));
@@ -18957,66 +18877,188 @@ function report$lambda_0($span, $isToday, $today, $report, $sold, $oneDay, $isNo
       el($this$page, 'div', 'row remind', VOID, report$lambda$lambda_3(mine));
       tmp_5 = Unit_instance;
     }
-    var tmp_6 = get_allItems();
-    var tmp_7 = report$lambda$lambda_4;
-    summary_0($this$page, $report, tmp_6, tmp_7, report$lambda$lambda_5($today, $report));
-    shiftList($this$page, $span, $isToday, mine);
-    var people = $sold.oi();
-    var tmp_8;
-    // Inline function 'kotlin.collections.isNotEmpty' call
-    if (!people.j()) {
-      el($this$page, 'h2', VOID, 'Sales');
-      el($this$page, 'table', 'sales', VOID, report$lambda$lambda_6(people, $oneDay, $today));
-      var tmp_9;
-      if (!$oneDay) {
-        var tmp$ret$1;
-        $l$block_0: {
-          // Inline function 'kotlin.collections.any' call
-          var tmp_10;
-          if (isInterface(people, Collection)) {
-            tmp_10 = people.j();
-          } else {
-            tmp_10 = false;
-          }
-          if (tmp_10) {
-            tmp$ret$1 = false;
-            break $l$block_0;
-          }
-          var _iterator__ex2g4s = people.g();
-          while (_iterator__ex2g4s.h()) {
-            var element = _iterator__ex2g4s.i();
-            if (element.s9_1.ci().l() > 10) {
-              tmp$ret$1 = true;
-              break $l$block_0;
-            }
-          }
-          tmp$ret$1 = false;
+    totals($this$page, $report);
+    var tabs = listOfNotNull(['Summary', 'Items', 'Sales', $isNow ? 'Stock' : null]);
+    // Inline function 'kotlin.takeIf' call
+    var this_0 = get_reportTab();
+    var tmp_6;
+    if (tabs.m(this_0)) {
+      tmp_6 = this_0;
+    } else {
+      tmp_6 = null;
+    }
+    var tmp2_elvis_lhs = tmp_6;
+    var tab = tmp2_elvis_lhs == null ? first(tabs) : tmp2_elvis_lhs;
+    el($this$page, 'div', 'parts', VOID, report$lambda$lambda_4(tabs, tab));
+    switch (tab) {
+      case 'Summary':
+        summary_0($this$page, $report, report$lambda$lambda_5($today, $report));
+        shiftList($this$page, $span, $isToday, mine);
+        break;
+      case 'Items':
+        if ($report.sh_1.j())
+          el($this$page, 'p', 'note', 'Nothing sold.');
+        else {
+          itemsSold($this$page, $report, true);
         }
-        tmp_9 = tmp$ret$1;
-      } else {
-        tmp_9 = false;
-      }
-      if (tmp_9) {
-        var tmp_11 = get_allSales() ? 'Show fewer' : 'Show all ' + sales($sold.ci().l());
-        button($this$page, tmp_11, 'link more', VOID, report$lambda$lambda_7);
-      }
-      el($this$page, 'p', 'note', 'Tap a sale to correct it, send a receipt or mark it paid.');
-      tmp_8 = Unit_instance;
+
+        break;
+      case 'Sales':
+        saleList($this$page, $sold, $isNow ? minus(get_shop().yi(), toSet($sold.zh_1)) : emptyList(), $oneDay);
+        break;
+      default:
+        stockList($this$page);
+        break;
     }
-    var earlier = $isNow ? minus(get_shop().yi(), toSet($sold.zh_1)) : emptyList();
-    var tmp_12;
-    // Inline function 'kotlin.collections.isNotEmpty' call
-    if (!earlier.j()) {
-      el($this$page, 'h2', VOID, 'Owed from earlier days');
-      el($this$page, 'table', 'sales', VOID, report$lambda$lambda_8(earlier, $today));
-      tmp_12 = Unit_instance;
+    return Unit_instance;
+  };
+}
+function saleList$date(at) {
+  return shortDate(localDateTime(at).r9_1, localDateTime(startOfToday()).r9_1);
+}
+function saleList$time($oneDay, at) {
+  return ($oneDay ? '' : saleList$date(at) + ' ') + take(localDateTime(at).s9_1, 5);
+}
+function sam$kotlin_Comparator$0_16(function_0) {
+  this.u1w_1 = function_0;
+}
+protoOf(sam$kotlin_Comparator$0_16).d9 = function (a, b) {
+  return this.u1w_1(a, b);
+};
+protoOf(sam$kotlin_Comparator$0_16).compare = function (a, b) {
+  return this.d9(a, b);
+};
+protoOf(sam$kotlin_Comparator$0_16).d2 = function () {
+  return this.u1w_1;
+};
+protoOf(sam$kotlin_Comparator$0_16).equals = function (other) {
+  var tmp;
+  if (!(other == null) ? isInterface(other, Comparator) : false) {
+    var tmp_0;
+    if (!(other == null) ? isInterface(other, FunctionAdapter) : false) {
+      tmp_0 = equals(this.d2(), other.d2());
+    } else {
+      tmp_0 = false;
     }
-    var tmp_13;
-    if ($isNow) {
-      el($this$page, 'h2', VOID, 'Stock');
-      el($this$page, 'table', VOID, VOID, report$lambda$lambda_9);
-      el($this$page, 'p', 'note', get_rules().vb_1 ? 'From ERPNext, less what was just sold.' : 'Sold since the last count, open sales included.');
-      tmp_13 = Unit_instance;
+    tmp = tmp_0;
+  } else {
+    tmp = false;
+  }
+  return tmp;
+};
+protoOf(sam$kotlin_Comparator$0_16).hashCode = function () {
+  return hashCode(this.d2());
+};
+function saleList$lambda$lambda($this$el) {
+  _init_properties_Main_kt__xi25uv();
+  var _iterator__ex2g4s = listOf(['', 'Paid', 'Unpaid']).g();
+  while (_iterator__ex2g4s.h()) {
+    var h = _iterator__ex2g4s.i();
+    el($this$el, 'th', VOID, h);
+  }
+  return Unit_instance;
+}
+function saleList$lambda$lambda_0($who) {
+  return function ($this$el) {
+    el($this$el, 'th', VOID, $who).setAttribute('colspan', '3');
+    return Unit_instance;
+  };
+}
+function saleList$lambda$lambda_1(a, b) {
+  _init_properties_Main_kt__xi25uv();
+  // Inline function 'kotlin.comparisons.compareValuesBy' call
+  var tmp0_elvis_lhs = b.ff();
+  var tmp = tmp0_elvis_lhs == null ? b.bf_1 : tmp0_elvis_lhs;
+  var tmp0_elvis_lhs_0 = a.ff();
+  var tmp$ret$2 = tmp0_elvis_lhs_0 == null ? a.bf_1 : tmp0_elvis_lhs_0;
+  return compareValues(tmp, tmp$ret$2);
+}
+function saleList$lambda($people, $oneDay) {
+  return function ($this$el) {
+    el($this$el, 'tr', VOID, VOID, saleList$lambda$lambda);
+    var _iterator__ex2g4s = $people.g();
+    while (_iterator__ex2g4s.h()) {
+      var _destruct__k2r9zo = _iterator__ex2g4s.i();
+      var who = _destruct__k2r9zo.w9();
+      var part = _destruct__k2r9zo.x9();
+      if ($people.l() > 1) {
+        el($this$el, 'tr', 'who', VOID, saleList$lambda$lambda_0(who));
+      }
+      // Inline function 'kotlin.collections.sortedByDescending' call
+      var this_0 = part.ci();
+      // Inline function 'kotlin.comparisons.compareByDescending' call
+      var tmp = saleList$lambda$lambda_1;
+      var tmp$ret$1 = new sam$kotlin_Comparator$0_16(tmp);
+      var list = sortedWith(this_0, tmp$ret$1);
+      var _iterator__ex2g4s_0 = ($oneDay || get_allSales() ? list : take_0(list, 10)).g();
+      while (_iterator__ex2g4s_0.h()) {
+        var s = _iterator__ex2g4s_0.i();
+        var tmp0_elvis_lhs = s.ff();
+        soldRow($this$el, s, saleList$time($oneDay, tmp0_elvis_lhs == null ? ensureNotNull(s.bf_1) : tmp0_elvis_lhs));
+      }
+      amounts($this$el, $people.l() > 1 ? 'Sub-total' : 'Total', longArrayOf([part.ai(), part.bi()])).className = 'sum';
+    }
+    return Unit_instance;
+  };
+}
+function saleList$lambda_0() {
+  _init_properties_Main_kt__xi25uv();
+  set_allSales(!get_allSales());
+  render();
+  return Unit_instance;
+}
+function saleList$lambda_1($earlier) {
+  return function ($this$el) {
+    var _iterator__ex2g4s = $earlier.g();
+    while (_iterator__ex2g4s.h()) {
+      var s = _iterator__ex2g4s.i();
+      soldRow($this$el, s, saleList$date(ensureNotNull(s.bf_1)));
+    }
+    var tmp = new Long(0, 0);
+    // Inline function 'kotlin.collections.sumOf' call
+    var this_0 = $earlier;
+    var sum = new Long(0, 0);
+    var _iterator__ex2g4s_0 = this_0.g();
+    while (_iterator__ex2g4s_0.h()) {
+      var element = _iterator__ex2g4s_0.i();
+      var tmp_0 = sum;
+      var tmp$ret$1 = element.dg();
+      sum = add(tmp_0, tmp$ret$1);
+    }
+    var tmp$ret$0 = sum;
+    amounts($this$el, 'Total', longArrayOf([tmp, tmp$ret$0])).className = 'sum';
+    return Unit_instance;
+  };
+}
+function stockList$lambda($this$el) {
+  _init_properties_Main_kt__xi25uv();
+  var counted = get_shop().gw();
+  el($this$el, 'tr', VOID, VOID, stockList$lambda$lambda);
+  var _iterator__ex2g4s = get_shop().hw().g();
+  while (_iterator__ex2g4s.h()) {
+    var line = _iterator__ex2g4s.i();
+    if (!get_rules().vb_1 || counted.m(line.qu_1.it_1)) {
+      el($this$el, 'tr', VOID, VOID, stockList$lambda$lambda_0(line));
+    }
+  }
+  return Unit_instance;
+}
+function stockList$lambda$lambda($this$el) {
+  _init_properties_Main_kt__xi25uv();
+  var _iterator__ex2g4s = (get_rules().vb_1 ? listOf(['Item', 'Left']) : listOf(['Item', 'Opening', 'Sold', 'Balance'])).g();
+  while (_iterator__ex2g4s.h()) {
+    var h = _iterator__ex2g4s.i();
+    el($this$el, 'th', VOID, h);
+  }
+  return Unit_instance;
+}
+function stockList$lambda$lambda_0($line) {
+  return function ($this$el) {
+    el($this$el, 'td', VOID, $line.qu_1.jt_1);
+    var _iterator__ex2g4s = (get_rules().vb_1 ? listOf_0($line.tu()) : listOf([$line.ru_1, $line.su_1, $line.tu()])).g();
+    while (_iterator__ex2g4s.h()) {
+      var n = _iterator__ex2g4s.i();
+      el($this$el, 'td', VOID, '' + n);
     }
     return Unit_instance;
   };
@@ -23165,7 +23207,7 @@ function _init_properties_Main_kt__xi25uv() {
     quietUntil = 0.0;
     reportDay = null;
     reportPeriod = Period_DAY_getInstance();
-    allItems = false;
+    reportTab = 'Summary';
     allSales = false;
   }
 }
@@ -23206,9 +23248,8 @@ function get_isByMonth(_this__u8e3s4) {
 function amounts(_this__u8e3s4, name, sums) {
   return el(_this__u8e3s4, 'tr', VOID, VOID, amounts$lambda(name, sums));
 }
-function summary_0(_this__u8e3s4, r, allItems, showItems, openDay) {
-  openDay = openDay === VOID ? null : openDay;
-  var tmp0 = listOf([r.mh_1.xg_1, r.mh_1.yg_1, r.mh_1.dg()]);
+function get_isWide(_this__u8e3s4) {
+  var tmp0 = listOf([_this__u8e3s4.mh_1.xg_1, _this__u8e3s4.mh_1.yg_1, _this__u8e3s4.mh_1.dg()]);
   var tmp$ret$0;
   $l$block_0: {
     // Inline function 'kotlin.collections.any' call
@@ -23232,34 +23273,39 @@ function summary_0(_this__u8e3s4, r, allItems, showItems, openDay) {
     }
     tmp$ret$0 = false;
   }
-  var wide = tmp$ret$0;
-  var tmp_0 = wide ? 'cards wide' : 'cards';
-  el(_this__u8e3s4, 'div', tmp_0, VOID, summary$lambda_1(r));
+  return tmp$ret$0;
+}
+function summary_0(_this__u8e3s4, r, openDay) {
+  openDay = openDay === VOID ? null : openDay;
+  var wide = get_isWide(r);
+  summary$parts(_this__u8e3s4, r, wide, 'Sales people', r.oh_1);
+  // Inline function 'kotlin.collections.isNotEmpty' call
+  if (!r.qh_1.j()) {
+    el(_this__u8e3s4, 'h2', VOID, 'Paid by');
+    el(_this__u8e3s4, 'table', VOID, VOID, summary$lambda_1(r));
+  }
+  summary$parts(_this__u8e3s4, r, wide, get_isByMonth(r) ? 'Months' : 'Days', r.ph_1, openDay);
+  // Inline function 'kotlin.collections.isNotEmpty' call
+  if (!r.rh_1.j()) {
+    el(_this__u8e3s4, 'h2', VOID, 'Tax in these sales');
+    el(_this__u8e3s4, 'table', VOID, VOID, summary$lambda_2(r));
+  }
+}
+function totals(_this__u8e3s4, r) {
+  var tmp = get_isWide(r) ? 'cards wide' : 'cards';
+  el(_this__u8e3s4, 'div', tmp, VOID, totals$lambda(r));
   if (r.vh_1.zg_1 > 0) {
     el(_this__u8e3s4, 'p', 'note', 'Still open: ' + countOf(r.vh_1.zg_1, 'sale') + ', ' + formatMoney(r.vh_1.dg()) + ', not counted.');
   }
   if (r.uh_1.zg_1 > 0) {
     el(_this__u8e3s4, 'p', 'note', 'Owed from other days: ' + countOf(r.uh_1.zg_1, 'sale') + ', ' + formatMoney(r.uh_1.dg()) + '.');
   }
-  summary$parts(_this__u8e3s4, r, wide, 'Sales people', r.oh_1);
-  // Inline function 'kotlin.collections.isNotEmpty' call
-  if (!r.qh_1.j()) {
-    el(_this__u8e3s4, 'h2', VOID, 'Paid by');
-    el(_this__u8e3s4, 'table', VOID, VOID, summary$lambda_2(r));
-  }
-  summary$parts(_this__u8e3s4, r, wide, get_isByMonth(r) ? 'Months' : 'Days', r.ph_1, openDay);
-  // Inline function 'kotlin.collections.isNotEmpty' call
-  if (!r.sh_1.j()) {
-    el(_this__u8e3s4, 'h2', VOID, 'Items sold');
-    el(_this__u8e3s4, 'table', VOID, VOID, summary$lambda_3(allItems, r));
-    if (r.sh_1.l() > 5) {
-      button(_this__u8e3s4, allItems ? 'Show fewer' : 'Show all ' + r.sh_1.l(), 'link more', VOID, showItems);
-    }
-  }
-  // Inline function 'kotlin.collections.isNotEmpty' call
-  if (!r.rh_1.j()) {
-    el(_this__u8e3s4, 'h2', VOID, 'Tax in these sales');
-    el(_this__u8e3s4, 'table', VOID, VOID, summary$lambda_4(r));
+}
+function itemsSold(_this__u8e3s4, r, all, showItems) {
+  showItems = showItems === VOID ? null : showItems;
+  el(_this__u8e3s4, 'table', VOID, VOID, itemsSold$lambda(all, r));
+  if (!(showItems == null) && r.sh_1.l() > 5) {
+    button(_this__u8e3s4, all ? 'Show fewer' : 'Show all ' + r.sh_1.l(), 'link more', VOID, showItems);
   }
 }
 function amounts$lambda($name, $sums) {
@@ -23347,28 +23393,7 @@ function summary$parts($this_summary, $r, wide, title, list, open) {
   el($this_summary, 'h2', VOID, title);
   el($this_summary, 'table', VOID, VOID, summary$parts$lambda(list, $r, wide, open));
 }
-function summary$lambda$lambda($title, $sum, $count) {
-  return function ($this$el) {
-    el($this$el, 'small', VOID, $title);
-    el($this$el, 'strong', VOID, formatMoney($sum));
-    el($this$el, 'small', VOID, countOf($count, 'sale'));
-    return Unit_instance;
-  };
-}
 function summary$lambda_1($r) {
-  return function ($this$el) {
-    var _iterator__ex2g4s = listOf([new Triple('Paid', $r.mh_1.xg_1, $r.nh_1), new Triple('Unpaid', $r.mh_1.yg_1, $r.mh_1.zg_1 - $r.nh_1 | 0), new Triple('Total', $r.mh_1.dg(), $r.mh_1.zg_1)]).g();
-    while (_iterator__ex2g4s.h()) {
-      var _destruct__k2r9zo = _iterator__ex2g4s.i();
-      var title = _destruct__k2r9zo.w9();
-      var sum = _destruct__k2r9zo.x9();
-      var count = _destruct__k2r9zo.ob();
-      el($this$el, 'div', VOID, VOID, summary$lambda$lambda(title, sum, count));
-    }
-    return Unit_instance;
-  };
-}
-function summary$lambda_2($r) {
   return function ($this$el) {
     var _iterator__ex2g4s = $r.qh_1.g();
     while (_iterator__ex2g4s.h()) {
@@ -23385,31 +23410,7 @@ function summary$lambda_2($r) {
     return Unit_instance;
   };
 }
-function summary$lambda$lambda$lambda($i) {
-  return function ($this$el) {
-    el($this$el, 'span', VOID, $i.bh_1);
-    el($this$el, 'small', VOID, ' \xD7 ' + $i.ch_1);
-    return Unit_instance;
-  };
-}
-function summary$lambda$lambda_0($i) {
-  return function ($this$el) {
-    el($this$el, 'td', VOID, VOID, summary$lambda$lambda$lambda($i));
-    el($this$el, 'td', VOID, formatMoney($i.dh_1));
-    return Unit_instance;
-  };
-}
-function summary$lambda_3($allItems, $r) {
-  return function ($this$el) {
-    var _iterator__ex2g4s = ($allItems ? $r.sh_1 : take_0($r.sh_1, 5)).g();
-    while (_iterator__ex2g4s.h()) {
-      var i = _iterator__ex2g4s.i();
-      el($this$el, 'tr', VOID, VOID, summary$lambda$lambda_0(i));
-    }
-    return Unit_instance;
-  };
-}
-function summary$lambda_4($r) {
+function summary$lambda_2($r) {
   return function ($this$el) {
     var _iterator__ex2g4s = $r.rh_1.g();
     while (_iterator__ex2g4s.h()) {
@@ -23417,6 +23418,51 @@ function summary$lambda_4($r) {
       var label = _destruct__k2r9zo.w9();
       var sum = _destruct__k2r9zo.x9();
       amounts($this$el, label, longArrayOf([sum]));
+    }
+    return Unit_instance;
+  };
+}
+function totals$lambda$lambda($title, $sum, $count) {
+  return function ($this$el) {
+    el($this$el, 'small', VOID, $title);
+    el($this$el, 'strong', VOID, formatMoney($sum));
+    el($this$el, 'small', VOID, countOf($count, 'sale'));
+    return Unit_instance;
+  };
+}
+function totals$lambda($r) {
+  return function ($this$el) {
+    var _iterator__ex2g4s = listOf([new Triple('Paid', $r.mh_1.xg_1, $r.nh_1), new Triple('Unpaid', $r.mh_1.yg_1, $r.mh_1.zg_1 - $r.nh_1 | 0), new Triple('Total', $r.mh_1.dg(), $r.mh_1.zg_1)]).g();
+    while (_iterator__ex2g4s.h()) {
+      var _destruct__k2r9zo = _iterator__ex2g4s.i();
+      var title = _destruct__k2r9zo.w9();
+      var sum = _destruct__k2r9zo.x9();
+      var count = _destruct__k2r9zo.ob();
+      el($this$el, 'div', VOID, VOID, totals$lambda$lambda(title, sum, count));
+    }
+    return Unit_instance;
+  };
+}
+function itemsSold$lambda$lambda$lambda($i) {
+  return function ($this$el) {
+    el($this$el, 'span', VOID, $i.bh_1);
+    el($this$el, 'small', VOID, ' \xD7 ' + $i.ch_1);
+    return Unit_instance;
+  };
+}
+function itemsSold$lambda$lambda($i) {
+  return function ($this$el) {
+    el($this$el, 'td', VOID, VOID, itemsSold$lambda$lambda$lambda($i));
+    el($this$el, 'td', VOID, formatMoney($i.dh_1));
+    return Unit_instance;
+  };
+}
+function itemsSold$lambda($all, $r) {
+  return function ($this$el) {
+    var _iterator__ex2g4s = ($all ? $r.sh_1 : take_0($r.sh_1, 5)).g();
+    while (_iterator__ex2g4s.h()) {
+      var i = _iterator__ex2g4s.i();
+      el($this$el, 'tr', VOID, VOID, itemsSold$lambda$lambda(i));
     }
     return Unit_instance;
   };
@@ -24488,13 +24534,21 @@ function show$lambda$lambda_2($r) {
 function show$lambda($r, $allItems, $before) {
   return function ($this$el) {
     el($this$el, 'header', VOID, VOID, show$lambda$lambda($r));
-    summary_0($this$el, $r, $allItems, show$lambda$lambda_0($r, $allItems));
+    totals($this$el, $r);
+    summary_0($this$el, $r);
     var tmp;
+    // Inline function 'kotlin.collections.isNotEmpty' call
+    if (!$r.sh_1.j()) {
+      el($this$el, 'h2', VOID, 'Items sold');
+      itemsSold($this$el, $r, $allItems, show$lambda$lambda_0($r, $allItems));
+      tmp = Unit_instance;
+    }
+    var tmp_0;
     // Inline function 'kotlin.collections.isNotEmpty' call
     if (!$r.th_1.j()) {
       el($this$el, 'h2', VOID, 'Shifts');
       el($this$el, 'table', VOID, VOID, show$lambda$lambda_1($r));
-      tmp = Unit_instance;
+      tmp_0 = Unit_instance;
     }
     el($this$el, 'div', 'row keep', VOID, show$lambda$lambda_2($r));
     el($this$el, 'p', 'note', 'Made ' + $r.kh_1 + '.');

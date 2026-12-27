@@ -255,7 +255,7 @@ private fun render() {
         Tab.More -> more()
     }
     root.el("nav", "tabs") {
-        for (t in Tab.entries) button(t.label, if (t == tab) "on" else "") { tab = t; reportDay = null; note(t.name); render() }.also {
+        for (t in Tab.entries) button(t.label, if (t == tab) "on" else "") { tab = t; reportDay = null; reportTab = "Summary"; note(t.name); render() }.also {
             if (t == tab) it.setAttribute("aria-current", "page")
         }
     }
@@ -934,7 +934,7 @@ private fun sales(n: Int) = if (n == 1) "1 sale" else "$n sales"
 /** The day the report shows, or one in its week or month, as its first moment. Null is today, also after midnight passes. */
 private var reportDay: Long? = null
 private var reportPeriod = Period.DAY
-private var allItems = false
+private var reportTab = "Summary"
 private var allSales = false
 
 /** How many sales of each person a report longer than a day shows at first. */
@@ -987,46 +987,70 @@ private fun report() {
             el("span", text = "Your shift since ${shiftTime(mine.openedAt)}")
             button("Close shift", "pill") { closeShift(mine) }
         }
-        summary(report, allItems, { allItems = !allItems; render() }) { part -> reportDay = startOfDay(part.at).takeIf { it < today }; reportPeriod = if (report.isByMonth) Period.MONTH else Period.DAY; render() }
-        shiftList(span, isToday, mine)
-        fun date(at: Long) = shortDate(localDateTime(at).first, localDateTime(today).first)
-        fun time(at: Long) = (if (oneDay) "" else "${date(at)} ") + localDateTime(at).second.take(5)
-        val people = sold.byPerson()
-        if (people.isNotEmpty()) {
-            el("h2", text = "Sales")
-            el("table", "sales") {
-                el("tr") { for (h in listOf("", "Paid", "Unpaid")) el("th", text = h) }
-                for ((who, part) in people) {
-                    if (people.size > 1) el("tr", "who") { el("th", text = who).setAttribute("colspan", "3") }
-                    val list = part.all.sortedByDescending { it.paidAt ?: it.closedAt }
-                    for (s in if (oneDay || allSales) list else list.take(FIRST_SALES)) soldRow(s, time(s.paidAt ?: s.closedAt!!))
-                    amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal).className = "sum"
-                }
-            }
-            if (!oneDay && people.any { it.second.all.size > FIRST_SALES }) button(if (allSales) "Show fewer" else "Show all ${sales(sold.all.size)}", "link more") { allSales = !allSales; render() }
-            el("p", "note", "Tap a sale to correct it, send a receipt or mark it paid.")
-        }
-        val earlier = if (isNow) shop.unpaidSales - sold.unpaid.toSet() else emptyList()
-        if (earlier.isNotEmpty()) {
-            el("h2", text = "Owed from earlier days")
-            el("table", "sales") {
-                for (s in earlier) soldRow(s, date(s.closedAt!!))
-                amounts("Total", 0, earlier.sumOf { it.total }).className = "sum"
+        totals(report)
+        // The stock is what is left now, so an earlier period has none.
+        val tabs = listOfNotNull("Summary", "Items", "Sales", if (isNow) "Stock" else null)
+        val tab = reportTab.takeIf { it in tabs } ?: tabs.first()
+        el("div", "parts") {
+            setAttribute("role", "tablist")
+            for (t in tabs) button(t, if (t == tab) "on" else "") { reportTab = t; render() }.apply {
+                setAttribute("role", "tab")
+                setAttribute("aria-selected", "${t == tab}")
             }
         }
-        if (isNow) {
-            el("h2", text = "Stock")
-            el("table") {
-                val counted = shop.counted
-                el("tr") { for (h in if (rules.stock) listOf("Item", "Left") else listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
-                for (line in shop.stock()) if (!rules.stock || line.item.code in counted) el("tr") {
-                    el("td", text = line.item.name)
-                    for (n in if (rules.stock) listOf(line.balance) else listOf(line.opening, line.sold, line.balance)) el("td", text = "$n")
+        when (tab) {
+            "Summary" -> {
+                summary(report) { part ->
+                    reportDay = startOfDay(part.at).takeIf { it < today }
+                    reportPeriod = if (report.isByMonth) Period.MONTH else Period.DAY
+                    render()
                 }
+                shiftList(span, isToday, mine)
             }
-            el("p", "note", if (rules.stock) "From ERPNext, less what was just sold." else "Sold since the last count, open sales included.")
+            "Items" -> if (report.items.isEmpty()) el("p", "note", "Nothing sold.") else itemsSold(report, all = true)
+            "Sales" -> saleList(sold, if (isNow) shop.unpaidSales - sold.unpaid.toSet() else emptyList(), oneDay)
+            else -> stockList()
         }
     }
+}
+
+/** Every sale of the period for each sales person, then what is owed from [earlier] days. */
+private fun Element.saleList(sold: Sold, earlier: List<Sale>, oneDay: Boolean) {
+    fun date(at: Long) = shortDate(localDateTime(at).first, localDateTime(startOfToday()).first)
+    fun time(at: Long) = (if (oneDay) "" else "${date(at)} ") + localDateTime(at).second.take(5)
+    val people = sold.byPerson()
+    if (people.isEmpty()) el("p", "note", "No sales.") else {
+        el("table", "sales") {
+            el("tr") { for (h in listOf("", "Paid", "Unpaid")) el("th", text = h) }
+            for ((who, part) in people) {
+                if (people.size > 1) el("tr", "who") { el("th", text = who).setAttribute("colspan", "3") }
+                val list = part.all.sortedByDescending { it.paidAt ?: it.closedAt }
+                for (s in if (oneDay || allSales) list else list.take(FIRST_SALES)) soldRow(s, time(s.paidAt ?: s.closedAt!!))
+                amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal).className = "sum"
+            }
+        }
+        if (!oneDay && people.any { it.second.all.size > FIRST_SALES }) button(if (allSales) "Show fewer" else "Show all ${sales(sold.all.size)}", "link more") { allSales = !allSales; render() }
+        el("p", "note", "Tap a sale to correct it, send a receipt or mark it paid.")
+    }
+    if (earlier.isNotEmpty()) {
+        el("h2", text = "Owed from earlier days")
+        el("table", "sales") {
+            for (s in earlier) soldRow(s, date(s.closedAt!!))
+            amounts("Total", 0, earlier.sumOf { it.total }).className = "sum"
+        }
+    }
+}
+
+private fun Element.stockList() {
+    el("table") {
+        val counted = shop.counted
+        el("tr") { for (h in if (rules.stock) listOf("Item", "Left") else listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
+        for (line in shop.stock()) if (!rules.stock || line.item.code in counted) el("tr") {
+            el("td", text = line.item.name)
+            for (n in if (rules.stock) listOf(line.balance) else listOf(line.opening, line.sold, line.balance)) el("td", text = "$n")
+        }
+    }
+    el("p", "note", if (rules.stock) "From ERPNext, less what was just sold." else "Sold since the last count, open sales included.")
 }
 
 private fun shiftTime(at: Long) = localDateTime(at).let { (date, time) -> if (at >= startOfToday()) time.take(5) else "$date ${time.take(5)}" }
