@@ -70,6 +70,7 @@ class PhoneTest {
         tap("Add item")
         type("Item name", "Coke 500ml")
         type("Selling price", "15")
+        tap("Drinks")
         tap("Save")
         // The field in the panel that is just closing says Coke 500ml too.
         screen.waitUntil(20_000) { screen.onAllNodes(hasText("New item")).fetchSemanticsNodes().isEmpty() }
