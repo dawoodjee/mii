@@ -7254,6 +7254,15 @@ function Triple(first, second, third) {
 protoOf(Triple).toString = function () {
   return '(' + toString_0(this.lb_1) + ', ' + toString_0(this.mb_1) + ', ' + toString_0(this.nb_1) + ')';
 };
+protoOf(Triple).w9 = function () {
+  return this.lb_1;
+};
+protoOf(Triple).x9 = function () {
+  return this.mb_1;
+};
+protoOf(Triple).ob = function () {
+  return this.nb_1;
+};
 protoOf(Triple).hashCode = function () {
   var result = this.lb_1 == null ? 0 : hashCode_0(this.lb_1);
   result = imul_0(result, 31) + (this.mb_1 == null ? 0 : hashCode_0(this.mb_1)) | 0;

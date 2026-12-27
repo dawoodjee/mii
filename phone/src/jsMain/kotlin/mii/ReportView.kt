@@ -8,11 +8,13 @@ internal fun Element.amounts(name: String, vararg sums: Money): HTMLElement = el
     for (sum in sums) el("td", text = if (sum == 0L) "–" else formatMoney(sum))
 }
 
-/** The report as the till shows it, and as whoever gets a link sees it. [openDay] is only there where the days can be opened. */
-internal fun Element.summary(r: Summary, allItems: Boolean, showItems: () -> Unit, openDay: ((Part) -> Unit)? = null) {
-    // Amounts too long for three columns get a line of their own, below the name.
-    val wide = listOf(r.all.paid, r.all.unpaid, r.all.total).any { formatMoney(it).length > 9 }
-    val split = r.all.unpaid > 0
+/** True when the amounts are too long for three columns. */
+private val Summary.isWide get() = listOf(all.paid, all.unpaid, all.total).any { formatMoney(it).length > 9 }
+
+/** What was paid by whom, how and when, for the till and for whoever gets a link. [openDay] is only there where the days can be opened. */
+internal fun Element.summary(r: Summary, openDay: ((Part) -> Unit)? = null) {
+    // Long amounts get a line of their own, below the name.
+    val wide = r.isWide
 
     fun parts(title: String, list: List<Part>, open: ((Part) -> Unit)? = null) {
         if (list.isEmpty()) return
@@ -20,31 +22,18 @@ internal fun Element.summary(r: Summary, allItems: Boolean, showItems: () -> Uni
         el("table") {
             fun line(p: Part, last: Boolean = false) {
                 fun Element.name() { if (open == null || last) textContent = p.name else button(p.name, "day") { open(p) } }
-                if (!split) return el("tr", if (last) "sum" else "") { el("td") { name() }; el("td", text = formatMoney(p.total)) }.let {}
                 if (wide) el("tr", "who") { el("th") { setAttribute("colspan", "4"); name() } }
                 amounts("", p.paid, p.unpaid, p.total).apply {
                     if (last) className = "sum"
                     if (!wide) firstElementChild!!.name()
                 }
             }
-            if (split) el("tr") { for (h in listOf("", "Paid", "Unpaid", "Total")) el("th", text = h) }
+            el("tr") { for (h in listOf("", "Paid", "Unpaid", "Total")) el("th", text = h) }
             for (p in list) line(p)
             if (list.size > 1) line(r.all, last = true)
         }
     }
 
-    el("section", "hero") {
-        el("strong", text = formatMoney(r.all.total))
-        el("small", text = countOf(r.all.count, "sale"))
-        if (r.all.count > 0) el("div", "split") {
-            for ((title, sum) in listOf("Paid" to r.all.paid, "Unpaid" to r.all.unpaid)) el("div") {
-                el("small", text = title)
-                el("b", text = formatMoney(sum))
-            }
-        }
-        if (r.open.count > 0) el("p", "note", "Still open: ${countOf(r.open.count, "sale")}, ${formatMoney(r.open.total)}, not counted.")
-        if (r.owed.count > 0) el("p", "note", "Owed from other days: ${countOf(r.owed.count, "sale")}, ${formatMoney(r.owed.total)}.")
-    }
     parts("Sales people", r.people)
     if (r.methods.isNotEmpty()) {
         el("h2", text = "Paid by")
@@ -54,18 +43,32 @@ internal fun Element.summary(r: Summary, allItems: Boolean, showItems: () -> Uni
         }
     }
     parts(if (r.isByMonth) "Months" else "Days", r.days, openDay)
-    if (r.items.isNotEmpty()) {
-        el("h2", text = "Items sold")
-        el("table") {
-            for (i in if (allItems) r.items else r.items.take(TOP_ITEMS)) el("tr") {
-                el("td") { el("span", text = i.name); el("small", text = " × ${i.qty}") }
-                el("td", text = formatMoney(i.amount))
-            }
-        }
-        if (r.items.size > TOP_ITEMS) button(if (allItems) "Show fewer" else "Show all ${r.items.size}", "link more", action = showItems)
-    }
     if (r.taxes.isNotEmpty()) {
         el("h2", text = "Tax in these sales")
         el("table") { for ((label, sum) in r.taxes) amounts(label, sum) }
     }
+}
+
+/** The cards at the top: paid, unpaid and both together. */
+internal fun Element.totals(r: Summary) {
+    el("div", if (r.isWide) "cards wide" else "cards") {
+        for ((title, sum, count) in listOf(Triple("Paid", r.all.paid, r.paidCount), Triple("Unpaid", r.all.unpaid, r.all.count - r.paidCount), Triple("Total", r.all.total, r.all.count))) el("div") {
+            el("small", text = title)
+            el("strong", text = formatMoney(sum))
+            el("small", text = countOf(count, "sale"))
+        }
+    }
+    if (r.open.count > 0) el("p", "note", "Still open: ${countOf(r.open.count, "sale")}, ${formatMoney(r.open.total)}, not counted.")
+    if (r.owed.count > 0) el("p", "note", "Owed from other days: ${countOf(r.owed.count, "sale")}, ${formatMoney(r.owed.total)}.")
+}
+
+/** The items sold, all of them or only the best sellers with a button for the rest. */
+internal fun Element.itemsSold(r: Summary, all: Boolean, showItems: (() -> Unit)? = null) {
+    el("table") {
+        for (i in if (all) r.items else r.items.take(TOP_ITEMS)) el("tr") {
+            el("td") { el("span", text = i.name); el("small", text = " × ${i.qty}") }
+            el("td", text = formatMoney(i.amount))
+        }
+    }
+    if (showItems != null && r.items.size > TOP_ITEMS) button(if (all) "Show fewer" else "Show all ${r.items.size}", "link more", action = showItems)
 }

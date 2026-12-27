@@ -48,7 +48,12 @@ private fun show(r: Summary, allItems: Boolean) {
                 el("p", "note", r.title)
             }
         }
-        summary(r, allItems, { show(r, !allItems) })
+        totals(r)
+        summary(r)
+        if (r.items.isNotEmpty()) {
+            el("h2", text = "Items sold")
+            itemsSold(r, allItems) { show(r, !allItems) }
+        }
         if (r.shifts.isNotEmpty()) {
             el("h2", text = "Shifts")
             el("table") { for (s in r.shifts) el("tr") { el("td") { el("span", text = s.owner); el("small", "under", s.time) }; el("td", text = differenceText(s.difference)) } }

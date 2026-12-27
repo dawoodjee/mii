@@ -33,6 +33,9 @@ private class Day(text: String) {
 /** Days from 1 January 1970 to a date like "2026-12-25". */
 internal fun dayNumber(date: String): Int = Day(date).number
 
+/** "2026-12-25" as "Fri 25 Dec", with the year if it is not the one of [today]. */
+fun shortDate(date: String, today: String): String = Day(date).short + if (date.take(4) == today.take(4)) "" else " ${date.take(4)}"
+
 /**
  * The day, week or month that [at] is in. Weeks start on Monday. [startOfDay] gives the first moment of the day so many
  * days after a moment, and [date] its date as "2026-12-25", both where the phone is.

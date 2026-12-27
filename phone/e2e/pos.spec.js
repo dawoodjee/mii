@@ -44,6 +44,7 @@ async function switchTo(page, name) {
   await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
 }
 
+const part = (page, name) => page.getByRole('tab', { name, exact: true });
 const tile = (page, name) => page.locator('.tile', { hasText: name });
 const total = (page) => page.locator('#total');
 
@@ -106,9 +107,12 @@ test('stock and report follow the sales', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
   await expect(page.getByRole('status')).toContainText('Paid K18, Cash');
   await button(page, 'Report').click();
-  await expect(page.getByRole('row', { name: /^Coke/ })).toHaveText(['Coke × 1K18', 'Coke24123']);
-  await expect(page.locator('.hero')).toHaveText('K181 salePaidK18UnpaidK0');
+  await expect(page.locator('.cards')).toHaveText('PaidK181 saleUnpaidK00 salesTotalK181 sale');
   await expect(page.getByRole('row', { name: /^Cash/ })).toHaveText('CashK18');
+  await part(page, 'Items').click();
+  await expect(page.getByRole('row', { name: /^Coke/ })).toHaveText('Coke × 1K18');
+  await part(page, 'Stock').click();
+  await expect(page.getByRole('row', { name: /^Coke/ })).toHaveText('Coke24123');
 });
 
 test('makes a PDF of the sales with no internet', async ({ page, context }) => {
@@ -167,14 +171,15 @@ test('a sale can be closed unpaid, and settled later', async ({ page }) => {
   await expect(page.getByRole('status')).toContainText('Unpaid: K45.50, Mary');
   await expect(total(page)).toHaveCount(0);
   await button(page, 'Report').click();
-  await expect(page.locator('.hero')).toHaveText('K45.501 salePaidK0UnpaidK45.50');
+  await expect(page.locator('.cards')).toHaveText('PaidK00 salesUnpaidK45.501 saleTotalK45.501 sale');
+  await part(page, 'Sales').click();
   await page.getByRole('button', { name: /^Mary/ }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: /^Unpaid/ })).toHaveCount(0);
   await button(page, 'Add payment method').click();
   await button(page, 'Save').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
   await expect(page.getByRole('status')).toContainText('Paid K45.50, Cash');
-  await expect(page.locator('.hero')).toHaveText('K45.501 salePaidK45.50UnpaidK0');
+  await expect(page.locator('.cards')).toHaveText('PaidK45.501 saleUnpaidK00 salesTotalK45.501 sale');
   await page.screenshot({ path: 'test-results/report.png' });
 });
 
@@ -283,6 +288,7 @@ test('a paid sale can be corrected, sent as a receipt and opened again', async (
   await addMethods(page);
   await sellCoke(page);
   await button(page, 'Report').click();
+  await part(page, 'Sales').click();
   const row = page.getByRole('button', { name: /^Walk-in/ });
   await row.click();
   await page.screenshot({ path: 'test-results/sale.png' });
@@ -308,11 +314,11 @@ test('the report goes back a day, and asks for a backup of it', async ({ page })
   await expect(button(page, 'Save backup')).toHaveCount(0);
   await page.clock.setFixedTime(new Date('2026-12-26T00:30:00'));
   await button(page, 'Report').click();
-  await expect(page.locator('.hero')).toHaveText('K00 sales');
+  await expect(page.locator('.cards')).toContainText('TotalK00 sales');
   await page.screenshot({ path: 'test-results/remind.png' });
   await button(page, 'Day before').click();
   await expect(page.locator('.days')).toContainText('25 December');
-  await expect(page.locator('.hero')).toHaveText('K151 salePaidK15UnpaidK0');
+  await expect(page.locator('.cards')).toHaveText('PaidK151 saleUnpaidK00 salesTotalK151 sale');
   await page.screenshot({ path: 'test-results/day.png' });
   await page.evaluate(() => { navigator.canShare = undefined; });
   const pdf = await saved(page, /^PDF/);
@@ -717,14 +723,17 @@ test('the report puts paid and unpaid next to each other, with a sub-total for e
   await sellAs('Coke', 'Coke');
   await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
   await button(page, 'Report').click();
-  await expect(page.locator('.hero')).toHaveText('K90.503 salesPaidK45UnpaidK45.50');
+  await expect(page.locator('.cards')).toHaveText('PaidK452 salesUnpaidK45.501 saleTotalK90.503 sales');
   const rows = (name) => page.getByRole('row', { name });
   await expect(rows(/^Mary K30/)).toHaveText('MaryK30K45.50K75.50');
   await expect(rows(/^Adam K15/)).toHaveText('AdamK15–K15');
   await expect(rows(/^Total K45 K45.50/)).toHaveText('TotalK45K45.50K90.50');
-  await expect(rows(/^Sub-total/)).toHaveText(['Sub-totalK30K45.50', 'Sub-totalK15–']);
   expect(await page.evaluate(() => document.querySelector('main').scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/report.png', fullPage: true });
+  await part(page, 'Sales').click();
+  await expect(rows(/^Sub-total/)).toHaveText(['Sub-totalK30K45.50', 'Sub-totalK15–']);
+  expect(await page.evaluate(() => document.querySelector('main').scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/report-sales.png', fullPage: true });
   await page.evaluate(() => { navigator.canShare = undefined; });
   const pdf = await saved(page, /^PDF/);
   await pdf.saveAs('test-results/report.pdf');
@@ -750,11 +759,12 @@ test('large amounts and long names fit in the report on small and large phones',
     await page.getByLabel('Name').fill('Bwalya Construction and Catering');
     await button(page, 'Continue').click();
     await button(page, 'Report').click();
-    for (const width of [320, 390, 844]) {
+    for (const width of [320, 390, 844]) for (const name of ['Summary', 'Items', 'Sales', 'Stock']) {
       await page.setViewportSize({ width, height: 700 });
-      const over = await page.evaluate(() => [...document.querySelectorAll('main, .hero, .hero strong, .split div, .split b, table')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth).map((e) => e.className || e.tagName));
-      expect(over, `${name} at ${width}`).toEqual([]);
-      await page.screenshot({ path: `test-results/wide-${name}-${width}.png`, fullPage: true });
+      await part(page, name).click();
+      const over = await page.evaluate(() => [...document.querySelectorAll('main, .cards, .cards div, .cards strong, table')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth).map((e) => e.className || e.tagName));
+      expect(over, `${price}, ${name} at ${width}`).toEqual([]);
+      await page.screenshot({ path: `test-results/wide-${price}-${name}-${width}.png`, fullPage: true });
     }
     await page.setViewportSize({ width: 390, height: 844 });
   }
@@ -829,6 +839,7 @@ test('a tax is in the price or comes on top, and an item can go without', async 
   await cash(page);
   await button(page, 'Report').click();
   await expect(page.getByRole('row', { name: /^VAT 16%/ })).toHaveText('VAT 16% in the totalK2.07');
+  await part(page, 'Sales').click();
   await page.getByRole('button', { name: /^Walk-in/ }).click();
   await expect(page.getByRole('dialog')).toContainText('VAT 16% in the total: K2.07');
   await button(page, 'Close').click();
@@ -853,7 +864,7 @@ test('a tax is in the price or comes on top, and an item can go without', async 
   await unlock(page);
   await button(page, 'Not today').click();
   await button(page, 'Report').click();
-  await expect(page.locator('.hero')).toContainText('K77.90');
+  await expect(page.locator('.cards')).toContainText('K77.90');
 });
 
 /** Shows this barcode to the camera. */
@@ -1001,22 +1012,28 @@ test('the report covers a week or a month, and a day in it can be opened', async
   await sellCoke(page);
   await sellCoke(page);
   await button(page, 'Report').click();
-  await expect(page.locator('.hero')).toContainText('K302 sales');
+  await expect(page.locator('.cards')).toContainText('K302 sales');
   await button(page, 'Week').click();
   await expect(page.locator('.days')).toContainText('21 to 27 December 2026');
-  await expect(page.locator('.hero')).toContainText('K453 sales');
+  await expect(page.locator('.cards')).toContainText('K453 sales');
   await expect(button(page, 'Week after')).toBeDisabled();
+  // The week has all that the day has: every sale, and the stock.
+  await part(page, 'Sales').click();
+  await expect(page.locator('.sale')).toHaveCount(3);
+  await part(page, 'Stock').click();
+  await expect(page.getByRole('row', { name: /^Coke 0/ })).toHaveText('Coke03-3');
+  await part(page, 'Summary').click();
   await page.screenshot({ path: 'test-results/week.png', fullPage: true });
   await button(page, 'Month').click();
   await expect(page.locator('.days')).toContainText('December 2026');
   await button(page, 'Month before').click();
-  await expect(page.locator('.hero')).toContainText('K00 sales');
+  await expect(page.locator('.cards')).toContainText('K00 sales');
   await button(page, 'Month after').click();
   await button(page, 'Tue 22 Dec').click();
   await expect(page.locator('.days')).toContainText('Tue, 22 December 2026');
-  await expect(page.locator('.hero')).toContainText('K151 sale');
+  await expect(page.locator('.cards')).toContainText('K151 sale');
   await button(page, 'All').click();
-  await expect(page.locator('.hero')).toContainText('K453 sales');
+  await expect(page.locator('.cards')).toContainText('K453 sales');
 });
 
 test('a report goes out as a message with a link that anyone can open, until it is stopped', async ({ page, browser }) => {
@@ -1043,7 +1060,7 @@ test('a report goes out as a message with a link that anyone can open, until it 
   other.on('pageerror', (e) => errors.push(e.message));
   other.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await other.goto(link);
-  await expect(other.locator('.hero')).toHaveText('K151 salePaidK15UnpaidK0');
+  await expect(other.locator('.cards')).toHaveText('PaidK151 saleUnpaidK00 salesTotalK151 sale');
   await expect(other.getByRole('row', { name: /^Coke/ })).toHaveText('Coke × 1K15');
   await expect(other.getByRole('link', { name: 'Try Mii' })).toHaveAttribute('href', 'https://mii.bantoo.app');
   await other.screenshot({ path: 'test-results/link.png', fullPage: true });
