@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -26,11 +27,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.toPath
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -40,22 +46,35 @@ private fun App.time(at: Long) = phone.dateTime(at).second.take(5)
 
 private fun App.shiftTime(at: Long) = if (at >= today) time(at) else "${phone.dateTime(at).first} ${time(at)}"
 
+/** The parts of the report, below its totals. */
+internal enum class ReportPart { Summary, Items, Sales, Stock }
+
+/** How many sales of each person a report longer than a day shows at first. */
+private const val FIRST_SALES = 10
+
+/** A number that gets smaller where there is little room, because it must never be cut off. */
+@Composable
+private fun Number(text: String, modifier: Modifier = Modifier, size: TextUnit = 15.sp, color: Color = Moss.ink, bold: Boolean = false, align: TextAlign = TextAlign.End) = BasicText(
+    text, modifier, TextStyle(color, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, textAlign = align, fontFeatureSettings = "tnum"),
+    maxLines = 1, autoSize = TextAutoSize.StepBased(9.sp, size, .5.sp),
+)
+
 /** A name with one or more numbers behind it, each in a column of its own. With [open], a tap on it opens more. */
 @Composable
-private fun Columns(name: String, cells: List<String>, bold: Boolean = false, quiet: Boolean = false, line: Boolean = true, open: (() -> Unit)? = null) =
+private fun Columns(name: String, cells: List<String>, bold: Boolean = false, quiet: Boolean = false, line: Boolean = true, first: Float = 1.2f, open: (() -> Unit)? = null) =
     Column(if (open == null) Modifier else Modifier.clickable(role = Role.Button, onClick = open)) {
         val size = if (quiet) 13.sp else 15.sp
         val color = if (quiet) Moss.quiet else Moss.ink
         Row(Modifier.padding(vertical = if (quiet) 6.dp else 11.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp)) {
-            if (name.isNotEmpty() || cells.size < 3) Say(name, Modifier.weight(1.2f), size, if (open == null) color else Moss.strong, bold)
-            for (cell in cells) Say(cell, Modifier.weight(1f), size, color, bold, TextAlign.End, lines = 1)
+            if (name.isNotEmpty() || cells.size < 3) Say(name, Modifier.weight(first), size, if (open == null) color else Moss.strong, bold)
+            for (cell in cells) Number(cell, Modifier.weight(1f), size, color, bold)
         }
         if (line) Line(Moss.faint)
     }
 
 @Composable
-private fun Amounts(name: String, vararg sums: Money, bold: Boolean = false, line: Boolean = true, open: (() -> Unit)? = null) =
-    Columns(name, sums.map { if (it == 0L) "–" else formatMoney(it) }, bold, line = line, open = open)
+private fun Amounts(name: String, vararg sums: Money, bold: Boolean = false, line: Boolean = true, first: Float = 1.2f, open: (() -> Unit)? = null) =
+    Columns(name, sums.map { if (it == 0L) "–" else formatMoney(it) }, bold, line = line, first = first, open = open)
 
 /** The quiet name of a part of the report, with room above it. */
 private fun LazyListScope.heading(title: String) = item("part $title") { Box(Modifier.padding(top = 36.dp, bottom = 4.dp)) { Say(title, Modifier.semantics { heading() }, 13.sp, Moss.quiet, bold = true) } }
@@ -90,47 +109,64 @@ private fun Arrow(sign: String, label: String, enabled: Boolean = true, action: 
     Alignment.Center,
 ) { Say(sign, size = 22.sp) }
 
-/** The one large number of the report, and what it is made of. */
+/** True when the amounts are too long for three columns. */
+private val Summary.isWide get() = listOf(all.paid, all.unpaid, all.total).any { formatMoney(it).length > 9 }
+
+/** Paid, unpaid and both together. */
 @Composable
-private fun Totals(r: Summary) = Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    BasicText(
-        formatMoney(r.all.total), style = TextStyle(Moss.ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, fontFeatureSettings = "tnum"),
-        maxLines = 1, autoSize = TextAutoSize.StepBased(16.sp, 44.sp, 1.sp),
-    )
-    Note(countOf(r.all.count, "sale"), Modifier.padding(top = 6.dp))
-    if (r.all.count > 0) Row(Modifier.fillMaxWidth().padding(top = 24.dp).height(IntrinsicSize.Min)) {
-        @Composable
-        fun half(title: String, sum: Money) = Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-            Note(title)
-            Say(formatMoney(sum), size = 18.sp, bold = true, lines = 1)
-        }
-        half("Paid", r.all.paid)
-        Box(Modifier.width(1.dp).fillMaxHeight().background(Moss.line))
-        half("Unpaid", r.all.unpaid)
-    }
+private fun Totals(r: Summary) = Column(Modifier.fillMaxWidth().padding(top = 20.dp), Arrangement.spacedBy(8.dp)) {
     @Composable
-    fun line(text: String) = Say(text, Modifier.padding(top = 12.dp), 13.sp, Moss.quiet, align = TextAlign.Center)
-    if (r.open.count > 0) line("Still open: ${countOf(r.open.count, "sale")}, ${formatMoney(r.open.total)}, not counted.")
-    if (r.owed.count > 0) line("Owed from other days: ${countOf(r.owed.count, "sale")}, ${formatMoney(r.owed.total)}.")
+    fun card(title: String, sum: Money, count: Int, modifier: Modifier) = Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(if (title == "Total") Moss.on else Moss.side).padding(10.dp, 14.dp).semantics(mergeDescendants = true) {},
+        Arrangement.spacedBy(4.dp),
+    ) {
+        Note(title)
+        // The same height whatever its size, so that the cards end on one line.
+        Box(Modifier.height(with(LocalDensity.current) { 22.sp.toDp() }), Alignment.CenterStart) { Number(formatMoney(sum), size = 17.sp, bold = true, align = TextAlign.Start) }
+        Note(countOf(count, "sale"))
+    }
+    val cards = listOf(Triple("Paid", r.all.paid, r.paidCount), Triple("Unpaid", r.all.unpaid, r.all.count - r.paidCount), Triple("Total", r.all.total, r.all.count))
+    if (r.isWide) for ((title, sum, count) in cards) card(title, sum, count, Modifier.fillMaxWidth())
+    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for ((title, sum, count) in cards) card(title, sum, count, Modifier.weight(1f)) }
+    if (r.open.count > 0) Note("Still open: ${countOf(r.open.count, "sale")}, ${formatMoney(r.open.total)}, not counted.")
+    if (r.owed.count > 0) Note("Owed from other days: ${countOf(r.owed.count, "sale")}, ${formatMoney(r.owed.total)}.")
 }
 
-/** Sales by person or by day. Without anything unpaid there is only the one amount. */
+@Composable
+private fun PartTabs(parts: List<ReportPart>, part: ReportPart, choose: (ReportPart) -> Unit) = Column(Modifier.padding(top = 12.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        for (p in parts) Box(
+            Modifier.selectable(p == part, role = Role.Tab) { choose(p) }.heightIn(min = 44.dp)
+                .drawBehind { if (p == part) drawLine(Moss.strong, Offset(0f, size.height), Offset(size.width, size.height), 2.dp.toPx()) },
+            Alignment.Center,
+        ) { Say(p.name, size = 15.sp, color = if (p == part) Moss.ink else Moss.quiet, bold = p == part, lines = 1) }
+    }
+    Line()
+}
+
+private val DOWNLOAD = PathParser().parsePathString("M10 2h2v10.2l3.8-3.8 1.4 1.4-6.2 6.2-6.2-6.2 1.4-1.4 3.8 3.8zM3 14h2v4h12v-4h2v6H3z").toPath()
+
+@Composable
+private fun ShareButton(action: () -> Unit) = Box(
+    Modifier.clip(CircleShape).background(Moss.pill).clickable(role = Role.Button, onClick = action).semantics { contentDescription = "Share this report" }.size(44.dp),
+    Alignment.Center,
+) { Canvas(Modifier.size(22.dp)) { scale(size.width / 22, Offset.Zero) { drawPath(DOWNLOAD, Moss.ink) } } }
+
+/** Sales by person or by day. */
 private fun LazyListScope.parts(title: String, r: Summary, list: List<Part>, open: ((Part) -> Unit)? = null) {
     if (list.isEmpty()) return
     // Amounts too long for three columns get a line of their own, below the name.
-    val wide = listOf(r.all.paid, r.all.unpaid, r.all.total).any { formatMoney(it).length > 9 }
-    val split = r.all.unpaid > 0
+    val wide = r.isWide
     heading(title)
     item("list $title") {
         @Composable
         fun line(p: Part, last: Boolean, sum: Boolean = false) {
             val tap = open?.takeIf { !sum }?.let { { it(p) } }
-            if (!split) return Amounts(p.name, p.total, bold = sum, line = !last, open = tap)
             if (wide) Say(p.name, Modifier.padding(top = 14.dp), 15.sp, if (tap == null) Moss.ink else Moss.strong, bold = true)
             Amounts(if (wide) "" else p.name, p.paid, p.unpaid, p.total, bold = sum, line = !last, open = tap)
         }
         Column {
-            if (split) Columns(if (wide) "" else " ", listOf("Paid", "Unpaid", "Total"), quiet = true)
+            Columns(if (wide) "" else " ", listOf("Paid", "Unpaid", "Total"), quiet = true)
             for (p in list) line(p, list.size == 1)
             if (list.size > 1) line(r.all, last = true, sum = true)
         }
@@ -144,11 +180,16 @@ internal fun ReportPage(app: App) {
     val span = app.span(app.reportPeriod, app.reportDay ?: today)
     val oneDay = span.period == Period.DAY
     val isToday = oneDay && today in span
-    val report = remember(shop, span, today, app.team) { app.summary(span) }
+    val isNow = today in span
     val sold = remember(shop, span) { shop.sold(span.from, span.until) }
+    // On this phone the methods have their whole number.
+    val report = remember(shop, span, today, app.team) { app.summary(span).copy(methods = shop.paidByMethod(sold.paid)) }
     val mine = shop.openShift(app.user?.name ?: "")
+    // The stock is what is left now, so an earlier period has none.
+    val parts = ReportPart.entries.filter { it != ReportPart.Stock || isNow }
+    val part = app.reportPart.takeIf { it in parts } ?: ReportPart.Summary
 
-    Page("Report", { Pill("Share", label = "Share this report") { app.shareReport(span) } }) {
+    Page("Report", { ShareButton { app.shareReport(span) } }) {
         item("periods") { Periods(app) }
         if (span.period != Period.ALL) item("days") {
             fun go(at: Long) { app.reportDay = at.takeIf { it < today && today !in app.span(span.period, it) } }
@@ -168,71 +209,94 @@ internal fun ReportPage(app: App) {
             Reminder("Your shift since ${app.shiftTime(mine.openedAt)}", "Close shift", Modifier.padding(top = 12.dp)) { app.closeShift(mine) }
         }
         item("totals") { Totals(report) }
-        parts("Sales people", report, report.people)
-        if (report.methods.isNotEmpty()) {
-            heading("Paid by")
-            item("methods") {
-                Column {
-                    val one = report.methods.size == 1
-                    for ((label, sum) in report.methods) Amounts(label, sum, line = !one)
-                    if (!one) Amounts("Total", report.all.paid, bold = true, line = false)
-                }
+        item("tabs") { PartTabs(parts, part) { app.reportPart = it } }
+        when (part) {
+            ReportPart.Summary -> {
+                summary(app, report)
+                shifts(app, span, isToday, mine)
+                if (report.all.count == 0 && !isToday && shop.shiftsClosed(span.from, span.until).isEmpty()) nothing("No sales.")
             }
-        }
-        parts(if (report.isByMonth) "Months" else "Days", report, report.days) { part ->
-            app.reportDay = startOfDay(part.at).takeIf { it < today }
-            app.reportPeriod = if (report.isByMonth) Period.MONTH else Period.DAY
-        }
-        if (report.items.isNotEmpty()) {
-            heading("Items sold")
-            val shown = if (app.allItems) report.items else report.items.take(TOP_ITEMS)
-            itemsIndexed(shown, { n, _ -> "sold $n" }) { n, i ->
-                Column {
-                    Row(Modifier.padding(vertical = 11.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Say(i.name, Modifier.weight(1f, fill = false), 15.sp); Note("× ${i.qty}") }
-                        Say(formatMoney(i.amount), size = 15.sp, lines = 1)
-                    }
-                    if (n < shown.lastIndex) Line(Moss.faint)
-                }
-            }
-            if (report.items.size > TOP_ITEMS) item("more items") { Link(if (app.allItems) "Show fewer" else "Show all ${report.items.size}") { app.allItems = !app.allItems } }
-        }
-        if (report.taxes.isNotEmpty()) {
-            heading("Tax in these sales")
-            item("taxes") { Column { report.taxes.forEachIndexed { n, (label, sum) -> Amounts(label, sum, line = n < report.taxes.lastIndex) } } }
-        }
-        shifts(app, span, isToday, mine)
-        if (!oneDay) return@Page
-        val people = sold.byPerson()
-        if (people.isNotEmpty()) {
-            heading("Sales")
-            val split = sold.unpaid.isNotEmpty()
-            if (split) item("sales head") { Columns(" ", listOf("Paid", "Unpaid"), quiet = true) }
-            people.forEachIndexed { n, (who, part) ->
-                if (people.size > 1) item("sales of $n") { Say(who, Modifier.padding(top = 16.dp, bottom = 6.dp), 15.sp, bold = true) }
-                items(part.all.sortedByDescending { it.paidAt ?: it.closedAt }, { it.id }) { SoldRow(app, it, split) }
-                if (split) item("sum of $n") { Amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal, bold = true, line = false) }
-                else if (people.size > 1) item("sum of $n") { Amounts("Sub-total", part.total, bold = true, line = false) }
-            }
-            item("hint") { Note("Tap a sale to correct it, send a receipt or mark it paid.", Modifier.padding(top = 8.dp)) }
-        }
-        val earlier = if (isToday) shop.unpaidSales - sold.unpaid.toSet() else emptyList()
-        if (earlier.isNotEmpty()) {
-            heading("Owed from earlier days")
-            items(earlier, { it.id }) { SoldRow(app, it, false, app.phone.dateTime(it.closedAt!!).first) }
-            item("owed") { Amounts("Total", earlier.sumOf { it.total }, bold = true, line = false) }
-        }
-        if (isToday) {
-            val theirs = app.rules.stock
-            heading("Stock")
-            item("stock head") { Columns("Item", if (theirs) listOf("Left") else listOf("Opening", "Sold", "Balance"), quiet = true) }
-            val counted = shop.counted
-            items(shop.stock().filter { !theirs || it.item.code in counted }, { "stock ${it.item.code}" }) { line ->
-                Columns(line.item.name, (if (theirs) listOf(line.balance) else listOf(line.opening, line.sold, line.balance)).map { "$it" })
-            }
-            item("stock hint") { Note(if (theirs) "From ERPNext, less what was just sold." else "Sold since the last count, open sales included.", Modifier.padding(top = 8.dp)) }
+            ReportPart.Items -> if (report.items.isEmpty()) nothing("Nothing sold.") else itemsSold(report)
+            ReportPart.Sales -> sales(app, sold, if (isNow) shop.unpaidSales - sold.unpaid.toSet() else emptyList(), oneDay)
+            ReportPart.Stock -> stock(app)
         }
     }
+}
+
+private fun LazyListScope.nothing(text: String) = item("nothing") { Note(text, Modifier.padding(top = 20.dp)) }
+
+/** What was paid by whom, how and when. */
+private fun LazyListScope.summary(app: App, report: Summary) {
+    parts("Sales people", report, report.people)
+    if (report.methods.isNotEmpty()) {
+        heading("Paid by")
+        item("methods") {
+            Column {
+                val one = report.methods.size == 1
+                for ((label, sum) in report.methods) Amounts(label, sum, line = !one, first = 2f)
+                if (!one) Amounts("Total", report.all.paid, bold = true, line = false)
+            }
+        }
+    }
+    parts(if (report.isByMonth) "Months" else "Days", report, report.days) { part ->
+        app.reportDay = startOfDay(part.at).takeIf { it < app.today }
+        app.reportPeriod = if (report.isByMonth) Period.MONTH else Period.DAY
+    }
+    if (report.taxes.isNotEmpty()) {
+        heading("Tax in these sales")
+        item("taxes") { Column { report.taxes.forEachIndexed { n, (label, sum) -> Amounts(label, sum, line = n < report.taxes.lastIndex) } } }
+    }
+}
+
+private fun LazyListScope.itemsSold(report: Summary) = itemsIndexed(report.items, { n, _ -> "sold $n" }) { n, i ->
+    Column(if (n == 0) Modifier.padding(top = 12.dp) else Modifier) {
+        Row(Modifier.padding(vertical = 11.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Say(i.name, Modifier.weight(1f, fill = false), 15.sp); Note("× ${i.qty}") }
+            Say(formatMoney(i.amount), size = 15.sp, lines = 1)
+        }
+        if (n < report.items.lastIndex) Line(Moss.faint)
+    }
+}
+
+/** Every sale of the period for each sales person, then what is owed from [earlier] days. */
+private fun LazyListScope.sales(app: App, sold: Sold, earlier: List<Sale>, oneDay: Boolean) {
+    val phone = app.phone
+    fun date(at: Long) = shortDate(phone.dateTime(at).first, phone.dateTime(app.today).first)
+    // Short amounts leave more room for what was sold.
+    val owed = earlier.sumOf { it.total }
+    val first = if (listOf(sold.paidTotal, sold.unpaidTotal, owed).any { formatMoney(it).length > 7 }) 1.2f else 2f
+    val people = sold.byPerson()
+    if (people.isEmpty()) nothing("No sales.") else {
+        item("sales head") { Box(Modifier.padding(top = 12.dp)) { Columns(" ", listOf("Paid", "Unpaid"), quiet = true, first = first) } }
+        people.forEachIndexed { n, (who, part) ->
+            if (people.size > 1) item("sales of $n") { Say(who, Modifier.padding(top = 16.dp, bottom = 6.dp), 15.sp, bold = true) }
+            val list = part.all.sortedByDescending { it.paidAt ?: it.closedAt }
+            items(if (oneDay || app.allSales) list else list.take(FIRST_SALES), { it.id }) {
+                val at = it.paidAt ?: it.closedAt!!
+                SoldRow(app, it, (if (oneDay) "" else "${date(at)} ") + app.time(at), first)
+            }
+            item("sum of $n") { Amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal, bold = true, line = false, first = first) }
+        }
+        if (!oneDay && people.any { it.second.all.size > FIRST_SALES }) item("all sales") {
+            Link(if (app.allSales) "Show fewer" else "Show all ${countOf(sold.all.size, "sale")}") { app.allSales = !app.allSales }
+        }
+        item("hint") { Note("Tap a sale to correct it, send a receipt or mark it paid.", Modifier.padding(top = 8.dp)) }
+    }
+    if (earlier.isNotEmpty()) {
+        heading("Owed from earlier days")
+        items(earlier, { it.id }) { SoldRow(app, it, date(it.closedAt!!), first) }
+        item("owed") { Amounts("Total", 0, owed, bold = true, line = false, first = first) }
+    }
+}
+
+private fun LazyListScope.stock(app: App) {
+    val theirs = app.rules.stock
+    item("stock head") { Box(Modifier.padding(top = 12.dp)) { Columns("Item", if (theirs) listOf("Left") else listOf("Opening", "Sold", "Balance"), quiet = true, first = 1.8f) } }
+    val counted = app.shop.counted
+    items(app.shop.stock().filter { !theirs || it.item.code in counted }, { "stock ${it.item.code}" }) { line ->
+        Columns(line.item.name, (if (theirs) listOf(line.balance) else listOf(line.opening, line.sold, line.balance)).map { "$it" }, first = 1.8f)
+    }
+    item("stock hint") { Note(if (theirs) "From ERPNext, less what was just sold." else "Sold since the last count, open sales included.", Modifier.padding(top = 8.dp)) }
 }
 
 internal fun App.span(period: Period, at: Long) = spanOf(period, at, ::startOfDay) { phone.dateTime(it).first }
@@ -296,16 +360,16 @@ private fun Tick(on: Boolean) = Canvas(Modifier.padding(top = 1.dp).size(22.dp))
     drawPoints(points, PointMode.Polygon, Color.White, 2.5.dp.toPx(), StrokeCap.Round)
 }
 
-/** A sale with its amount, which with [split] is under Paid or under Unpaid. */
+/** A sale with its amount under Paid or under Unpaid. [first] is how wide its name is, next to an amount. */
 @Composable
-private fun SoldRow(app: App, s: Sale, split: Boolean, time: String = app.time(s.paidAt ?: s.closedAt!!)) = Column(Modifier.clickable(role = Role.Button) { if (s.isUnpaid) app.settle(s) else app.saleDetails(s) }) {
+private fun SoldRow(app: App, s: Sale, time: String, first: Float) = Column(Modifier.clickable(role = Role.Button) { if (s.isUnpaid) app.settle(s) else app.saleDetails(s) }) {
     val shop = app.shop
     Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1.2f)) {
+        Column(Modifier.weight(first)) {
             Say(shop.customers[s.customerId]?.name ?: "", size = 15.sp, bold = true)
             Note(listOf(time, if (s.isUnpaid) "" else shop.methodLabel(s), s.lines.joinToString { "${it.qty} ${it.name}" }).filter { it.isNotEmpty() }.joinToString(" · "))
         }
-        for (cell in if (!split) listOf(formatMoney(s.total)) else if (s.isUnpaid) listOf("", formatMoney(s.total)) else listOf(formatMoney(s.total), "")) Say(cell, Modifier.weight(1f), 15.sp, align = TextAlign.End, lines = 1)
+        for (cell in if (s.isUnpaid) listOf("", formatMoney(s.total)) else listOf(formatMoney(s.total), "")) Number(cell, Modifier.weight(1f))
     }
     Line(Moss.faint)
 }

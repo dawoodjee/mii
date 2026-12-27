@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -547,6 +548,7 @@ class ScreensTest {
     @Test
     fun `the report of a day, with a shift, a correction and a PDF`() {
         val (_, app) = phone()
+        fun ComposeUiTest.part(name: String) = onAllNodes(hasText(name) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).onFirst().performScrollTo().performClick()
         fun ComposeUiTest.scrollTo(text: String) = onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
         screen(app, 390, 844) {
             start()
@@ -571,8 +573,13 @@ class ScreensTest {
             }
             see("K220")
             picture("17-report")
-            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Items sold"))
+            part("Items")
+            see("× 2")
             picture("25-items")
+            part("Stock")
+            see("Opening")
+            picture("32-stock")
+            part("Sales")
             onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Beef Burger", substring = true) and hasClickAction())
             picture("18-sales")
             onNode(hasText("Beef Burger", substring = true) and hasClickAction()).performClick()
@@ -599,13 +606,18 @@ class ScreensTest {
             onAllNodes(hasText("Close shift") and hasClickAction()).onLast().performClick()
             see("Shift closed. K10 short")
             onNode(hasScrollToNodeAction()).performScrollToIndex(0)
+            part("Summary")
             press("Day before")
             see("0 sales")
             press("Day after")
             see("Today")
             tap("Week")
             see(" to ")
+            see("Days")
             picture("23-week")
+            part("Sales")
+            app.phone.dateTime(app.phone.now()).first.let { see(shortDate(it, it) + " ") } // each sale with its date
+            picture("33-week-sales")
             press("Share this report")
             see("Opens without Mii for 30 days")
             picture("24-share")
@@ -657,6 +669,20 @@ class ScreensTest {
             see("K85")
             onNode(hasText("Pay") and hasClickAction()).assertIsDisplayed()
             picture(name)
+            // The report, with amounts that need all the room there is.
+            runBlocking {
+                app.act {
+                    val stamp = app.till.stamp()
+                    var shop = app.till.shop.run { saveItem(items.getValue("T-Bone & Nshima").copy(price = 999_950)) }.change("c1", "T-Bone & Nshima", 1, stamp)
+                    shop = shop.pay(shop.openSale("c1")!!.id, if (width == 320) UNPAID else "cash", stamp.at, "Mary")
+                    app.till.save(shop)
+                }.join()
+            }
+            runOnUiThread { app.open(Tab.Report) }
+            see(if (width == 320) "K9,999.50" else "K19,999")
+            picture("$name-report")
+            runOnUiThread { app.open(Tab.Sell) }
+            waitForIdle()
         }
     }
 }

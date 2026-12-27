@@ -12,7 +12,7 @@ android {
         applicationId = "com.adawoodjee.mii"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
+        versionCode = 6
         // The same as APP_VERSION in Shop.kt.
         versionName = Regex("APP_VERSION = \"(.+)\"").find(file("../../src/commonMain/kotlin/mii/Shop.kt").readText())!!.groupValues[1]
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

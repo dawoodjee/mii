@@ -61,8 +61,9 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
     /** The day the report shows, or one in its week or month, as its first moment. Null is today, also after midnight passes. */
     var reportDay by mutableStateOf<Long?>(null)
     var reportPeriod by mutableStateOf(Period.DAY)
-    /** Whether the report goes on after the items that sold best. */
-    var allItems by mutableStateOf(false)
+    internal var reportPart by mutableStateOf(ReportPart.Summary)
+    /** Whether a report longer than a day shows every sale. */
+    var allSales by mutableStateOf(false)
     /** The links to reports that this phone sent and that may still work. */
     var sentLinks by mutableStateOf(emptyList<SentLink>())
         private set
