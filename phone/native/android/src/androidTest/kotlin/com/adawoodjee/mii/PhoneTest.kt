@@ -41,11 +41,11 @@ class AndroidTest {
 
     @Test
     fun aBarcodeIsReadUprightAndTurned() {
-        val bars = MultiFormatWriter().encode("6001234567891", BarcodeFormat.EAN_13, 400, 200)
+        val bars = MultiFormatWriter().encode("6001234567899", BarcodeFormat.EAN_13, 400, 200)
         fun bright(at: (Int, Int) -> Boolean, width: Int, height: Int) = ByteArray(width * height) { if (at(it % width, it / width)) 20 else 230.toByte() }
         fun black(x: Int, y: Int) = x in 40 until 440 && y in 40 until 240 && bars.get(x - 40, y - 40)
-        assertEquals("6001234567891", BarcodeReader().read(bright(::black, 480, 280), 480, 280))
-        assertEquals("6001234567891", BarcodeReader().read(bright({ x, y -> black(y, x) }, 280, 480), 280, 480))
+        assertEquals("6001234567899", BarcodeReader().read(bright(::black, 480, 280), 480, 280))
+        assertEquals("6001234567899", BarcodeReader().read(bright({ x, y -> black(y, x) }, 280, 480), 280, 480))
         assertNull(BarcodeReader().read(ByteArray(480 * 280), 480, 280))
     }
 
