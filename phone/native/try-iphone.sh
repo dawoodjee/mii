@@ -3,7 +3,7 @@
 set -ex
 mkdir -p pictures build
 # What Swift locks has to open the way the web page of a link does it.
-echo 'print(seal(text: Data("K1,232 – Café".utf8), secret: "abc")!.base64EncodedString())' > build/main.swift
+echo 'import Foundation; print(seal(text: Data("K1,232 – Café".utf8), secret: "abc")!.base64EncodedString())' > build/main.swift
 swiftc ios/Mii/Seal.swift build/main.swift -o build/seal
 node -e '(async () => {
   const all = Buffer.from(process.argv[1], "base64")
