@@ -3,8 +3,11 @@ package mii
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -12,6 +15,12 @@ import kotlinx.coroutines.withContext
 abstract class JavaPlatform : Platform {
     override fun pbkdf2(password: String, salt: String, rounds: Int): ByteArray =
         SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(password.toCharArray(), salt.encodeToByteArray(), rounds, 256)).encoded
+
+    override fun seal(text: ByteArray, secret: String): ByteArray {
+        val key = MessageDigest.getInstance("SHA-256").digest(secret.encodeToByteArray())
+        val lock = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES")) }
+        return lock.iv + lock.doFinal(text)
+    }
 
     override suspend fun post(url: String, headers: Map<String, String>, body: String): Reply? = withContext(Dispatchers.IO) {
         val connection = URL(url).openConnection() as HttpURLConnection

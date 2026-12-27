@@ -3,11 +3,6 @@ package mii
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
 
-private const val TOP_ITEMS = 5
-
-/** True when [Summary.days] holds months. */
-val Summary.isByMonth: Boolean get() = days.isNotEmpty() && days.none { it.name.take(4).endsWith(" ") }
-
 internal fun Element.amounts(name: String, vararg sums: Money): HTMLElement = el("tr") {
     el("td", text = name)
     for (sum in sums) el("td", text = if (sum == 0L) "–" else formatMoney(sum))

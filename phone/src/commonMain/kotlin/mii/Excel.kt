@@ -1,5 +1,8 @@
 package mii
 
+/** What an Excel file is called where files are sent. */
+const val EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
 /** One cell of a [Workbook]. Amounts and times are real numbers there, so that Excel can add them up and sort them. */
 sealed interface Cell {
     data class Text(val text: String) : Cell

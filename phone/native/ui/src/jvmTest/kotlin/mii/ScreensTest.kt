@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -348,11 +349,14 @@ class ScreensTest {
 
     /** Nothing that can be read or pressed may lie under [text]. */
     private fun ComposeUiTest.standsFree(text: String) {
-        val place = onNode(hasText(text, substring = true)).fetchSemanticsNode().boundsInRoot
         val panel = hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)) // it lies over the page, and may
-        val all = hasClickAction() or hasText("Total")
-        for (node in onAllNodes(if (onAllNodes(panel).fetchSemanticsNodes().isEmpty()) all else all and panel).fetchSemanticsNodes()) {
-            if (node.config.getOrNull(SemanticsProperties.Text)?.any { text in it.text || it.text == "Undo" } == true) continue
+        fun SemanticsNode.says(what: String) = config.getOrNull(SemanticsProperties.Text)?.any { what in it.text } == true
+        // All in one look, because what is said goes away by itself, and then the rest moves.
+        val all = onAllNodes(hasText(text, substring = true) or hasClickAction() or hasText("Total")).fetchSemanticsNodes()
+        val inPanel = onAllNodes(panel).fetchSemanticsNodes().map { it.id }
+        val place = all.first { it.says(text) }.boundsInRoot
+        for (node in all.filter { inPanel.isEmpty() || it.id in inPanel }) {
+            if (node.says(text) || node.says("Undo")) continue
             assertFalse(node.boundsInRoot.overlaps(place), "$text lies over ${node.config.getOrNull(SemanticsProperties.Text)}")
         }
     }
@@ -372,7 +376,7 @@ class ScreensTest {
             if (width == 390) picture("22-news-in-sale")
             tap("Pay")
             see("How was K90 paid?")
-            app.say("Another line of news")
+            app.say("Another line of news", "Undo")
             see("Another line of news")
             standsFree("Another line of news")
             tap("Unpaid")
@@ -382,7 +386,7 @@ class ScreensTest {
             for (tab in listOf(Tab.Items, Tab.Report, Tab.More)) {
                 runOnUiThread { app.open(tab) }
                 waitForIdle()
-                app.say("News on ${tab.name}")
+                app.say("News on ${tab.name}", "Undo")
                 see("News on ${tab.name}")
                 standsFree("News on ${tab.name}")
             }
@@ -567,8 +571,9 @@ class ScreensTest {
             }
             see("K220")
             picture("17-report")
-            scrollTo("Sub-total")
-            onNode(hasText("Beef Burger", substring = true) and hasClickAction()).performScrollTo()
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Items sold"))
+            picture("25-items")
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Beef Burger", substring = true) and hasClickAction())
             picture("18-sales")
             onNode(hasText("Beef Burger", substring = true) and hasClickAction()).performClick()
             see("Send receipt")
@@ -580,7 +585,8 @@ class ScreensTest {
             tap("Airtel")
             see("Changed to Airtel")
             // Whoever owes money pays it.
-            onNode(hasText("Mosi Lager", substring = true) and hasClickAction()).performScrollTo().performClick()
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Mosi Lager", substring = true) and hasClickAction())
+            onNode(hasText("Mosi Lager", substring = true) and hasClickAction()).performClick()
             see("How was K50 paid?")
             tap("Cash")
             see("Paid K50, Cash")
@@ -592,17 +598,50 @@ class ScreensTest {
             picture("20-shift")
             onAllNodes(hasText("Close shift") and hasClickAction()).onLast().performClick()
             see("Shift closed. K10 short")
-            press("PDF sales report")
-            tap("Last 7 days")
-            waitUntil { sent.size == 2 }
             onNode(hasScrollToNodeAction()).performScrollToIndex(0)
             press("Day before")
             see("0 sales")
             press("Day after")
-            see("Today, ")
+            see("Today")
+            tap("Week")
+            see(" to ")
+            picture("23-week")
+            press("Share this report")
+            see("Opens without Mii for 30 days")
+            picture("24-share")
+            tap("PDF")
+            waitUntil { sent.size == 2 }
+            press("Share this report")
+            tap("Excel")
+            waitUntil { sent.size == 3 }
+            press("Share this report")
+            tap("WhatsApp message")
+            waitUntil { sent.size == 4 }
+            // The link opens the same report, for whoever has the part after the #.
+            val link = sent[3].second.decodeToString().lines().single { "/r/" in it }
+            assertTrue(link.startsWith("$SERVER/r/report-0#"))
+            val sealed = java.util.Base64.getDecoder().decode(world.reports.getValue("report-0"))
+            val open = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            val key = java.security.MessageDigest.getInstance("SHA-256").digest(link.substringAfter('#').toByteArray())
+            open.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, sealed, 0, 12))
+            val report = summaryFrom(app.phone.fromJson(open.doFinal(sealed, 12, sealed.size - 12).decodeToString()))
+            assertEquals(27000L to 4, report.all.total to report.all.count)
+            press("Share this report")
+            tap("Stop 1 link sent from this phone")
+            see("Those links no longer open")
+            assertTrue(world.reports.isEmpty())
+            // Without a connection it goes without a link.
+            online = false
+            press("Share this report")
+            tap("WhatsApp message")
+            waitUntil { sent.size == 5 }
+            see("Without the link")
+            assertFalse("/r/" in sent[4].second.decodeToString())
+            assertTrue("*K270* from 4 sales" in sent[4].second.decodeToString())
         }
-        assertTrue(sent.all { (name, pdf) -> name.endsWith(".pdf") && pdf.decodeToString().startsWith("%PDF") })
-        File(System.getProperty("pictures"), "report.pdf").writeBytes(sent.last().second)
+        for ((name, content) in sent.take(2)) assertTrue(name.endsWith(".pdf") && content.decodeToString().startsWith("%PDF"))
+        assertTrue(sent[2].first.endsWith(".xlsx") && sent[2].second.decodeToString().startsWith("PK"))
+        for ((name, at) in listOf("report.pdf" to 1, "report.xlsx" to 2, "report.txt" to 3)) File(System.getProperty("pictures"), name).writeBytes(sent[at].second)
     }
 
     @Test

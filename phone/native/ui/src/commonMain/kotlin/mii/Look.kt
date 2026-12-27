@@ -45,6 +45,7 @@ object Moss {
     val ink = Color(0xFF263024)
     val quiet = Color(0xFF5A6656)
     val line = Color(0xFFE0E8DA)
+    val faint = Color(0xFFECF1E7)
 }
 
 @Composable
@@ -132,7 +133,7 @@ fun Field(
 }
 
 @Composable
-fun Line() = Box(Modifier.fillMaxWidth().height(1.dp).background(Moss.line))
+fun Line(color: Color = Moss.line) = Box(Modifier.fillMaxWidth().height(1.dp).background(color))
 
 /**
  * Round keys for a PIN of 4 digits. An input field would make phones offer to save the PIN as a password, and a till is

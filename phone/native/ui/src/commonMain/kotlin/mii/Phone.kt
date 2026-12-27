@@ -28,6 +28,9 @@ interface Platform {
     /** PBKDF2 with SHA-256, 256 bits. */
     fun pbkdf2(password: String, salt: String, rounds: Int): ByteArray
 
+    /** See [Device.seal]: the 12 bytes it starts from, what was locked, and the tag. */
+    fun seal(text: ByteArray, secret: String): ByteArray?
+
     /** Null when there is no connection, or no answer within a minute. */
     suspend fun post(url: String, headers: Map<String, String>, body: String): Reply?
 
@@ -68,6 +71,9 @@ class Phone(
 
     override suspend fun hashPin(pin: String, salt: String) =
         withContext(Dispatchers.Default) { platform.pbkdf2(pin, salt, 200_000).toHexString() }
+
+    override suspend fun seal(text: String, secret: String) =
+        withContext(Dispatchers.Default) { platform.seal(text.encodeToByteArray(), secret)?.let { Base64.encode(it) } }
 
     // One thing at a time, because a connection can't be shared between threads.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -147,12 +153,6 @@ private fun dayOf(at: Long) = Instant.fromEpochMilliseconds(at).toLocalDateTime(
 /** Midnight at the start of the day [days] after the day of [at], where the phone is. */
 fun startOfDay(at: Long, days: Int = 0): Long =
     dayOf(at).plus(days, DateTimeUnit.DAY).atStartOfDayIn(TimeZoneContext.System.currentTimeZone()).toEpochMilliseconds()
-
-/** "Sat 26 December 2026". */
-fun dayName(at: Long): String = dayOf(at).let {
-    fun name(e: Enum<*>) = e.name.lowercase().replaceFirstChar(Char::uppercase)
-    "${name(it.dayOfWeek).take(3)} ${it.day} ${name(it.month)} ${it.year}"
-}
 
 private fun SQLiteStatement.fill(args: List<Any?>) = args.forEachIndexed { i, value ->
     when (value) {

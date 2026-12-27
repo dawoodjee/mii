@@ -48,6 +48,11 @@ internal object Ios : Platform {
         return key.asByteArray()
     }
 
+    /** Apple has this only for Swift: see Seal.swift. */
+    var locker: ((NSData, String) -> NSData?)? = null
+
+    override fun seal(text: ByteArray, secret: String): ByteArray? = locker?.invoke(text.toData(), secret)?.toBytes()
+
     private val session = NSURLSession.sessionWithConfiguration(NSURLSessionConfiguration.ephemeralSessionConfiguration)
 
     override suspend fun post(url: String, headers: Map<String, String>, body: String): Reply? = suspendCancellableCoroutine { then ->
@@ -139,9 +144,12 @@ actual fun photoPicker(then: (ByteArray) -> Unit): () -> Unit {
 
 private val app by lazy { MainScope().let { App(Phone(Ios, it), it) } }
 
-/** What the Xcode project shows. The panels make room for the keyboard themselves. */
+/** What the Xcode project shows. [seal] is [Platform.seal]. The panels make room for the keyboard themselves. */
 @Suppress("FunctionName", "unused")
-fun MiiViewController(): UIViewController = ComposeUIViewController({ onFocusBehavior = OnFocusBehavior.DoNothing }) { MiiApp(app) }
+fun MiiViewController(seal: (NSData, String) -> NSData?): UIViewController {
+    Ios.locker = seal
+    return ComposeUIViewController({ onFocusBehavior = OnFocusBehavior.DoNothing }) { MiiApp(app) }
+}
 
 private class Files(private val then: (ByteArray) -> Unit) : NSObject(), UIDocumentPickerDelegateProtocol {
     fun open() {

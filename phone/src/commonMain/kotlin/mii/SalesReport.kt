@@ -98,6 +98,12 @@ data class Summary(
     val open: Part,
 )
 
+/** True when [Summary.days] holds months. */
+val Summary.isByMonth: Boolean get() = days.isNotEmpty() && days.none { it.name.take(4).endsWith(" ") }
+
+/** How many items a report shows before someone asks for all. */
+const val TOP_ITEMS = 5
+
 private fun sumUp(name: String, sold: Sold, at: Long = 0) = Part(name, sold.paidTotal, sold.unpaidTotal, sold.all.size, at)
 
 private fun Sale.countsAt() = paidAt ?: closedAt ?: openedAt

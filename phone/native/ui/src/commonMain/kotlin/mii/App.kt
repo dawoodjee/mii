@@ -15,6 +15,9 @@ class Sheet(val title: String, val content: @Composable ColumnScope.(close: () -
 
 class Toast(val text: String, val action: String?, val run: () -> Unit)
 
+/** A link to a report, sent [at]. Whoever has [stop] can make it stop working. */
+class SentLink(val id: String, val stop: String, val at: Long)
+
 private const val AWAY = 5 * 60_000L
 
 /** What is on the screens, and what happens when someone touches them. There is one for as long as the app runs. */
@@ -55,8 +58,17 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
         private set
     var tab by mutableStateOf(Tab.Sell)
         private set
-    /** The day the report shows, as its first moment. Null is today, also after midnight passes. */
+    /** The day the report shows, or one in its week or month, as its first moment. Null is today, also after midnight passes. */
     var reportDay by mutableStateOf<Long?>(null)
+    var reportPeriod by mutableStateOf(Period.DAY)
+    /** Whether the report goes on after the items that sold best. */
+    var allItems by mutableStateOf(false)
+    /** The links to reports that this phone sent and that may still work. */
+    var sentLinks by mutableStateOf(emptyList<SentLink>())
+        private set
+    /** Whether a report was last sent with a link. */
+    var withLink by mutableStateOf(true)
+        private set
     var customerId by mutableStateOf(WALK_IN)
         private set
     /** The category that is shown, or null for the most popular items. */
@@ -89,6 +101,8 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
                 asList = phone.recall("list") == "1"
                 expected = phone.recall("user")
                 lastBackup = phone.recall("backup")?.toLongOrNull() ?: 0
+                withLink = phone.recall("link") != "0"
+                sentLinks = phone.recall("links").orEmpty().lines().map { it.split(" ") }.filter { it.size == 3 }.map { (id, stop, at) -> SentLink(id, stop, at.toLong()) }
                 till.sharer.onStatus = ::refresh
                 refresh()
                 open = true
@@ -224,6 +238,28 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
             Tab.Stock -> if (!rules.stock) countItem(item)
             else -> { tab = Tab.Sell; tap(item.code, 1) }
         }
+    }
+
+    // Reports
+
+    /** Puts a locked copy of the report on the server, and returns the address that opens it. Null when this phone can't. */
+    internal suspend fun linkTo(report: Summary): String? {
+        val made = till.linkTo(report) ?: return null
+        keepLinks(sentLinks + SentLink(made.id, made.stop, phone.now()))
+        return SERVER + made.path
+    }
+
+    internal suspend fun wantLink(yes: Boolean) { withLink = yes; phone.remember("link", if (yes) "1" else "0") }
+
+    internal suspend fun stopLinks() {
+        for (one in workingLinks) { till.server.stopReport(one.id, one.stop); keepLinks(sentLinks - one) }
+    }
+
+    internal val workingLinks get() = sentLinks.filter { phone.now() - it.at < REPORT_DAYS * 86_400_000L }
+
+    private suspend fun keepLinks(links: List<SentLink>) {
+        phone.remember("links", links.joinToString("\n") { "${it.id} ${it.stop} ${it.at}" })
+        sentLinks = links
     }
 
     // Backup

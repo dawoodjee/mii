@@ -86,8 +86,6 @@ suspend fun sendText(name: String, text: String): Boolean {
     }
 }
 
-const val EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-
 /**
  * Sends a message with the phone's share sheet, or with WhatsApp in the browser where there is none. False when the
  * browser wants another tap first, because too much time went by since the last one.

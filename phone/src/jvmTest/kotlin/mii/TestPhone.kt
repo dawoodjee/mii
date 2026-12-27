@@ -129,6 +129,9 @@ class TestServer {
     /** What it says about the shop's ERPNext. */
     var erpnext: Doc = mapOf("connected" to false, "here" to true)
 
+    /** The locked reports that were sent as links. */
+    val reports = mutableMapOf<String, String>()
+
     fun remove(token: String) { phones -= token }
 
     fun answer(method: String, token: String?, body: Doc): Doc {
@@ -138,6 +141,8 @@ class TestServer {
             phones += new
             return mapOf("token" to new, "phone" to "phone-${phones.size}", "shop" to "Test shop")
         }
+        if (method == "keep_report") return mapOf("id" to "report-${reports.size}", "stop" to "stop").also { reports[it.getValue("id")] = body["sealed"] as String }
+        if (method == "stop_report") return emptyMap<String, Any?>().also { reports -= body["id"] as String }
         if (token !in phones) return mapOf("error" to "removed", "message" to "This phone is no longer part of the shop")
         if ("erpnext" in method) return erpnext
         when (method) {
