@@ -242,6 +242,13 @@ class Till(private val device: Device, private val screen: Screen) {
         team = null
     }
 
+    /** Puts a copy of a report on the server, locked, and returns the link to it. Null when this phone can't lock it. */
+    suspend fun linkTo(report: Summary): ReportLink? {
+        val secret = device.newId().replace("-", "")
+        val sealed = device.seal(device.toJson(report.toDoc()), secret) ?: return null
+        return server.keepReport(sealed, secret)
+    }
+
     // Backup
 
     suspend fun backup(): String {

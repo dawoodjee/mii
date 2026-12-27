@@ -1,5 +1,6 @@
 /* What the management app has on top of the till's own styles (mii.css). */
 body { overflow: auto; }
+.manage > .toast { position: sticky; bottom: 0; margin: 0; width: 100%; max-width: none; border-radius: 0; justify-content: center; }
 #app.manage { position: static; height: auto; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; }
 .manage nav { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 8px 12px; background: var(--side); border-bottom: 1px solid var(--line); }
 .manage nav img { width: 32px; height: 32px; border-radius: 8px; margin-right: 4px; }

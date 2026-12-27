@@ -1,0 +1,354 @@
+package mii
+
+/** How much time a report covers. */
+enum class Period(val label: String) { DAY("Day"), WEEK("Week"), MONTH("Month"), ALL("All") }
+
+/** The sales since [from] and before [until]. [title] is how people say when that is, [file] is for the name of a file. */
+data class Span(val period: Period, val from: Long, val until: Long, val title: String, val file: String) {
+    operator fun contains(at: Long) = at in from..<until
+}
+
+private val MONTHS = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+private val DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+/** A date as the parts of "2026-12-25". */
+private class Day(text: String) {
+    val year = text.substring(0, 4).toInt()
+    val month = text.substring(5, 7).toInt()
+    val day = text.substring(8, 10).toInt()
+    val monthName get() = MONTHS[month - 1]
+
+    /** Days since 1 January 1970. */
+    val number: Int get() {
+        val y = if (month <= 2) year - 1 else year
+        val m = if (month <= 2) month + 9 else month - 3
+        return 365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + day - 1 - 719_468
+    }
+
+    /** Monday is 0. */
+    val weekday get() = (number + 3).mod(7)
+    val short get() = "${DAYS[weekday]} $day ${monthName.take(3)}"
+}
+
+/** Days from 1 January 1970 to a date like "2026-12-25". */
+internal fun dayNumber(date: String): Int = Day(date).number
+
+/**
+ * The day, week or month that [at] is in. Weeks start on Monday. [startOfDay] gives the first moment of the day so many
+ * days after a moment, and [date] its date as "2026-12-25", both where the phone is.
+ */
+fun spanOf(period: Period, at: Long, startOfDay: (Long, Int) -> Long, date: (Long) -> String): Span {
+    val text = date(at)
+    val day = Day(text)
+    return when (period) {
+        Period.DAY -> Span(period, startOfDay(at, 0), startOfDay(at, 1), "${DAYS[day.weekday]}, ${day.day} ${day.monthName} ${day.year}", text)
+        Period.WEEK -> {
+            val from = startOfDay(at, -day.weekday)
+            val last = startOfDay(at, 6 - day.weekday)
+            val a = Day(date(from))
+            val b = Day(date(last))
+            val start = when {
+                a.year != b.year -> "${a.day} ${a.monthName} ${a.year}"
+                a.month != b.month -> "${a.day} ${a.monthName}"
+                else -> "${a.day}"
+            }
+            Span(period, from, startOfDay(last, 1), "$start to ${b.day} ${b.monthName} ${b.year}", "${date(from)}-to-${date(last)}")
+        }
+        Period.MONTH -> {
+            val from = startOfDay(at, 1 - day.day)
+            val until = startOfDay(from, 32).let { startOfDay(it, 1 - Day(date(it)).day) }
+            Span(period, from, until, "${day.monthName} ${day.year}", text.take(7))
+        }
+        Period.ALL -> Span(period, 0, Long.MAX_VALUE, "All sales", "all-to-$text")
+    }
+}
+
+/** A part of the sales, such as those of one person or one day. [at] is the first moment of that day. */
+data class Part(val name: String, val paid: Money, val unpaid: Money, val count: Int, val at: Long = 0) {
+    val total: Money get() = paid + unpaid
+}
+
+data class ItemSold(val name: String, val qty: Int, val amount: Money)
+
+data class ShiftResult(val owner: String, val time: String, val difference: Money)
+
+/**
+ * What a report says about the sales as a whole. It has the names of the shop's own people, but no customers, notes or
+ * whole phone numbers, because it is also what a link shows to anyone who has it.
+ */
+data class Summary(
+    val shop: String,
+    val title: String,
+    val file: String,
+    /** When it was made, and by whom. */
+    val made: String,
+    val currency: String,
+    val all: Part,
+    val paidCount: Int,
+    val people: List<Part>,
+    /** Each day with sales, or each month in a long report. Empty in the report of a single day. */
+    val days: List<Part>,
+    val methods: List<Pair<String, Money>>,
+    val taxes: List<Pair<String, Money>>,
+    /** What was sold, without tax that comes on top. The one that brought in the most is first. */
+    val items: List<ItemSold>,
+    val shifts: List<ShiftResult>,
+    /** Closed unpaid at another time, and still owed. */
+    val owed: Part,
+    val open: Part,
+)
+
+private fun sumUp(name: String, sold: Sold, at: Long = 0) = Part(name, sold.paidTotal, sold.unpaidTotal, sold.all.size, at)
+
+private fun Sale.countsAt() = paidAt ?: closedAt ?: openedAt
+
+/** Enough of the number to tell two of the shop's accounts apart. */
+private fun Shop.shortLabel(sale: Sale): String {
+    val method = methods[sale.methodId] ?: return methodLabel(sale)
+    if (method.type == PayType.CASH || method.number.length <= 4) return method.label
+    return "${method.network} …${method.number.takeLast(3)}"
+}
+
+private fun clock(dateTime: (Long) -> Pair<String, String>, at: Long) = dateTime(at).let { (date, time) -> "$date ${time.take(5)}" }
+
+private fun fromTo(dateTime: (Long) -> Pair<String, String>, from: Long, to: Long): String =
+    "${clock(dateTime, from)} to ${if (dateTime(from).first == dateTime(to).first) dateTime(to).second.take(5) else clock(dateTime, to)}"
+
+fun itemsIn(sales: List<Sale>): List<ItemSold> = sales.flatMap { it.lines }.groupBy { it.code }.values
+    .map { lines -> ItemSold(lines.last().name, lines.sumOf { it.qty }, lines.sumOf { it.amount }) }
+    .sortedWith(compareBy({ -it.amount }, { it.name.lowercase() }))
+
+/** [name] is the shop's, or empty when it has none yet. */
+fun Shop.summary(span: Span, name: String, now: Stamp, dateTime: (Long) -> Pair<String, String>): Summary {
+    val sold = sold(span.from, span.until)
+    val byMonth = sold.all.isNotEmpty() && sold.all.maxOf { it.countsAt() } - sold.all.minOf { it.countsAt() } > 62 * 86_400_000L
+    fun key(sale: Sale) = dateTime(sale.countsAt()).first.take(if (byMonth) 7 else 10)
+    val days = if (span.period == Period.DAY) emptyList() else sold.all.groupBy(::key).toList().sortedByDescending { it.first }.map { (key, sales) ->
+        val day = Day(if (byMonth) "$key-01" else key)
+        sumUp(if (byMonth) "${day.monthName} ${day.year}" else day.short, Sold(sales.filter { !it.isUnpaid }, sales.filter { it.isUnpaid }), sales.minOf { it.countsAt() })
+    }
+    return Summary(
+        name, span.title, span.file, clock(dateTime, now.at) + if (now.user.isEmpty()) "" else " by ${now.user}", currency,
+        sumUp("Total", sold), sold.paid.size,
+        sold.byPerson().map { (who, part) -> sumUp(who, part) },
+        days,
+        sold.paid.groupBy { shortLabel(it) }.map { (label, list) -> label to list.sumOf { it.total } }.sortedByDescending { it.second },
+        taxesIn(sold.all).map { (tax, sum) -> tax.label + (if (tax.included) " in the total" else "") to sum },
+        itemsIn(sold.all),
+        shiftsClosed(span.from, span.until).map { ShiftResult(it.owner.ifEmpty { "No name" }, fromTo(dateTime, it.openedAt, it.closedAt!!), it.difference) },
+        sumUp("Owed", Sold(emptyList(), unpaidSales - sold.unpaid.toSet())),
+        // Open sales belong to now, not to a day that is over.
+        sumUp("Open", Sold(emptyList(), if (now.at in span) openSales else emptyList())),
+    )
+}
+
+fun countOf(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
+
+/** Names can hold the signs that WhatsApp reads as bold or italic, so they get a look-alike or go. */
+private fun plain(text: String) = text.replace('*', '×').replace('_', ' ').replace("~", "").replace("`", "")
+
+/** The report as a WhatsApp message: short enough to read in the chat, with [link] for the rest. */
+fun Summary.asText(link: String?): String = buildString {
+    fun part(title: String, lines: List<String>) {
+        if (lines.isEmpty()) return
+        append("\n\n*$title*")
+        for (line in lines) append("\n• $line")
+    }
+    append("*").append(plain(shop.ifEmpty { "Sales report" })).append("*\n")
+    if (shop.isNotEmpty()) append("Sales, ")
+    append(title)
+    append("\n\n*${formatMoney(all.total)}* from ${countOf(all.count, "sale")}")
+    if (all.unpaid > 0) append("\nPaid ${formatMoney(all.paid)}\nUnpaid ${formatMoney(all.unpaid)}")
+    part("Sales people", people.map { plain(it.name) + "  " + formatMoney(it.total) + if (it.unpaid > 0) " (${formatMoney(it.unpaid)} unpaid)" else "" })
+    part("Paid by", methods.map { (label, sum) -> "${plain(label)}  ${formatMoney(sum)}" })
+    part(if (items.size > 5) "Top 5 of ${items.size} items" else "Items", items.take(5).map { "${it.qty} × ${plain(it.name)}  ${formatMoney(it.amount)}" })
+    part("Shifts", shifts.map { "${plain(it.owner)}  ${differenceText(it.difference)}" })
+    if (owed.count > 0) append("\n\nOwed from other days: ${formatMoney(owed.total)}")
+    if (open.count > 0) append(if (owed.count > 0) "\n" else "\n\n").append("Still open: ${formatMoney(open.total)}")
+    if (link != null) append("\n\nFull report, PDF and Excel:\n$link")
+    append("\n\n_Made with Mii, the till on your phone_")
+    if (link == null) append("\nhttps://mii.bantoo.app")
+}
+
+/** The report as a PDF. With [shop] it also lists every sale, with the customers' names. */
+fun Summary.asPdf(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> Pair<String, String> = { "" to "" }): ByteArray {
+    fun moment(at: Long) = clock(dateTime, at)
+    val pdf = Pdf()
+
+    fun heading(text: String) {
+        pdf.keep(70)
+        pdf.gap(22)
+        pdf.line(text, size = 11, quiet = true)
+        pdf.gap(4)
+        pdf.rule()
+        pdf.gap(4)
+    }
+
+    fun sales(title: String, list: List<Sale>, note: (Sale) -> String) {
+        if (list.isEmpty()) return
+        fun height(sale: Sale) = 46 + sale.lines.size * 17
+        pdf.keep(minOf(700, 50 + height(list.first()))) // a heading never stands alone at the foot of a page
+        heading(title)
+        for (sale in list) {
+            pdf.keep(minOf(700, height(sale)))
+            pdf.line(shop!!.customers[sale.customerId]?.name ?: "Customer", formatMoney(sale.total), bold = true)
+            pdf.line(note(sale), size = 11, quiet = true)
+            for (l in sale.lines) pdf.line("${l.qty} x ${l.name}", formatMoney(l.amount), size = 11)
+            for ((tax, sum) in sale.taxes) if (!tax.included) pdf.line(tax.label, formatMoney(sum), size = 11)
+            pdf.gap(10)
+        }
+    }
+
+    fun parts(title: String, list: List<Part>) {
+        if (list.isEmpty()) return
+        heading(title)
+        pdf.row("", "Paid", "Unpaid", "Total", quiet = true)
+        for (p in list) pdf.row(p.name, formatMoney(p.paid), formatMoney(p.unpaid), formatMoney(p.total))
+        if (list.size > 1) pdf.row("Total", formatMoney(all.paid), formatMoney(all.unpaid), formatMoney(all.total), bold = true)
+    }
+
+    pdf.line(this.shop.ifEmpty { "Sales report" }, size = 13, bold = true)
+    pdf.line(title, size = 11, quiet = true)
+    pdf.gap(14)
+    pdf.line(formatMoney(all.total), size = 30, bold = true)
+    pdf.line(countOf(all.count, "sale"), size = 11, quiet = true)
+    pdf.gap(10)
+    pdf.line("Paid ($paidCount)", formatMoney(all.paid))
+    pdf.line("Unpaid (${all.count - paidCount})", formatMoney(all.unpaid))
+    if (owed.count > 0) pdf.line("Owed from other days (${owed.count})", formatMoney(owed.total), size = 11, quiet = true)
+    if (open.count > 0) pdf.line("Still open (${open.count})", formatMoney(open.total), size = 11, quiet = true)
+
+    parts("Sales people", people)
+    if (methods.isNotEmpty()) {
+        heading("Paid by")
+        for ((label, sum) in methods) pdf.line(label, formatMoney(sum))
+        if (methods.size > 1) pdf.line("Total", formatMoney(all.paid), bold = true)
+    }
+    parts("Days", days)
+    if (items.isNotEmpty()) {
+        heading("Items sold")
+        for (i in items) pdf.line("${i.qty} x ${i.name}", formatMoney(i.amount))
+    }
+    if (taxes.isNotEmpty()) {
+        heading("Tax in these sales")
+        for ((label, sum) in taxes) pdf.line(label, formatMoney(sum))
+    }
+    val closed = if (span == null) null else shop?.shiftsClosed(span.from, span.until)
+    if (shifts.isNotEmpty()) {
+        heading("Shifts")
+        shifts.forEachIndexed { i, s ->
+            val full = closed?.get(i)
+            pdf.keep(if (full?.note.isNullOrEmpty()) 60 else 76)
+            pdf.line(s.owner, differenceText(s.difference), bold = true)
+            pdf.line(s.time, size = 11, quiet = true)
+            if (full != null) {
+                pdf.line("Started with ${formatMoney(full.float)}, should have ${formatMoney(full.expected)}", "Has ${formatMoney(full.counted)}", size = 11)
+                if (full.note.isNotEmpty()) pdf.line(full.note, size = 11, quiet = true)
+            }
+            pdf.gap(8)
+        }
+    }
+    if (shop != null && span != null) {
+        val sold = shop.sold(span.from, span.until)
+        for ((who, part) in sold.byPerson()) {
+            sales("Sold by $who", part.all.sortedBy { it.countsAt() }) {
+                if (it.isUnpaid) "${moment(it.closedAt!!)} · Unpaid" else "${moment(it.paidAt!!)} · ${shop.methodLabel(it)}"
+            }
+            pdf.row("Sub-total", "Paid " + formatMoney(part.paidTotal), "Unpaid " + formatMoney(part.unpaidTotal), bold = true)
+        }
+        sales("Owed from other days", shop.unpaidSales - sold.unpaid.toSet()) { "Closed ${moment(it.closedAt!!)}" }
+        if (open.count > 0) sales("Still open", shop.openSales.sortedBy { it.openedAt }) { "Since ${moment(it.openedAt)}" }
+    }
+    pdf.gap(16)
+    pdf.paragraph("Made $made with Mii, the till on your phone. mii.bantoo.app")
+    pdf.paragraph("This is not a tax invoice.")
+    return pdf.bytes()
+}
+
+/** The report as an Excel workbook. With [shop] it also lists every sale and what was in it, with the customers' names. */
+fun Summary.asExcel(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> Pair<String, String> = { "" to "" }): ByteArray {
+    val book = Workbook()
+    book.sheet("Report", listOf(30, 14, 14, 14)) {
+        row(Cell.Title(this@asExcel.shop.ifEmpty { "Sales report" }))
+        row(Cell.Quiet(title))
+        row(Cell.Quiet("Amounts in $currency. Made $made with Mii, mii.bantoo.app"))
+        fun parts(title: String, list: List<Part>) {
+            if (list.isEmpty()) return
+            row()
+            head(title, "Paid", "Unpaid", "Total")
+            for (p in list) row(Cell.Text(p.name), Cell.Amount(p.paid), Cell.Amount(p.unpaid), Cell.Amount(p.total))
+        }
+        fun sums(title: String, list: List<Pair<String, Money>>) {
+            if (list.isEmpty()) return
+            row()
+            head(title, "Amount")
+            for ((label, sum) in list) row(Cell.Text(label), Cell.Amount(sum))
+        }
+        row()
+        head("Sales", "Number", "Amount")
+        row(Cell.Text("Paid"), Cell.Count(paidCount), Cell.Amount(all.paid))
+        row(Cell.Text("Unpaid"), Cell.Count(all.count - paidCount), Cell.Amount(all.unpaid))
+        row(Cell.Bold("Total"), Cell.Count(all.count), Cell.Amount(all.total, bold = true))
+        if (owed.count > 0) row(Cell.Text("Owed from other days"), Cell.Count(owed.count), Cell.Amount(owed.total))
+        if (open.count > 0) row(Cell.Text("Still open"), Cell.Count(open.count), Cell.Amount(open.total))
+        parts("Sales people", people)
+        sums("Paid by", methods)
+        sums("Tax in these sales", taxes)
+        parts("Days", days)
+        if (shifts.isNotEmpty()) {
+            row()
+            head("Shifts", "Difference", "Time")
+            for (s in shifts) row(Cell.Text(s.owner), Cell.Amount(s.difference), Cell.Text(s.time))
+        }
+    }
+    book.sheet("Items", listOf(34, 12, 14), table = true) {
+        head("Item", "Quantity", "Amount")
+        for (i in items) row(Cell.Text(i.name), Cell.Count(i.qty), Cell.Amount(i.amount))
+    }
+    if (shop != null && span != null) {
+        val sales = shop.sold(span.from, span.until).all.sortedBy { it.countsAt() }
+        fun moment(sale: Sale) = dateTime(sale.countsAt()).let { (date, time) -> Cell.Moment(date, time) }
+        fun name(sale: Sale) = Cell.Text(shop.customers[sale.customerId]?.name ?: "Customer")
+        book.sheet("Sales", listOf(18, 24, 18, 24, 14, 14), table = true) {
+            head("Time", "Customer", "Sold by", "Paid by", "Paid", "Unpaid")
+            for (s in sales) row(
+                moment(s), name(s), Cell.Text(s.owner), Cell.Text(shop.methodLabel(s)),
+                if (s.isUnpaid) Cell.Empty else Cell.Amount(s.total), if (s.isUnpaid) Cell.Amount(s.total) else Cell.Empty,
+            )
+        }
+        book.sheet("Items in each sale", listOf(18, 24, 18, 30, 10, 12, 14), table = true) {
+            head("Time", "Customer", "Sold by", "Item", "Quantity", "Price", "Amount")
+            for (s in sales) for (l in s.lines) row(moment(s), name(s), Cell.Text(s.owner), Cell.Text(l.name), Cell.Count(l.qty), Cell.Amount(l.rate), Cell.Amount(l.amount))
+        }
+    }
+    return book.bytes()
+}
+
+// What a link holds. Newer apps may add fields, and older links must keep opening, so nothing here may change its meaning.
+
+private fun Part.toDoc(): Doc = mapOf("name" to name, "paid" to paid, "unpaid" to unpaid, "count" to count)
+
+private fun pairs(list: List<Pair<String, Money>>) = list.map { (name, sum) -> mapOf("name" to name, "sum" to sum) }
+
+fun Summary.toDoc(): Doc = mapOf(
+    "shop" to shop, "title" to title, "file" to file, "made" to made, "currency" to currency, "all" to all.toDoc(), "paidCount" to paidCount,
+    "people" to people.map { it.toDoc() }, "days" to days.map { it.toDoc() }, "methods" to pairs(methods), "taxes" to pairs(taxes),
+    "items" to items.map { mapOf("name" to it.name, "qty" to it.qty, "sum" to it.amount) },
+    "shifts" to shifts.map { mapOf("name" to it.owner, "time" to it.time, "sum" to it.difference) }, "owed" to owed.toDoc(), "open" to open.toDoc(),
+)
+
+@Suppress("UNCHECKED_CAST")
+fun summaryFrom(doc: Doc): Summary {
+    fun Doc.text(field: String) = this[field] as? String ?: ""
+    fun Doc.whole(field: String) = (this[field] as? Number)?.toLong() ?: 0
+    fun Doc.part(field: String) = this[field] as? Doc ?: emptyMap()
+    fun Doc.list(field: String) = (this[field] as? List<Doc>).orEmpty()
+    fun part(d: Doc) = Part(d.text("name"), d.whole("paid"), d.whole("unpaid"), d.whole("count").toInt())
+    fun pairs(field: String) = doc.list(field).map { it.text("name") to it.whole("sum") }
+    return Summary(
+        doc.text("shop"), doc.text("title"), doc.text("file"), doc.text("made"), doc.text("currency"), part(doc.part("all")), doc.whole("paidCount").toInt(),
+        doc.list("people").map(::part), doc.list("days").map(::part), pairs("methods"), pairs("taxes"),
+        doc.list("items").map { ItemSold(it.text("name"), it.whole("qty").toInt(), it.whole("sum")) },
+        doc.list("shifts").map { ShiftResult(it.text("name"), it.text("time"), it.whole("sum")) }, part(doc.part("owed")), part(doc.part("open")),
+    )
+}

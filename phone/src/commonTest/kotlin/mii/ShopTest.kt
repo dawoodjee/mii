@@ -204,7 +204,87 @@ class ShopTest {
         assertEquals(s.sales.keys, (s.sold(0, 100).all + sold.all).map { it.id }.toSet())
         assertEquals(5, s.sold(0, 100).all.size + sold.all.size)
         val pdf = salesReport(s, "Day", 100, at(300), 200) { "2026-12-25" to "10:00:00" }.decodeToString()
-        for (part in listOf("(Total \\(4\\))", "(K110)", "(Sold by Mary)", "(Unpaid K20)", "(Owed from other days \\(1\\))")) assertContains(pdf, part)
+        for (part in listOf("(4 sales)", "(K110)", "(Sold by Mary)", "(Unpaid K20)", "(Owed from other days \\(1\\))")) assertContains(pdf, part)
+    }
+
+    @Test fun reportsCoverADayAWeekOrAMonth() {
+        // Days of 24 hours, in UTC.
+        val day = 86_400_000L
+        fun date(at: Long): String {
+            var left = (at / day).toInt()
+            var month = 0
+            fun days() = (month / 12 + 1970).let { y -> listOf(31, if (y % 4 == 0) 29 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[month % 12] }
+            while (left >= days()) { left -= days(); month++ }
+            fun two(n: Int) = n.toString().padStart(2, '0')
+            return "${month / 12 + 1970}-${two(month % 12 + 1)}-${two(left + 1)}"
+        }
+        fun span(period: Period, date: String) = spanOf(period, dayNumber(date) * day + 5, { at, days -> (at / day + days) * day }, ::date)
+        assertEquals("Fri, 25 December 2026", span(Period.DAY, "2026-12-25").title)
+        val week = span(Period.WEEK, "2026-12-27")
+        assertEquals("21 to 27 December 2026" to 7 * day, week.title to week.until - week.from)
+        assertEquals("28 December 2026 to 3 January 2027", span(Period.WEEK, "2027-01-01").title)
+        assertEquals("28 February to 5 March 2028", span(Period.WEEK, "2028-02-29").title)
+        val month = span(Period.MONTH, "2028-02-29")
+        assertEquals(listOf("February 2028", "2028-02", 29 * day), listOf(month.title, month.file, month.until - month.from))
+    }
+
+    /** Coke and Nshima for Mary, one of them unpaid, by two people on two days. */
+    private fun week(): Pair<Shop, Summary> {
+        val day = 86_400_000L
+        val s = shop.saveMethod(PayMethod("a", PayType.MOBILE, "Airtel", "Mii", "0977123456"))
+            .change("m", "COKE", 6, Stamp("1", day, "Adam *A*")).let { it.pay(it.openSale("m")!!.id, "a", day) }
+            .change("m", "NSH", 1, Stamp("2", 2 * day, "Mary")).let { it.pay(it.openSale("m")!!.id, UNPAID, 2 * day) }
+        val dates = { at: Long -> "2026-12-2${at / day}" to "10:00:00" }
+        return s to s.summary(Span(Period.WEEK, 0, 7 * day, "21 to 27 December 2026", "week"), "Mii & Co", Stamp("n", 3 * day, "Adam"), dates)
+    }
+
+    @Test fun theWhatsAppTextIsShortAndLinksToTheRest() {
+        val (_, report) = week()
+        assertEquals(
+            """
+            *Mii & Co*
+            Sales, 21 to 27 December 2026
+
+            *K135.50* from 2 sales
+            Paid K90
+            Unpaid K45.50
+
+            *Sales people*
+            • Adam ×A×  K90
+            • Mary  K45.50 (K45.50 unpaid)
+
+            *Paid by*
+            • Airtel …456  K90
+
+            *Items*
+            • 6 × Coke  K90
+            • 1 × Nshima  K45.50
+
+            Full report, PDF and Excel:
+            https://example.com/r/1#2
+
+            _Made with Mii, the till on your phone_
+            """.trimIndent(),
+            report.asText("https://example.com/r/1#2"),
+        )
+        assertTrue(report.asText(null).endsWith("https://mii.bantoo.app"))
+    }
+
+    @Test fun aLinkHoldsNoCustomersAndNoWholePhoneNumbers() {
+        val (_, report) = week()
+        val doc = report.toDoc()
+        assertEquals(report.copy(days = report.days.map { it.copy(at = 0) }), summaryFrom(doc))
+        assertTrue("0977123456" !in doc.toString())
+        assertEquals(listOf("Tue 22 Dec", "Mon 21 Dec"), report.days.map { it.name })
+        assertEquals("K135.50", formatMoney(summaryFrom(emptyMap()).copy(all = report.all).all.total))
+    }
+
+    @Test fun excelGetsRealNumbersAndEverySale() {
+        val (s, report) = week()
+        val span = Span(Period.WEEK, 0, 7 * 86_400_000L, "", "")
+        val file = report.asExcel(s, span) { "2026-12-25" to "12:00:00" }.decodeToString()
+        for (part in listOf("Mii &amp; Co", "<v>135.50</v>", "<v>46381.5</v>", "Items in each sale", "Airtel 0977123456", "xl/worksheets/sheet4.xml")) assertContains(file, part)
+        assertTrue("0977123456" !in report.asExcel().decodeToString())
     }
 
     @Test fun unpaidClosesTheSaleAndIsOwedUntilSettled() {

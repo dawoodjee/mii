@@ -2,7 +2,7 @@
 // `MII_SERVER=stand-in node scripts/serve.mjs`. The real rules are in mii/api.py.
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 
-const teams = new Map(), phones = new Map(), codes = new Map();
+const teams = new Map(), phones = new Map(), codes = new Map(), reports = new Map();
 const refuse = (error, message) => ({ error, message });
 const addPhone = (team, name) => {
   const phone = { id: randomUUID(), token: randomUUID(), name, team, seen: Date.now(), removed: false };
@@ -33,6 +33,9 @@ const open = {
     codes.delete(clean);
     return team ? addPhone(team, phone) : refuse('code', 'That code is wrong or too old. Ask for a new one.');
   },
+  keep_report: ({ sealed }) => { const id = randomBytes(6).toString('hex'), stop = randomUUID(); reports.set(id, { sealed, stop }); return { id, stop }; },
+  read_report: ({ id }) => (reports.has(id) ? { sealed: reports.get(id).sealed } : refuse('gone', 'This report is no longer here.')),
+  stop_report: ({ id, stop }) => { if (reports.get(id)?.stop === stop) reports.delete(id); return {}; },
 };
 const forPhones = {
   invite: (me) => { const code = String(randomInt(1e8)).padStart(8, '0'); codes.set(code, me.team); return { code }; },

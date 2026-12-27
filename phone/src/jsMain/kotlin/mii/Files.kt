@@ -86,8 +86,53 @@ suspend fun sendText(name: String, text: String): Boolean {
     }
 }
 
-/** Opens the share sheet where there is one (phones), otherwise downloads the file. False if the person closed the share sheet. */
-suspend fun saveFile(name: String, type: String, content: Any): Boolean {
+const val EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+/**
+ * Sends a message with the phone's share sheet, or with WhatsApp in the browser where there is none. False when the
+ * browser wants another tap first, because too much time went by since the last one.
+ */
+suspend fun sendMessage(text: String): Boolean {
+    val nav = window.navigator.asDynamic()
+    if (nav.share == undefined) return window.open("https://wa.me/?text=" + js("encodeURIComponent(text)") as String, "_blank") != null
+    val share: dynamic = js("({})")
+    share.text = text
+    return try {
+        (nav.share(share) as Promise<Any?>).await()
+        true
+    } catch (e: Throwable) {
+        e.asDynamic().name != "NotAllowedError"
+    }
+}
+
+private suspend fun keyFrom(secret: String): dynamic {
+    val hash = (crypto.subtle.digest("SHA-256", js("new TextEncoder()").encode(secret)) as Promise<dynamic>).await()
+    return (crypto.subtle.importKey("raw", hash, "AES-GCM", false, arrayOf("encrypt", "decrypt")) as Promise<dynamic>).await()
+}
+
+/** See [Device.seal]. */
+suspend fun seal(text: String, secret: String): String {
+    val start = crypto.getRandomValues(js("new Uint8Array(12)"))
+    val how: dynamic = js("({ name: 'AES-GCM' })")
+    how.iv = start
+    val locked = (crypto.subtle.encrypt(how, keyFrom(secret), js("new TextEncoder()").encode(text)) as Promise<dynamic>).await()
+    return js("btoa(Array.from(start).concat(Array.from(new Uint8Array(locked))).map(function (b) { return String.fromCharCode(b) }).join(''))") as String
+}
+
+/** Opens what [seal] locked. Fails when the secret is not the right one, or when something was changed. */
+suspend fun unseal(sealed: String, secret: String): String {
+    val bytes: dynamic = js("Uint8Array.from(atob(sealed), function (c) { return c.charCodeAt(0) })")
+    val how: dynamic = js("({ name: 'AES-GCM' })")
+    how.iv = bytes.slice(0, 12)
+    val open = (crypto.subtle.decrypt(how, keyFrom(secret), bytes.slice(12)) as Promise<dynamic>).await()
+    return js("new TextDecoder()").decode(open) as String
+}
+
+/**
+ * Opens the share sheet where there is one that takes the file (phones), otherwise downloads it, and then calls
+ * [downloaded]. False if the person closed the share sheet.
+ */
+suspend fun saveFile(name: String, type: String, content: Any, downloaded: () -> Unit = {}): Boolean {
     val file: dynamic = js("new File([content], name, { type: type })")
     val share: dynamic = js("({ files: [file] })")
     val nav = window.navigator.asDynamic()
@@ -106,5 +151,6 @@ suspend fun saveFile(name: String, type: String, content: Any): Boolean {
     a.download = name
     a.click()
     window.setTimeout({ js("URL.revokeObjectURL(url)") }, 10_000)
+    downloaded()
     return true
 }

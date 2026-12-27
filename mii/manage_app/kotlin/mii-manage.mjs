@@ -1019,10 +1019,23 @@ function toast(text) {
     tmp0_safe_receiver.remove();
   }
   window.clearTimeout(get_toastTimer());
-  var tmp = ensureNotNull(document.body);
-  var e = el(tmp, 'div', 'toast', VOID, toast$lambda(text));
+  var tmp1_safe_receiver = document.querySelector('.sheet');
+  var tmp;
+  if (tmp1_safe_receiver == null) {
+    tmp = null;
+  } else {
+    // Inline function 'kotlin.let' call
+    // Inline function 'kotlin.also' call
+    var this_0 = el(tmp1_safe_receiver, 'div', 'toast');
+    tmp1_safe_receiver.prepend(this_0);
+    tmp = this_0;
+  }
+  var tmp2_elvis_lhs = tmp;
+  var e = tmp2_elvis_lhs == null ? el(get_root(), 'div', 'toast') : tmp2_elvis_lhs;
+  e.setAttribute('role', 'status');
+  el(e, 'span', VOID, text);
   var tmp_0 = window;
-  set_toastTimer(tmp_0.setTimeout(toast$lambda_0(e), 4000));
+  set_toastTimer(tmp_0.setTimeout(toast$lambda(e), 4000));
 }
 function sheet(title, build) {
   _init_properties_Manage_kt__x3f8ed();
@@ -1729,20 +1742,20 @@ function load$slambda_0($get, $mine, $place, resultContinuation) {
     return i.qa($completion);
   }, 0);
 }
-function toast$lambda($text) {
-  return function ($this$el) {
-    $this$el.setAttribute('role', 'status');
-    el($this$el, 'span', VOID, $text);
-    return Unit_instance;
-  };
-}
-function toast$lambda_0($e) {
+function toast$lambda($e) {
   return function () {
     $e.remove();
     return Unit_instance;
   };
 }
 function invoke$close(shade, before) {
+  var tmp0_safe_receiver = shade.querySelector('.toast');
+  if (tmp0_safe_receiver == null)
+    null;
+  else {
+    // Inline function 'kotlin.let' call
+    get_root().append(tmp0_safe_receiver);
+  }
   shade.remove();
   if (before == null)
     null;

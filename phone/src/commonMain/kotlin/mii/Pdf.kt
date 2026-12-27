@@ -104,7 +104,7 @@ class Pdf {
     }
 
     companion object {
-        private val special = mapOf('–' to 0x96, '—' to 0x97, '‘' to 0x91, '’' to 0x92, '“' to 0x93, '”' to 0x94, '•' to 0x95, '€' to 0x80)
+        private val special = mapOf('–' to 0x96, '—' to 0x97, '‘' to 0x91, '’' to 0x92, '“' to 0x93, '”' to 0x94, '•' to 0x95, '€' to 0x80, '…' to 0x85)
 
         private fun encode(text: String) = text.map { c ->
             special[c]?.toChar() ?: if (c.code in 32..126 || c.code in 160..255) c else '?'
@@ -151,102 +151,12 @@ fun receipt(shop: Shop, sale: Sale, dateTime: (Long) -> Pair<String, String>): B
     for ((tax, sum) in inside) pdf.line("${tax.label} in the total", formatMoney(sum), size = 11, quiet = true)
     pdf.line(if (sale.isUnpaid) "Not paid yet" else "Paid by ${shop.receiptLabel(sale)}")
     pdf.gap(10)
-    pdf.paragraph("Made with Mii POS. This is not a tax invoice.")
+    pdf.paragraph("Made with Mii, the till on your phone. This is not a tax invoice.")
     return pdf.bytes()
 }
 
-/** Every sale paid since [from] and before [until], for keeping or sending. [dateTime] gives a time as "2026-12-25" and "10:00:00". */
+/** Every sale since [from] and before [until], for keeping or sending. [dateTime] gives a time as "2026-12-25" and "10:00:00". */
 fun salesReport(shop: Shop, period: String, from: Long, now: Stamp, until: Long = Long.MAX_VALUE, dateTime: (Long) -> Pair<String, String>): ByteArray {
-    fun moment(at: Long) = dateTime(at).let { (date, time) -> "$date ${time.take(5)}" }
-    fun name(sale: Sale) = shop.customers[sale.customerId]?.name ?: "Customer"
-    val sold = shop.sold(from, until)
-    val paid = sold.paid
-    val earlier = shop.unpaidSales - sold.unpaid.toSet()
-    val open = shop.openSales.sortedBy { it.openedAt }
-    val pdf = Pdf()
-
-    fun heading(text: String) {
-        pdf.keep(70)
-        pdf.gap(14)
-        pdf.line(text, size = 15, bold = true)
-        pdf.gap(5)
-        pdf.rule()
-        pdf.gap(3)
-    }
-
-    fun sales(title: String, list: List<Sale>, note: (Sale) -> String) {
-        if (list.isEmpty()) return
-        fun height(sale: Sale) = 46 + sale.lines.size * 17
-        pdf.keep(minOf(700, 50 + height(list.first()))) // a heading never stands alone at the foot of a page
-        heading(title)
-        for (sale in list) {
-            pdf.keep(minOf(700, height(sale)))
-            pdf.line(name(sale), formatMoney(sale.total), bold = true)
-            pdf.line(note(sale), size = 11, quiet = true)
-            for (l in sale.lines) pdf.line("${l.qty} x ${l.name}", formatMoney(l.amount), size = 11)
-            for ((tax, sum) in sale.taxes) if (!tax.included) pdf.line(tax.label, formatMoney(sum), size = 11)
-            pdf.gap(8)
-        }
-    }
-
-    pdf.line("Sales report", size = 22, bold = true)
-    pdf.line(period, size = 13)
-    pdf.line("Made ${moment(now.at)}" + if (now.user.isEmpty()) "" else " by ${now.user}", size = 11, quiet = true)
-    pdf.gap(10)
-    pdf.line("Paid (${paid.size})", formatMoney(sold.paidTotal))
-    pdf.line("Unpaid (${sold.unpaid.size})", formatMoney(sold.unpaidTotal))
-    pdf.line("Total (${sold.all.size})", formatMoney(sold.total), size = 17, bold = true)
-    pdf.gap(4)
-    if (earlier.isNotEmpty()) pdf.line("Owed from other days (${earlier.size})", formatMoney(earlier.sumOf { it.total }), size = 11, quiet = true)
-    if (open.isNotEmpty()) pdf.line("Still open (${open.size})", formatMoney(open.sumOf { it.total }), size = 11, quiet = true)
-
-    if (sold.all.isNotEmpty()) {
-        heading("Sales people")
-        pdf.row("", "Paid", "Unpaid", "Total", quiet = true)
-        for ((who, part) in sold.byPerson()) pdf.row(who, formatMoney(part.paidTotal), formatMoney(part.unpaidTotal), formatMoney(part.total))
-        pdf.row("Total", formatMoney(sold.paidTotal), formatMoney(sold.unpaidTotal), formatMoney(sold.total), bold = true)
-    }
-
-    if (paid.isNotEmpty()) {
-        heading("Paid by")
-        for ((label, sum) in shop.paidByMethod(paid)) pdf.line(label, formatMoney(sum))
-        pdf.line("Total", formatMoney(sold.paidTotal), bold = true)
-    }
-    val taxes = taxesIn(sold.all)
-    if (taxes.isNotEmpty()) {
-        heading("Tax in these sales")
-        for ((tax, sum) in taxes) pdf.line(tax.label, formatMoney(sum))
-    }
-    val shifts = shop.shiftsClosed(from, until)
-    if (shifts.isNotEmpty()) {
-        heading("Shifts")
-        for (s in shifts) {
-            pdf.keep(if (s.note.isEmpty()) 60 else 76)
-            pdf.line(s.owner.ifEmpty { "No name" }, differenceText(s.difference), bold = true)
-            pdf.line("${moment(s.openedAt)} to ${moment(s.closedAt!!)}", size = 11, quiet = true)
-            pdf.line("Started with ${formatMoney(s.float)}, should have ${formatMoney(s.expected)}", "Has ${formatMoney(s.counted)}", size = 11)
-            if (s.note.isNotEmpty()) pdf.line(s.note, size = 11, quiet = true)
-            pdf.gap(8)
-        }
-    }
-    val closed = shop.closedSince(from, until)
-    if (closed.isNotEmpty()) {
-        heading("Items sold")
-        closed.flatMap { it.lines }.groupBy { it.code }.values
-            .map { lines -> Triple(lines.first().name, lines.sumOf { it.qty }, lines.sumOf { it.amount }) }
-            .sortedByDescending { it.third }
-            .forEach { (item, qty, amount) -> pdf.line("$qty x $item", formatMoney(amount)) }
-        for ((tax, sum) in taxesIn(closed)) if (!tax.included) pdf.line(tax.label, formatMoney(sum))
-    }
-    for ((who, part) in sold.byPerson()) {
-        sales("Sold by $who", part.all.sortedBy { it.paidAt ?: it.closedAt }) {
-            if (it.isUnpaid) "${moment(it.closedAt!!)} · Unpaid" else "${moment(it.paidAt!!)} · ${shop.methodLabel(it)}"
-        }
-        pdf.row("Sub-total", "Paid " + formatMoney(part.paidTotal), "Unpaid " + formatMoney(part.unpaidTotal), bold = true)
-    }
-    sales("Owed from other days", earlier) { "Closed ${moment(it.closedAt!!)}" }
-    sales("Still open", open) { "Since ${moment(it.openedAt)}" }
-    pdf.gap(10)
-    pdf.paragraph("Made with Mii POS. This is not a tax invoice.")
-    return pdf.bytes()
+    val span = Span(Period.ALL, from, until, period, period)
+    return shop.summary(span, "", now, dateTime).copy(days = emptyList()).asPdf(shop, span, dateTime)
 }

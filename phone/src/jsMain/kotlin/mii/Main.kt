@@ -91,7 +91,7 @@ private fun followKeyboard() {
     fit()
 }
 
-fun main() = launch(::fatal) {
+fun openTill() = launch(::fatal) {
     followKeyboard()
     watchFingers()
     watchClock()
@@ -135,17 +135,36 @@ private fun fatal(e: Throwable) {
     }
 }
 
-private fun clearToast() = document.querySelector(".toast")?.remove()
+private var toast: HTMLElement? = null
+
+private fun clearToast() {
+    window.clearTimeout(toastTimer)
+    toast?.remove()
+    toast = null
+}
 
 private fun toast(text: String, action: String? = null, run: () -> Unit = {}) {
-    document.querySelector(".toast")?.remove()
-    window.clearTimeout(toastTimer)
-    val e = document.body!!.el("div", "toast") {
+    clearToast()
+    toast = (document.createElement("div") as HTMLElement).apply {
+        className = "toast"
         setAttribute("role", "status")
         el("span", text = text)
-        if (action != null) button(action, "link") { document.querySelector(".toast")?.remove(); run() }
+        if (action != null) button(action, "link") { clearToast(); run() }
     }
-    toastTimer = window.setTimeout({ e.remove() }, if (action != null) 8000 else 3500)
+    placeToast()
+    toastTimer = window.setTimeout({ clearToast() }, if (action != null) 8000 else 3500)
+}
+
+/** Gives the message a row of its own, so that it never covers anything: above an open panel, the cart or the tabs. */
+private fun placeToast() {
+    val e = toast ?: return
+    val sheet = document.querySelector(".sheet")
+    val cart = root.querySelector(".cart")
+    when {
+        sheet != null -> sheet.prepend(e)
+        cart != null -> cart.before(e)
+        else -> root.querySelector(".tabs")?.before(e) ?: root.append(e)
+    }
 }
 
 private var stale = false
@@ -224,7 +243,10 @@ private fun render() {
     for (i in 0 until old.length) (old.item(i) as HTMLElement).let { scroll[it.dataset["scroll"]!!] = it.scrollLeft to it.scrollTop }
     document.querySelector(".sheet")?.remove()
     root.textContent = ""
-    if (user == null) return if (users.isEmpty()) firstUser() else lock()
+    if (user == null) {
+        if (users.isEmpty()) firstUser() else lock()
+        return placeToast()
+    }
     when (tab) {
         Tab.Sell -> sell()
         Tab.Items -> items()
@@ -241,6 +263,7 @@ private fun render() {
         it.scrollLeft = at.first
         it.scrollTop = at.second
     }
+    placeToast()
     if (rules.plan.ask) window.setTimeout({ askForPlan() }, 300) // whatever opens right after this comes first
 }
 
@@ -255,6 +278,7 @@ private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit)
         val shade = this
         fun close() {
             shade.remove()
+            placeToast()
             if (stale) refresh()
         }
         onclick = { if (it.target == shade) close() }
@@ -269,6 +293,7 @@ private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit)
             build(::close)
         }
     }
+    placeToast()
 }
 
 private fun Element.submit(text: String, action: suspend () -> Unit) =
@@ -307,24 +332,38 @@ private fun firstUser() {
     }
 }
 
-private var lockName: String? = null
+/** Who signed in last on this phone. They most likely come back, so the PIN screen starts with them. */
+private var lastUser: String?
+    get() = window.localStorage["mii-last-user"]
+    set(id) = window.localStorage.setItem("mii-last-user", id ?: "")
 
 private fun lock() {
-    val who = users.firstOrNull { it.id == lockName } ?: users.singleOrNull()
-    var pin = ""
+    val who = users.firstOrNull { it.id == lastUser } ?: users.first()
     root.el("main", "center") {
-        el("h1", text = "Mii POS")
-        el("div", "pills wrap") {
-            for (u in users) button(u.name, if (u == who) "pill on" else "pill") { lockName = u.id; render() }
-        }
-        if (who == null) return@el
+        el("img", "logo") { setAttribute("src", "/pos/mii-moss.webp"); setAttribute("alt", "Mii POS") }
+        el("h1", text = who.name)
+        // "Wrong PIN" takes its place, so that no key moves or is covered.
+        val say = el("p", "note", "Enter your PIN") { setAttribute("role", "status") }
         keypad("PIN") { entered, pad ->
             if (entered.length == 4) act {
                 val right = till.signIn(who, entered)
-                if (!right) { toast("Wrong PIN"); pad.clear() }
-                render()
-                if (right) offerSafety()
-            }
+                if (right) { lastUser = who.id; render(); offerSafety() } else {
+                    pad.clear()
+                    say.textContent = "Wrong PIN. Try again."
+                    say.className = "wrong"
+                }
+            } else if (entered.length == 1) { say.textContent = "Enter your PIN"; say.className = "note" }
+        }
+        button("Switch user", "link") { switchUser(who) }
+    }
+}
+
+private fun switchUser(now: User) = sheet("Who is selling?") { close ->
+    if (users.size == 1) return@sheet el("p", "note", "Only ${now.name} uses this phone. To add someone, sign in and open More.").let {}
+    el("div", "list") {
+        for (u in users.sortedBy { it.name.lowercase() }) button("", "item") { lastUser = u.id; close(); render() }.apply {
+            el("b", "name", u.name)
+            if (u == now) setAttribute("aria-current", "true")
         }
     }
 }
@@ -415,9 +454,11 @@ private fun sell() {
             button("", if (qty > 0) "tile on" else "tile") { if (Date.now() > quietUntil) tap(item.code, 1) }.apply {
                 if (item.image.isNotEmpty()) el("img") { setAttribute("src", item.image); setAttribute("alt", "") }
                 el("b", text = item.name)
-                el("span", text = formatMoney(item.price))
+                el("span", "cost") {
+                    el("span", text = formatMoney(item.price))
+                    if (qty > 0) el("em", text = "$qty")
+                }
                 if (!rules.stock || item.code in counted) el("small", text = left(balances.getValue(item.code)))
-                if (qty > 0) el("em", text = "$qty")
             }
         }
         el("div", if (shown == null) "grid few" else if (asList) "grid rows" else "grid") {
@@ -890,24 +931,44 @@ private fun items(n: Int) = if (n == 1) "1 item" else "$n items"
 
 private fun sales(n: Int) = if (n == 1) "1 sale" else "$n sales"
 
-/** The day the report shows, as its first moment. Null is today, also after midnight passes. */
+/** The day the report shows, or one in its week or month, as its first moment. Null is today, also after midnight passes. */
 private var reportDay: Long? = null
+private var reportPeriod = Period.DAY
+private var allItems = false
 
-private fun dayName(at: Long) = Date(at.toDouble()).toLocaleDateString("en-GB", dateLocaleOptions { weekday = "short"; day = "numeric"; month = "long"; year = "numeric" })
+private fun spanAt(period: Period, at: Long) = spanOf(period, at, ::startOfDay) { localDateTime(it).first }
 
 private fun report() {
     val today = startOfToday()
-    val day = reportDay ?: today
-    val isToday = day == today
+    val span = spanAt(reportPeriod, reportDay ?: today)
+    val oneDay = span.period == Period.DAY
+    val isToday = oneDay && today in span
+    val report = shop.summary(span, team?.shop ?: "", stamp(), ::localDateTime)
     header("Report") {
-        button("PDF", "pill", "PDF sales report") { pdfReport() }
+        button("Share", "pill", "Share this report") { shareReport(span) }
     }
     page("report") {
-        el("div", "row days") {
-            button("‹", "pill", "Day before") { reportDay = startOfDay(day, -1); render() }
-            el("span", text = if (isToday) "Today, ${dayName(day)}" else dayName(day))
-            button("›", "pill", "Day after") { reportDay = startOfDay(day, 1).takeIf { it < today }; render() }.apply {
-                if (isToday) setAttribute("disabled", "")
+        classList.add("report")
+        el("div", "periods") {
+            setAttribute("role", "group")
+            setAttribute("aria-label", "Period")
+            for (p in Period.entries) button(p.label, if (p == span.period) "on" else "") {
+                // From a week to a day: the last one of it that is not in the future.
+                reportDay = reportDay?.let { minOf(it, today) }.takeIf { it != today }
+                reportPeriod = p
+                render()
+            }.setAttribute("aria-pressed", "${p == span.period}")
+        }
+        if (span.period != Period.ALL) el("div", "row days") {
+            val what = span.period.label
+            fun go(at: Long) { reportDay = at.takeIf { it < today && today !in spanAt(span.period, it) }; render() }
+            button("‹", "pill", "$what before") { go(startOfDay(span.from, -1)) }
+            el("span") {
+                if (isToday) el("b", text = "Today")
+                el(if (isToday) "small" else "b", text = span.title)
+            }
+            button("›", "pill", "$what after") { go(span.until) }.apply {
+                if (today in span) setAttribute("disabled", "")
             }
         }
         if (isToday && shop.needsBackup(lastBackup, today, sync::hasSale)) el("div", "row remind") {
@@ -919,63 +980,31 @@ private fun report() {
             el("span", text = "Your shift since ${shiftTime(mine.openedAt)}")
             button("Close shift", "pill") { closeShift(mine) }
         }
-        val sold = shop.sold(day, startOfDay(day, 1))
-        val open = shop.openSales
-        val earlier = if (isToday) shop.unpaidSales - sold.unpaid.toSet() else emptyList()
-        // Amounts too long for three columns: Total goes below Paid and Unpaid, and names above their amounts.
-        val wide = listOf(sold.paidTotal, sold.unpaidTotal, sold.total, earlier.sumOf { it.total }).any { formatMoney(it).length > 9 }
-        el("div", if (wide) "cards wide" else "cards") {
-            for ((title, list) in listOf("Paid" to sold.paid, "Unpaid" to sold.unpaid, "Total" to sold.all)) el("div") {
-                el("small", text = title)
-                el("strong", text = formatMoney(list.sumOf { it.total }))
-                el("small", text = sales(list.size))
-            }
-        }
-        if (isToday && open.isNotEmpty()) el("p", "note", "Still open: ${sales(open.size)}, ${formatMoney(open.sumOf { it.total })}, not counted.")
+        summary(report, allItems, { allItems = !allItems; render() }) { part -> reportDay = startOfDay(part.at).takeIf { it < today }; reportPeriod = if (report.isByMonth) Period.MONTH else Period.DAY; render() }
+        shiftList(span, isToday, mine)
+        if (!oneDay) return@page
+        val sold = shop.sold(span.from, span.until)
         val people = sold.byPerson()
-        if (people.isNotEmpty()) {
-            el("h2", text = "Sales people")
-            el("table") {
-                el("tr") { for (h in listOf("", "Paid", "Unpaid", "Total")) el("th", text = h) }
-                fun line(name: String, part: Sold) = if (!wide) amounts(name, part.paidTotal, part.unpaidTotal, part.total) else {
-                    el("tr", "who") { el("th", text = name).setAttribute("colspan", "4") }
-                    amounts("", part.paidTotal, part.unpaidTotal, part.total)
-                }
-                for ((who, part) in people) line(who, part)
-                if (people.size > 1) line("Total", sold).className = "sum"
-            }
-        }
-        if (sold.paid.isNotEmpty()) {
-            val methods = shop.paidByMethod(sold.paid)
-            el("h2", text = "Paid by")
-            el("table") {
-                for ((label, sum) in methods) amounts(label, sum)
-                if (methods.size > 1) amounts("Total", sold.paidTotal).className = "sum"
-            }
-        }
-        val taxes = taxesIn(sold.all)
-        if (taxes.isNotEmpty()) {
-            el("h2", text = "Tax in these sales")
-            el("table") { for ((tax, sum) in taxes) amounts(tax.label, sum) }
-        }
-        shiftList(day, isToday, mine)
         if (people.isNotEmpty()) {
             el("h2", text = "Sales")
             el("table", "sales") {
-                el("tr") { for (h in listOf("", "Paid", "Unpaid")) el("th", text = h) }
+                val split = sold.unpaid.isNotEmpty()
+                if (split) el("tr") { for (h in listOf("", "Paid", "Unpaid")) el("th", text = h) }
                 for ((who, part) in people) {
                     if (people.size > 1) el("tr", "who") { el("th", text = who).setAttribute("colspan", "3") }
-                    for (s in part.all.sortedByDescending { it.paidAt ?: it.closedAt }) soldRow(s)
-                    amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal).className = "sum"
+                    for (s in part.all.sortedByDescending { it.paidAt ?: it.closedAt }) soldRow(s, split)
+                    if (split) amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal).className = "sum"
+                    else if (people.size > 1) amounts("Sub-total", part.total).className = "sum"
                 }
             }
             el("p", "note", "Tap a sale to correct it, send a receipt or mark it paid.")
         }
+        val earlier = if (isToday) shop.unpaidSales - sold.unpaid.toSet() else emptyList()
         if (earlier.isNotEmpty()) {
             el("h2", text = "Owed from earlier days")
             el("table", "sales") {
-                for (s in earlier) soldRow(s, localDateTime(s.closedAt!!).first)
-                amounts("Total", 0, earlier.sumOf { it.total }).className = "sum"
+                for (s in earlier) soldRow(s, false, localDateTime(s.closedAt!!).first)
+                amounts("Total", earlier.sumOf { it.total }).className = "sum"
             }
         }
         if (isToday) {
@@ -995,9 +1024,9 @@ private fun report() {
 
 private fun shiftTime(at: Long) = localDateTime(at).let { (date, time) -> if (at >= startOfToday()) time.take(5) else "$date ${time.take(5)}" }
 
-/** The shifts closed on this day, and today also the ones that are open. Without any, only an offer to start one. */
-private fun Element.shiftList(day: Long, isToday: Boolean, mine: Shift?) {
-    val closed = shop.shiftsClosed(day, startOfDay(day, 1))
+/** The shifts closed in this time, and today also the ones that are open. Without any, only an offer to start one. */
+private fun Element.shiftList(span: Span, isToday: Boolean, mine: Shift?) {
+    val closed = shop.shiftsClosed(span.from, span.until)
     val open = if (isToday) shop.shifts.values.filter { it.isOpen }.sortedBy { it.openedAt } else emptyList()
     if (closed.isEmpty() && !isToday) return
     el("h2", text = "Shifts")
@@ -1075,21 +1104,16 @@ private fun shiftDetails(s: Shift) = sheet(s.owner.ifEmpty { "Shift" }) { close 
     }
 }
 
-private fun Element.amounts(name: String, vararg sums: Money) = el("tr") {
-    el("td", text = name)
-    for (sum in sums) el("td", text = if (sum == 0L) "–" else formatMoney(sum))
-}
-
-/** A sale with its amount under Paid or under Unpaid. */
-private fun Element.soldRow(s: Sale, time: String = localDateTime(s.paidAt ?: s.closedAt!!).second.take(5)) = el("tr") {
+/** A sale with its amount, in [split] under Paid or under Unpaid. */
+private fun Element.soldRow(s: Sale, split: Boolean, time: String = localDateTime(s.paidAt ?: s.closedAt!!).second.take(5)) = el("tr") {
     el("td") {
         button("", "sale") { if (s.isUnpaid) settle(s) else saleDetails(s) }.apply {
             el("b", text = shop.customers[s.customerId]?.name ?: "")
             el("small", text = listOf(time, if (s.isUnpaid) "" else shop.methodLabel(s), s.lines.joinToString { "${it.qty} ${it.name}" }).filter { it.isNotEmpty() }.joinToString(" · "))
         }
     }
-    el("td", text = if (s.isUnpaid) "" else formatMoney(s.total))
-    el("td", text = if (s.isUnpaid) formatMoney(s.total) else "")
+    if (split) for (here in listOf(!s.isUnpaid, s.isUnpaid)) el("td", text = if (here) formatMoney(s.total) else "")
+    else el("td", text = formatMoney(s.total))
 }
 
 private fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerId]?.name ?: "Sale") { close ->
@@ -1517,27 +1541,55 @@ private fun cutOff(team: Team, phone: TeamPhone) = sheet(phone.name) { close ->
     submit("Remove ${phone.name}") { server.removePhone(team, phone.id); close(); render() }
 }
 
-/** Works at any time and with no internet. On a phone it opens the share sheet, where WhatsApp is one of the choices. */
-private fun pdfReport() = sheet("Sales report") { close ->
-    el("p", "note", "A PDF to keep or send.")
-    val today = startOfToday()
-    val shown = reportDay
-    val choices = listOf("Today" to today, "Last 7 days" to startOfDay(today, -6), "All sales" to 0L)
-    for ((label, from) in if (shown == null) choices else listOf(dayName(shown) to shown) + choices) button(label, "pill wide") {
-        act {
-            note("pdf")
-            val now = stamp()
-            val date = localDateTime(now.at).first
-            val period = when (from) {
-                today -> date
-                shown -> localDateTime(from).first
-                0L -> "All sales up to $date"
-                else -> "${localDateTime(from).first} to $date"
+/** The links to reports that this phone sent and that still work, each as "id stop time". */
+private var sentLinks: List<List<String>>
+    get() = (window.localStorage["mii-links"] ?: "").lines().map { it.split(" ") }.filter { it.size == 3 && Date.now() - it[2].toDouble() < REPORT_DAYS * 86_400_000.0 }
+    set(links) = window.localStorage.setItem("mii-links", links.joinToString("\n") { it.joinToString(" ") })
+
+/** Shares what the page shows. All but the link works without internet. On a phone it opens the share sheet, where WhatsApp is one of the choices. */
+private fun shareReport(span: Span): Unit = sheet("Share report") { close ->
+    val now = stamp()
+    val report = shop.summary(span, team?.shop ?: "", now, ::localDateTime)
+    el("p", "note", span.title)
+    val link = check("Add a link to the full report", "Opens without Mii for $REPORT_DAYS days, for anyone who has it. Shows no customers.", window.localStorage["mii-link"] != "0")
+    fun Element.choice(title: String, about: String, action: suspend () -> Unit) = button("", "item") { act(action) }.apply {
+        el("span", "name") { el("b", text = title); el("small", text = about) }
+        el("span", "go", "›")
+    }
+    el("div", "list") {
+        choice("WhatsApp message", "Totals, sales people and top items") {
+            window.localStorage["mii-link"] = if (link.checked) "1" else "0"
+            note("text")
+            var why: String? = null
+            val made = if (!link.checked) null else try {
+                till.linkTo(report)
+            } catch (e: Refused) {
+                why = "Without the link: ${e.message}"
+                null
             }
+            if (made != null) sentLinks = sentLinks + listOf(listOf(made.id, made.stop, "${now.at}"))
+            val text = report.asText(made?.let { window.location.origin + it.path })
             close()
-            val name = if (from == shown) "sales-$period.pdf" else "sales-$date-${label.lowercase().replace(' ', '-')}.pdf"
-            val until = if (from == shown) startOfDay(from, 1) else Long.MAX_VALUE
-            saveFile(name, "application/pdf", salesReport(shop, period, from, now, until, ::localDateTime))
+            why?.let { toast(it) }
+            if (!sendMessage(text)) sheet("Message is ready") { done -> submit("Send") { sendMessage(text); done() } }
+        }
+        choice("PDF", "Every sale, to read or print") {
+            note("pdf")
+            close()
+            saveFile("sales-${span.file}.pdf", "application/pdf", report.asPdf(shop, span, ::localDateTime)) { toast("PDF saved in your downloads") }
+        }
+        choice("Excel", "Every sale, to sort and add up") {
+            note("excel")
+            close()
+            saveFile("sales-${span.file}.xlsx", EXCEL, report.asExcel(shop, span, ::localDateTime)) { toast("Excel file saved in your downloads") }
+        }
+    }
+    val sent = sentLinks
+    if (sent.isNotEmpty()) button("Stop ${countOf(sent.size, "link")} sent from this phone", "link") {
+        act {
+            for (one in sent) { server.stopReport(one[0], one[1]); sentLinks = sentLinks - listOf(one) }
+            close()
+            toast("Those links no longer open")
         }
     }
 }

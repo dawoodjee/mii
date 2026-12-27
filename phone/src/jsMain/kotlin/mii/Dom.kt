@@ -32,3 +32,14 @@ fun Element.field(label: String, value: String = "", mode: String = "text", hint
     }
     return input
 }
+
+fun Element.check(label: String, about: String, on: Boolean): HTMLInputElement {
+    lateinit var input: HTMLInputElement
+    el("label", "check") {
+        input = el("input") as HTMLInputElement
+        input.type = "checkbox"
+        input.checked = on
+        el("span", "name") { el("b", text = label); el("small", text = about) }
+    }
+    return input
+}

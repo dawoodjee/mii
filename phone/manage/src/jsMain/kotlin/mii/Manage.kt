@@ -76,7 +76,11 @@ private fun load(place: Element, get: suspend () -> (Element.() -> Unit)) {
 private fun toast(text: String) {
     document.querySelector(".toast")?.remove()
     window.clearTimeout(toastTimer)
-    val e = document.body!!.el("div", "toast") { setAttribute("role", "status"); el("span", text = text) }
+    val e = document.querySelector(".sheet")?.let { sheet ->
+        sheet.el("div", "toast").also { sheet.prepend(it) }
+    } ?: root.el("div", "toast")
+    e.setAttribute("role", "status")
+    e.el("span", text = text)
     toastTimer = window.setTimeout({ e.remove() }, 4000)
 }
 
@@ -86,7 +90,11 @@ private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit)
     val before = document.activeElement as? HTMLElement
     document.body!!.el("div", "sheet") {
         val shade = this
-        fun close() { shade.remove(); before?.focus() }
+        fun close() {
+            shade.querySelector(".toast")?.let { root.append(it) }
+            shade.remove()
+            before?.focus()
+        }
         onclick = { if (it.target == shade) close() }
         onkeydown = { if (it.key == "Escape") close() }
         el("form", "panel") {

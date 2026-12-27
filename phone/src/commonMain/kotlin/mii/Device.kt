@@ -26,6 +26,12 @@ interface Device {
     /** PBKDF2 with SHA-256 and 200,000 rounds, 256 bits as hex. The same everywhere, so that a stored PIN stays valid. */
     suspend fun hashPin(pin: String, salt: String): String
 
+    /**
+     * Locks [text] with AES-256-GCM. The key is the SHA-256 of [secret], which is only ever used once. The result is the
+     * 12 bytes that GCM starts from, followed by what it wrote and its tag, as base64. Null where this can't be done yet.
+     */
+    suspend fun seal(text: String, secret: String): String? = null
+
     /** Runs the statements as one transaction and returns the rows of each. Nothing may be lost once this has returned. */
     suspend fun sql(statements: List<Sql>): List<List<List<Any?>>>
 
