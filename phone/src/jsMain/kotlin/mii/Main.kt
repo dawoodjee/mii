@@ -598,7 +598,7 @@ private fun askMethod(
     fun changeFor(m: PayMethod): Money? {
         if (m.type != PayType.CASH || received == null || received.value.isBlank()) return 0
         val given = parseMoney(received.value)
-        if (given == null) toast("Enter the cash received") else if (given < sale.total) toast("${formatMoney(sale.total - given)} short")
+        if (given == null) toast("Enter the cash received, like 25.50") else if (given < sale.total) toast("${formatMoney(sale.total - given)} short")
         return given?.minus(sale.total)?.takeIf { it >= 0 }
     }
     el("div", "list") {
