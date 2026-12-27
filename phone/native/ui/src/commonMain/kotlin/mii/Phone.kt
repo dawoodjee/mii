@@ -34,8 +34,11 @@ interface Platform {
     /** The middle of a photo as a small square JPEG, so that the database stays light. Null when it is not a picture. */
     fun thumbnail(photo: ByteArray): ByteArray?
 
-    /** Opens the phone's own panel to send or keep a file. Called on the thread of the screens. */
-    fun share(name: String, type: String, content: ByteArray)
+    /** Opens the phone's own panel to send or keep a file, and calls [done] if that was done. Called on the thread of the screens. */
+    fun share(name: String, type: String, content: ByteArray, done: () -> Unit)
+
+    /** The same for a short text, for a chat. */
+    fun shareText(text: String, done: () -> Unit)
 }
 
 /** How wide and high a photo of an item is stored. */
@@ -108,7 +111,9 @@ class Phone(
         "data:image/jpeg;base64," + Base64.encode(requireNotNull(platform.thumbnail(photo)) { "That photo can't be read" })
     }
 
-    fun share(name: String, content: ByteArray) = platform.share(name, "application/pdf", content)
+    fun share(name: String, type: String, content: ByteArray, done: () -> Unit = {}) = platform.share(name, type, content, done)
+
+    fun shareText(text: String, done: () -> Unit = {}) = platform.shareText(text, done)
 
     override fun toJson(value: Any?) = element(value).toString()
 

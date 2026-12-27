@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalComposeUiApi::class)
+@file:OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 
 package mii
 
@@ -23,8 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -33,6 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,24 +65,29 @@ fun MiiApp(app: App) {
                 !app.open -> Unit
                 app.user == null -> if (app.users.isEmpty()) FirstUser(app) else Lock(app)
                 else -> {
+                    // A panel that is open shows what there is to say itself.
+                    val said = app.toast.takeIf { sheet == null }
+                    val here = remember { FocusRequester() }
+                    LaunchedEffect(sheet == null) { if (sheet == null) here.requestFocus() } // for a scanner that types
                     val places = rememberSaveableStateHolder() // each tab stays where it was scrolled to
-                    Box(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).onPreviewKeyEvent(remember { TypedBarcodes(app::scanned) }::key).focusRequester(here).focusable()) {
                         places.SaveableStateProvider(app.tab.name) {
                             when (app.tab) {
-                                Tab.Sell -> Sell(app, roomy)
+                                Tab.Sell -> Sell(app, roomy, said)
                                 Tab.Items -> ItemsPage(app)
                                 Tab.Stock -> StockPage(app)
                                 Tab.Report -> ReportPage(app)
-                                Tab.More -> More(app)
+                                Tab.More -> MorePage(app)
                             }
                         }
                     }
+                    if (app.tab != Tab.Sell) Message(app, said)
                     Tabs(app)
                 }
             }
         }
         if (sheet != null) key(sheet) { Panel(app, sheet) }
-        app.toast?.let { ToastLine(app, it, atTop = sheet != null || app.shop.openSale(app.customerId) != null) }
+        LaunchedEffect(app.rules.plan.ask, app.user, sheet == null) { app.askForPlan() }
     }
 }
 
@@ -101,30 +110,31 @@ private fun FirstUser(app: App) = Middle {
     val name = rememberTextFieldState()
     var pin by remember { mutableStateOf("") }
     Logo()
-    Say(if (app.shop.items.isEmpty()) "Add yourself to start selling." else "Your items and sales are here. Add yourself.", align = TextAlign.Center)
+    Prompt(app, if (app.shop.items.isEmpty()) "Add yourself to start selling." else "Your items and sales are here. Add yourself.")
     Field("Name", name, last = true)
     Note("4-digit PIN", Modifier.fillMaxWidth())
     Keypad("4-digit PIN", pin, small = true) { pin = it }
     Submit("Start", app) { app.till.addFirstUser(name.value, pin) }
+    val choose = filePicker(app::restore)
+    Link("Restore backup", action = choose)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** One person's name and the keys. Whoever signed in last on this phone comes first. */
 @Composable
 private fun Lock(app: App) = Middle {
-    var chosen by remember { mutableStateOf<String?>(null) }
-    var pin by remember(chosen) { mutableStateOf("") }
-    val who = app.users.firstOrNull { it.id == chosen } ?: app.users.singleOrNull()
+    val who = app.atTheDoor ?: return@Middle
+    var pin by remember(who.id) { mutableStateOf("") }
     Logo()
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (u in app.users) Pill(u.name, on = u == who) { chosen = u.id }
-    }
-    if (who != null) Keypad("PIN", pin) {
+    Heading(who.name, size = 20.sp)
+    Prompt(app, "Enter your PIN")
+    Keypad("PIN", pin) {
         // The fourth digit is checked at once, and meanwhile the keys do nothing.
         if (pin.length < 4) {
             pin = it
             if (it.length == 4) app.signIn(who, it) { pin = "" }
         }
     }
+    Link("Switch user") { app.switchUser() }
 }
 
 @Composable
@@ -146,15 +156,19 @@ private fun Tabs(app: App) = Column(Modifier.background(Moss.side)) {
 
 /** With room for it, the sale is next to the items instead of below them. */
 @Composable
-private fun Sell(app: App, roomy: Boolean) {
+private fun Sell(app: App, roomy: Boolean, said: Toast?) {
     val sale = app.shop.openSale(app.customerId)
     if (roomy) Row(Modifier.fillMaxSize()) {
-        Menu(app, sale, Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Menu(app, sale, Modifier.weight(1f))
+            Message(app, said)
+        }
         if (sale != null) Cart(app, sale, Modifier.width(320.dp).fillMaxHeight(), null)
     } else BoxWithConstraints {
         val room = maxHeight * .36f
         Column(Modifier.fillMaxSize()) {
             Menu(app, sale, Modifier.weight(1f))
+            Message(app, said) // takes its room from the items, so that Pay stays where it is
             if (sale != null) Cart(app, sale, Modifier.fillMaxWidth(), room)
         }
     }
@@ -195,6 +209,7 @@ private fun Menu(app: App, sale: Sale?, modifier: Modifier) = Column(modifier) {
                 ) { Say(pages[i] ?: "Popular", color = if (on) Moss.ink else Moss.quiet, bold = on) }
             }
         }
+        if (shop.activeItems.any { it.barcode.isNotEmpty() }) Link("Scan", Modifier.padding(end = if (app.group == null) 8.dp else 0.dp), label = "Scan barcodes") { app.scanSale() }
         if (app.group != null) Link(if (app.asList) "Grid" else "List", Modifier.padding(horizontal = 8.dp), label = if (app.asList) "Show as a grid" else "Show as a list") { app.showAsList(!app.asList) }
     }
     Line()
@@ -221,7 +236,7 @@ private fun Menu(app: App, sale: Sale?, modifier: Modifier) = Column(modifier) {
         val around = PaddingValues(16.dp, 12.dp)
         if (group == null) {
             val popular = remember(shop, app.today) { shop.popular(app.today) }
-            LazyVerticalGrid(GridCells.Fixed(4), pinch.fillMaxSize(), grid, around, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyVerticalGrid(PopularCells, pinch.fillMaxSize(), grid, around, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((name, best) in popular) {
                     item("group $name", { GridItemSpan(maxLineSpan) }) {
                         Row(Modifier.heightIn(min = 44.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -253,6 +268,15 @@ private fun Welcome(app: App) = Column(Modifier.fillMaxSize().verticalScroll(rem
     }
 }
 
+/** Four next to each other, because there are four best sellers. On a narrow phone three, or their names would be cut up. */
+private object PopularCells : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val n = if (availableSize < 320.dp.roundToPx()) 3 else 4
+        val room = availableSize - spacing * (n - 1)
+        return List(n) { room / n + if (it < room % n) 1 else 0 }
+    }
+}
+
 private enum class Tile { Small, Large, Row }
 
 @Composable
@@ -261,7 +285,7 @@ private fun ItemTile(app: App, item: Item, qty: Int, left: Int?, kind: Tile) {
     val stock = left?.let(::left)
     val touch = Modifier.clickable(role = Role.Button) { app.tap(item.code, 1) }.semantics { if (qty > 0) stateDescription = "$qty in this sale" }
     @Composable
-    fun badge(modifier: Modifier) = Box(modifier.clip(RoundedCornerShape(12.dp)).background(Moss.strong).sizeIn(minWidth = 24.dp, minHeight = 24.dp).padding(horizontal = 6.dp), Alignment.Center) {
+    fun badge() = Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Moss.strong).sizeIn(minWidth = 24.dp, minHeight = 24.dp).padding(horizontal = 6.dp), Alignment.Center) {
         Say("$qty", size = 13.sp, color = Color.White, bold = true)
     }
     if (kind == Tile.Row) return Column(Modifier.background(if (qty > 0) Moss.on else Color.Transparent).then(touch)) {
@@ -270,25 +294,26 @@ private fun ItemTile(app: App, item: Item, qty: Int, left: Int?, kind: Tile) {
             Say(item.name, Modifier.weight(1f), 15.sp, bold = true)
             Say(formatMoney(item.price), lines = 1)
             if (stock != null) Note(stock)
-            if (qty > 0) badge(Modifier)
+            if (qty > 0) badge()
         }
         Line()
     }
     val small = kind == Tile.Small
-    Box {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (qty > 0) Moss.on else Moss.side).then(touch)
-                .heightIn(min = if (small) 76.dp else 88.dp).padding(if (small) 6.dp else 10.dp, if (small) 8.dp else 10.dp),
-            Arrangement.spacedBy(2.dp),
-        ) {
-            if (picture != null) Image(
-                picture, null, Modifier.fillMaxWidth().height(if (small) 52.dp else 72.dp).padding(bottom = 4.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop,
-            )
-            Say(item.name, size = if (small) 14.sp else 15.sp, bold = true)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (qty > 0) Moss.on else Moss.side).then(touch)
+            .heightIn(min = if (small) 76.dp else 88.dp).padding(if (small) 6.dp else 10.dp, if (small) 8.dp else 10.dp),
+        Arrangement.spacedBy(2.dp),
+    ) {
+        if (picture != null) Image(
+            picture, null, Modifier.fillMaxWidth().height(if (small) 52.dp else 72.dp).padding(bottom = 4.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop,
+        )
+        Say(item.name, size = if (small) 14.sp else 15.sp, bold = true)
+        // The count goes below a price that needs the whole width.
+        FlowRow(Modifier.fillMaxWidth().heightIn(min = 24.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
             Say(formatMoney(item.price), size = if (small) 13.sp else 16.sp, lines = 1)
-            if (stock != null && !small) Note(stock)
+            if (qty > 0) badge()
         }
-        if (qty > 0) badge(Modifier.align(Alignment.TopEnd).offset(4.dp, (-6).dp))
+        if (stock != null && !small) Note(stock)
     }
 }
 
@@ -351,28 +376,6 @@ private fun Step(sign: String, label: String, action: () -> Unit) = Box(
     Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClick = action).semantics { contentDescription = label }, Alignment.Center,
 ) { Say(sign, size = 20.sp) }
 
-// More
-
-@Composable
-private fun More(app: App) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), Arrangement.spacedBy(12.dp)) {
-    Heading("More", Modifier.padding(vertical = 14.dp), 22.sp)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Say(app.user?.name ?: "", Modifier.weight(1f))
-        Pill("Lock") { app.lock() }
-    }
-    Line()
-    val team = app.team
-    if (team != null) {
-        Say("Sharing ${team.shop}")
-        Note(app.problem ?: "Up to date.")
-    } else {
-        Say("Only on this phone")
-        Pill("Join with a code") { app.joinShop() }
-    }
-    Line()
-    Note("Mii POS $APP_VERSION, native version for trying out. Settings, sharing a new shop and scanning with the camera are still in the web app.")
-}
-
 // On top of the page
 
 @Composable
@@ -388,27 +391,38 @@ private fun Panel(app: App, sheet: Sheet) {
             Modifier.align(if (wide) Alignment.Center else Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth().heightIn(max = maxHeight * .94f)
                 .clip(if (wide) RoundedCornerShape(corner) else RoundedCornerShape(topStart = corner, topEnd = corner)).background(Moss.page)
                 .pointerInput(Unit) { detectTapGestures {} } // a tap between the fields is not a tap outside
-                .semantics { paneTitle = sheet.title }
-                .verticalScroll(rememberScrollState()).padding(16.dp).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
-            Arrangement.spacedBy(12.dp),
+                .semantics { paneTitle = sheet.title },
         ) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Heading(sheet.title, Modifier.weight(1f))
                 Link("Close") { close() }
             }
-            sheet.content(this, ::close)
+            Message(app, app.toast, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+                Arrangement.spacedBy(12.dp),
+            ) { sheet.content(this, ::close) }
         }
     }
 }
 
-/** At the top while there is a sale or a panel, so that it never lies over their buttons. */
+/** What just happened. It has a place of its own on the page, so that it never lies over anything. */
 @Composable
-private fun BoxScope.ToastLine(app: App, toast: Toast, atTop: Boolean) = Row(
-    Modifier.align(if (atTop) Alignment.TopCenter else Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing)
-        .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 72.dp).clip(RoundedCornerShape(22.dp)).background(Moss.ink)
-        .heightIn(min = 44.dp).padding(horizontal = 18.dp).semantics { liveRegion = LiveRegionMode.Polite },
-    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
-) {
-    Say(toast.text, Modifier.weight(1f, fill = false).padding(vertical = 8.dp), color = Color.White)
-    if (toast.action != null) Link(toast.action, color = Moss.on) { app.clearToast(); toast.run() }
+private fun Message(app: App, said: Toast?, modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    if (said != null) Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Moss.ink).heightIn(min = 44.dp).padding(horizontal = 16.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    ) {
+        Say(said.text, Modifier.weight(1f).padding(vertical = 10.dp), 15.sp, Color.White)
+        if (said.action != null) Link(said.action, color = Moss.on) { app.clearToast(); said.run() }
+    }
+}
+
+/** The line above the keys, which makes way for what there is to say, so that the keys stay where they are. */
+@Composable
+private fun Prompt(app: App, text: String) {
+    val said = app.toast.takeIf { app.sheet == null }
+    Say(said?.text ?: text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = if (said == null) Moss.quiet else Moss.ink, bold = said != null, align = TextAlign.Center)
 }

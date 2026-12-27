@@ -8,8 +8,11 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.MultiFormatWriter
 import java.io.File
 import mii.Android
+import mii.BarcodeReader
 import mii.PHOTO_SIDE
 import mii.formatMoney
 import org.junit.Assert.*
@@ -37,11 +40,21 @@ class AndroidTest {
     }
 
     @Test
+    fun aBarcodeIsReadUprightAndTurned() {
+        val bars = MultiFormatWriter().encode("6001234567891", BarcodeFormat.EAN_13, 400, 200)
+        fun bright(at: (Int, Int) -> Boolean, width: Int, height: Int) = ByteArray(width * height) { if (at(it % width, it / width)) 20 else 230.toByte() }
+        fun black(x: Int, y: Int) = x in 40 until 440 && y in 40 until 240 && bars.get(x - 40, y - 40)
+        assertEquals("6001234567891", BarcodeReader().read(bright(::black, 480, 280), 480, 280))
+        assertEquals("6001234567891", BarcodeReader().read(bright({ x, y -> black(y, x) }, 280, 480), 280, 480))
+        assertNull(BarcodeReader().read(ByteArray(480 * 280), 480, 280))
+    }
+
+    @Test
     fun anotherAppCanReadWhatIsSent() {
         var chooser: Intent? = null
         Android(object : ContextWrapper(context) {
             override fun startActivity(intent: Intent) { chooser = intent }
-        }).share("receipt-2026-12-26-14h05.pdf", "application/pdf", "%PDF".toByteArray())
+        }).share("receipt-2026-12-26-14h05.pdf", "application/pdf", "%PDF".toByteArray()) {}
         val uri = chooser!!.clipData!!.getItemAt(0).uri
         assertEquals("application/pdf", context.contentResolver.getType(uri))
         assertEquals("%PDF", context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
@@ -91,7 +104,10 @@ class PhoneTest {
         tap("Sell")
         // The PIN is checked again after locking.
         screen.runOnUiThread { app.lock() }
+        see("Switch user")
         "1234".forEach { tap("$it") }
+        // Once a day, as long as the sales are only on this phone.
+        tap("Not today")
         see("Coke 500ml")
     }
 }

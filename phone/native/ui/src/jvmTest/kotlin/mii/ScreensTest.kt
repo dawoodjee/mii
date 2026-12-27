@@ -35,7 +35,8 @@ class ScreensTest {
             override val name = "Android"
             override val database = database.path
             override fun thumbnail(photo: ByteArray) = photo.takeIf { it.isNotEmpty() }
-            override fun share(name: String, type: String, content: ByteArray) { sent += name to content }
+            override fun share(name: String, type: String, content: ByteArray, done: () -> Unit) { sent += name to content; done() }
+            override fun shareText(text: String, done: () -> Unit) { sent += "text" to text.encodeToByteArray(); done() }
             override suspend fun post(url: String, headers: Map<String, String>, body: String): Reply? {
                 assertTrue(url.startsWith("$SERVER/api/method/mii.api."))
                 if (!online) return null
@@ -138,11 +139,16 @@ class ScreensTest {
         screen(app) {
             start()
             app.lock()
-            see("Mary")
+            see("Enter your PIN")
+            val key = onNode(hasText("5") and hasClickAction()).getBoundsInRoot()
             pin("1111")
             see("Wrong PIN")
             assertNull(app.user)
+            assertEquals(key, onNode(hasText("5") and hasClickAction()).getBoundsInRoot())
             picture("2-lock")
+            tap("Switch user")
+            see("Only Mary uses this phone")
+            tap("Close")
             pin("1234")
             see("Add your menu")
             app.wentAway()
@@ -338,6 +344,200 @@ class ScreensTest {
             see("Hidden")
         }
         assertTrue(app.till.shop.items.getValue("Fritters").disabled)
+    }
+
+    /** Nothing that can be read or pressed may lie under [text]. */
+    private fun ComposeUiTest.standsFree(text: String) {
+        val place = onNode(hasText(text, substring = true)).fetchSemanticsNode().boundsInRoot
+        val panel = hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)) // it lies over the page, and may
+        val all = hasClickAction() or hasText("Total")
+        for (node in onAllNodes(if (onAllNodes(panel).fetchSemanticsNodes().isEmpty()) all else all and panel).fetchSemanticsNodes()) {
+            if (node.config.getOrNull(SemanticsProperties.Text)?.any { text in it.text || it.text == "Undo" } == true) continue
+            assertFalse(node.boundsInRoot.overlaps(place), "$text lies over ${node.config.getOrNull(SemanticsProperties.Text)}")
+        }
+    }
+
+    @Test
+    fun `what is said never lies over anything`() {
+        val (_, app) = phone()
+        for ((width, height) in listOf(320 to 568, 390 to 760, 740 to 360, 1024 to 768)) screen(app, width, height) {
+            if (app.user == null) { start(); menu(app) }
+            runOnUiThread { app.open(Tab.Sell); app.group = "Food" }
+            tap("Beef Burger")
+            see("K90")
+            app.say("A line of news", "Undo")
+            see("A line of news")
+            standsFree("A line of news")
+            onNode(hasText("Pay") and hasClickAction()).assertIsDisplayed()
+            if (width == 390) picture("22-news-in-sale")
+            tap("Pay")
+            see("How was K90 paid?")
+            app.say("Another line of news")
+            see("Another line of news")
+            standsFree("Another line of news")
+            tap("Unpaid")
+            tap("Table 4")
+            see("Unpaid: K90")
+            standsFree("Unpaid: K90")
+            for (tab in listOf(Tab.Items, Tab.Report, Tab.More)) {
+                runOnUiThread { app.open(tab) }
+                waitForIdle()
+                app.say("News on ${tab.name}")
+                see("News on ${tab.name}")
+                standsFree("News on ${tab.name}")
+            }
+        }
+    }
+
+    @Test
+    fun `settings, a second user, and a backup that comes back`() {
+        val (_, app) = phone()
+        fun ComposeUiTest.press2(text: String) = onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+        screen(app, 390, 844) {
+            start()
+            tap("More")
+            press2("Zambian kwacha")
+            tap("Kenyan shilling")
+            waitUntil { app.rules.currency == "KES" }
+            gone("Kenyan shilling".uppercase())
+            press2("Kenyan shilling")
+            onNode(hasText("Zambian kwacha") and hasClickAction()).performScrollTo().performClick()
+            waitUntil { app.rules.currency == "ZMW" }
+            menu(app)
+            press2("Add payment method")
+            tap("Bank or card")
+            type("Bank", "Zanaco")
+            type("Account title", "Mii Test")
+            type("Account number", "123")
+            tap("Save")
+            see("Zanaco")
+            press2("Zanaco")
+            tap("Stop using")
+            see("Not in use")
+            press2("Add tax")
+            type("Rate (%)", "16")
+            tap("Added on top")
+            see("then costs K116")
+            tap("Save")
+            see("VAT 16%")
+            see("Usual")
+            press2("Add user")
+            type("Name", "Joseph")
+            pin("4321")
+            picture("23-new-user")
+            tap("Save")
+            see("Joseph")
+            picture("24-more")
+            press2("Save backup")
+            waitUntil { sent.isNotEmpty() }
+            see("Last backup:")
+            picture("25-more-below")
+            testFile = "nonsense".toByteArray()
+            press2("Restore backup")
+            see("That file is not a Mii POS backup")
+            val before = app.till.shop
+            testFile = sent.single().second
+            assertTrue(sent.single().first.endsWith(".json"))
+            runBlocking { app.act { app.till.save(app.till.shop.saveItem(Item("", "Fritters", "Snacks", "Nos", 500))) }.join() }
+            press2("Restore backup")
+            see("9 items and 0 sales here become 8 items and 0 sales from the backup.")
+            tap("Replace")
+            see("Backup restored")
+            assertEquals(before, app.till.shop)
+            app.lock()
+            see("Enter your PIN")
+            tap("Switch user")
+            see("Who is selling?")
+            tap("Joseph")
+            gone("Who is selling?")
+            picture("26-switch-user")
+            pin("4321")
+            see("Payment methods")
+            assertEquals("Joseph", app.user?.name)
+            app.lock()
+            see("Joseph")
+        }
+        assertEquals("Joseph", runBlocking { phone().second.also { while (!it.open) delay(10) } }.atTheDoor?.name)
+    }
+
+    @Test
+    fun `sharing from this phone, a recovery code, a plan and ERPNext`() {
+        val (_, app) = phone()
+        world.plan = mapOf("ask" to true)
+        fun ComposeUiTest.press2(text: String) = onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+        screen(app, 390, 844) {
+            start()
+            menu(app)
+            tap("More")
+            press2("Share this shop")
+            type("Shop name", "Test shop")
+            tap("Start sharing")
+            see("ABCD EFGH 2345 6789")
+            picture("27-recovery")
+            tap("Send it to myself")
+            waitUntil { sent.isNotEmpty() }
+            assertTrue("ABCD EFGH 2345 6789" in sent.single().second.decodeToString())
+            see("On the free plan")
+            picture("28-plan")
+            tap("Agree and use for free")
+            see("You can change this in More")
+            waitUntil { app.rules.plan.name == "Free" }
+            see("Recovery code made just now.")
+            press2("Add a phone")
+            see("1234 5678")
+            world.answer("join", null, mapOf("code" to "12345678"))
+            see("Phone 1 joined")
+            press2("Phone 1")
+            tap("Remove Phone 1")
+            gone("Phone 1")
+            picture("29-sharing")
+            press2("Connect ERPNext")
+            type("ERPNext address", "https://shop.example.com")
+            world.erpnext = mapOf("connected" to false, "companies" to listOf("One Ltd", "Two Ltd"))
+            tap("Connect")
+            see("Which company is this shop?")
+            tap("Two Ltd")
+            world.erpnext = mapOf("connected" to true, "url" to "https://shop.example.com", "company" to "Two Ltd", "waiting" to 1, "failed" to listOf(mapOf("kind" to "item", "id" to "Beef Burger", "error" to "No such unit")))
+            tap("Connect")
+            see("Connected to Two Ltd")
+            see("ERPNext refused 1")
+            onNodeWithText("No such unit").performScrollTo()
+            picture("30-erpnext")
+            press2("Stop sharing")
+            onAllNodes(hasText("Stop sharing") and hasClickAction()).onLast().performClick()
+            see("Share this shop")
+            assertNull(app.team)
+        }
+    }
+
+    @Test
+    fun `barcodes from the camera and from a scanner that types`() {
+        val (_, app) = phone()
+        screen(app) {
+            start()
+            menu(app)
+            tap("Items")
+            tap("Coke 500ml")
+            tap("Scan the barcode")
+            waitForIdle()
+            testCamera("6001234567891")
+            see("6001234567891")
+            onNode(hasText("Save") and hasClickAction()).performScrollTo().performClick()
+            gone("Selling price")
+            tap("Sell")
+            press("Scan barcodes")
+            see("Hold a barcode")
+            testCamera("6001234567891")
+            see("Total K15")
+            testCamera("6001234567891") // still in sight
+            testCamera("999")
+            see("No item has the barcode 999")
+            picture("31-scan")
+            tap("Done")
+            assertEquals(1500, app.till.shop.openSales.single().total)
+            onRoot().performKeyInput { for (key in "6001234567891") pressKey(androidx.compose.ui.input.key.Key(java.awt.event.KeyEvent.getExtendedKeyCodeForChar(key.code)), 1); pressKey(androidx.compose.ui.input.key.Key.Enter, 1) }
+            waitUntil { app.shop.openSales.single().total == 3000L }
+        }
     }
 
     @Test

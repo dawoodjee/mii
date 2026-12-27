@@ -42,7 +42,7 @@ private fun Columns(name: String, cells: List<String>, bold: Boolean = false, qu
 private fun Amounts(name: String, vararg sums: Money, bold: Boolean = false) = Columns(name, sums.map { if (it == 0L) "–" else formatMoney(it) }, bold)
 
 @Composable
-private fun Reminder(text: String, button: String, action: () -> Unit) = Row(
+internal fun Reminder(text: String, button: String, action: () -> Unit) = Row(
     Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(14.dp)).background(Moss.on).padding(12.dp, 10.dp),
     Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
 ) {
@@ -78,6 +78,9 @@ internal fun ReportPage(app: App) {
                 Say(if (isToday) "Today, ${dayName(day)}" else dayName(day), Modifier.weight(1f), bold = true, align = TextAlign.Center)
                 Pill("›", label = "Day after", enabled = !isToday) { app.reportDay = end.takeIf { it < today } }
             }
+        }
+        if (isToday && shop.needsBackup(app.lastBackup, today, app.till.sync::hasSale)) item("backup") {
+            Reminder(if (app.team == null) "Earlier sales have no backup." else "Some sales are only on this phone.", "Save backup") { app.backup() }
         }
         if (isToday && mine != null) item("my shift") { Reminder("Your shift since ${app.shiftTime(mine.openedAt)}", "Close shift") { app.closeShift(mine) } }
         item("totals") {
@@ -243,7 +246,7 @@ internal fun App.saleDetails(sale: Sale): Unit = show(shop.customers[sale.custom
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Say("Total"); Say(formatMoney(sale.total), size = 22.sp, bold = true) }
     for ((tax, sum) in sale.taxes) if (tax.included) Note("${tax.label} in the total: ${formatMoney(sum)}")
     Pill("Send receipt", Modifier.fillMaxWidth(), strong = true) {
-        act { till.note("receipt"); phone.share("receipt-$date-${time.replace(":", "h")}.pdf", receipt(till.shop, sale, phone::dateTime)) }
+        act { till.note("receipt"); phone.share("receipt-$date-${time.replace(":", "h")}.pdf", "application/pdf", receipt(till.shop, sale, phone::dateTime)) }
     }
     Pill("Change payment method", Modifier.fillMaxWidth()) {
         askMethod(sale, null, "What should it be?") { m, _ -> act { save(till.shop.changeMethod(sale.id, m.id)); say("Changed to ${m.label}") } }
@@ -270,7 +273,7 @@ internal fun App.pdfReport(): Unit = show("Sales report") { close ->
             close()
             val name = if (from == shown) "sales-$period.pdf" else "sales-$date-${label.lowercase().replace(' ', '-')}.pdf"
             val until = if (from == shown) startOfDay(from, 1) else Long.MAX_VALUE
-            phone.share(name, salesReport(till.shop, period, from, now, until, phone::dateTime))
+            phone.share(name, "application/pdf", salesReport(till.shop, period, from, now, until, phone::dateTime))
         }
     }
 }

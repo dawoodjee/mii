@@ -1,21 +1,27 @@
 package mii
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.uikit.OnFocusBehavior
+import androidx.compose.ui.viewinterop.UIKitView
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlin.coroutines.resume
 import kotlinx.cinterop.*
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.suspendCancellableCoroutine
+import platform.AVFoundation.*
 import platform.CoreCrypto.*
 import platform.CoreGraphics.CGRectMake
+import platform.CoreGraphics.CGRectZero
 import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.*
 import platform.PhotosUI.*
 import platform.UIKit.*
+import platform.UniformTypeIdentifiers.UTTypeItem
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import platform.darwin.dispatch_queue_create
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal object Ios : Platform {
@@ -72,10 +78,17 @@ internal object Ios : Platform {
         return UIImageJPEGRepresentation(small, 0.75)?.toBytes()
     }
 
-    override fun share(name: String, type: String, content: ByteArray) {
+    override fun share(name: String, type: String, content: ByteArray, done: () -> Unit) {
         val url = NSURL.fileURLWithPath(NSTemporaryDirectory() + name)
         content.toData().writeToURL(url, true)
-        val panel = UIActivityViewController(listOf(url), null)
+        send(url, done)
+    }
+
+    override fun shareText(text: String, done: () -> Unit) = send(text, done)
+
+    private fun send(what: Any, done: () -> Unit) {
+        val panel = UIActivityViewController(listOf(what), null)
+        panel.completionWithItemsHandler = { _, completed, _, _ -> if (completed) done() }
         val top = topController() ?: return
         // An iPad shows it as a balloon, which needs a place to point at.
         panel.popoverPresentationController?.run {
@@ -129,3 +142,85 @@ private val app by lazy { MainScope().let { App(Phone(Ios, it), it) } }
 /** What the Xcode project shows. The panels make room for the keyboard themselves. */
 @Suppress("FunctionName", "unused")
 fun MiiViewController(): UIViewController = ComposeUIViewController({ onFocusBehavior = OnFocusBehavior.DoNothing }) { MiiApp(app) }
+
+private class Files(private val then: (ByteArray) -> Unit) : NSObject(), UIDocumentPickerDelegateProtocol {
+    fun open() {
+        // Any kind, because a backup that came through a chat may have lost what it is.
+        val panel = UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeItem), asCopy = true)
+        panel.delegate = this
+        topController()?.presentViewController(panel, true, null)
+    }
+
+    override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) {
+        (didPickDocumentsAtURLs.firstOrNull() as? NSURL)?.let(NSData::dataWithContentsOfURL)?.toBytes()?.let(then)
+    }
+}
+
+@Composable
+actual fun filePicker(then: (ByteArray) -> Unit): () -> Unit {
+    val latest by rememberUpdatedState(then)
+    val files = remember { Files { latest(it) } }
+    return files::open
+}
+
+/** The kinds of barcode on goods. An American 12-digit code comes as a 13-digit one with a zero in front. */
+private val KINDS = listOf(
+    AVMetadataObjectTypeEAN13Code, AVMetadataObjectTypeEAN8Code, AVMetadataObjectTypeUPCECode, AVMetadataObjectTypeCode128Code,
+    AVMetadataObjectTypeCode39Code, AVMetadataObjectTypeITF14Code, AVMetadataObjectTypeInterleaved2of5Code, AVMetadataObjectTypeQRCode,
+)
+
+@OptIn(ExperimentalForeignApi::class)
+private class CameraView(private val found: (String) -> Unit) : UIView(CGRectZero.readValue()), AVCaptureMetadataOutputObjectsDelegateProtocol {
+    private val session = AVCaptureSession()
+    private val picture = AVCaptureVideoPreviewLayer(session = session).apply { videoGravity = AVLayerVideoGravityResizeAspectFill }
+    private val worker = dispatch_queue_create("camera", null) // starting and stopping take a moment
+
+    /** False when there is no camera. */
+    fun start(): Boolean {
+        val camera = AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeVideo) ?: return false
+        val input = AVCaptureDeviceInput.deviceInputWithDevice(camera, null) ?: return false
+        if (!session.canAddInput(input)) return false
+        session.addInput(input)
+        val output = AVCaptureMetadataOutput()
+        if (!session.canAddOutput(output)) return false
+        session.addOutput(output)
+        output.setMetadataObjectsDelegate(this, dispatch_get_main_queue())
+        output.metadataObjectTypes = KINDS.filter { it in output.availableMetadataObjectTypes }
+        layer.addSublayer(picture)
+        dispatch_async(worker) { session.startRunning() }
+        return true
+    }
+
+    fun stop() = dispatch_async(worker) { session.stopRunning() }
+
+    override fun layoutSubviews() {
+        super.layoutSubviews()
+        picture.setFrame(bounds)
+        val turned = when (window?.windowScene?.interfaceOrientation) {
+            UIInterfaceOrientationLandscapeLeft -> AVCaptureVideoOrientationLandscapeLeft
+            UIInterfaceOrientationLandscapeRight -> AVCaptureVideoOrientationLandscapeRight
+            UIInterfaceOrientationPortraitUpsideDown -> AVCaptureVideoOrientationPortraitUpsideDown
+            else -> AVCaptureVideoOrientationPortrait
+        }
+        picture.connection?.run { if (isVideoOrientationSupported()) videoOrientation = turned }
+    }
+
+    override fun captureOutput(output: AVCaptureOutput, didOutputMetadataObjects: List<*>, fromConnection: AVCaptureConnection) {
+        didOutputMetadataObjects.firstNotNullOfOrNull { (it as? AVMetadataMachineReadableCodeObject)?.stringValue }?.let(found)
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+actual fun Camera(modifier: Modifier, found: (String) -> Unit, problem: (String) -> Unit) {
+    val latest by rememberUpdatedState(found)
+    var allowed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { yes ->
+            dispatch_async(dispatch_get_main_queue()) { if (yes) allowed = true else problem(NO_CAMERA_ALLOWED) }
+        }
+    }
+    if (allowed) UIKitView(
+        factory = { CameraView { latest(it) }.also { if (!it.start()) problem("No camera was found.") } }, modifier = modifier, onRelease = { it.stop() },
+    )
+}

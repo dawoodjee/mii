@@ -22,6 +22,10 @@ import androidx.compose.ui.unit.sp
 @Composable
 expect fun photoPicker(then: (ByteArray) -> Unit): () -> Unit
 
+/** The same for any file. */
+@Composable
+expect fun filePicker(then: (ByteArray) -> Unit): () -> Unit
+
 /** A page with its name at the top, and buttons that belong to all of it. */
 @Composable
 internal fun Page(title: String, buttons: @Composable RowScope.() -> Unit = {}, content: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize()) {
@@ -111,7 +115,7 @@ internal fun App.countItem(item: Item): Unit = show(item.name) { close ->
 
 /** Adds an item, or changes [item]. */
 @OptIn(ExperimentalLayoutApi::class)
-internal fun App.editItem(item: Item?): Unit = show(item?.name ?: "New item") { close ->
+internal fun App.editItem(item: Item?, scanned: String = ""): Unit = show(item?.name ?: "New item") { close ->
     val app = this@editItem
     val theirs = rules.items && item != null
     val theirTax = theirs && shop.activeTaxes.any { it.id.startsWith("E-") }
@@ -121,7 +125,7 @@ internal fun App.editItem(item: Item?): Unit = show(item?.name ?: "New item") { 
     val unit = rememberTextFieldState(item?.uom ?: "Nos")
     val opening = rememberTextFieldState()
     val order = rememberTextFieldState()
-    val barcode = rememberTextFieldState(item?.barcode ?: "")
+    val barcode = rememberTextFieldState(item?.barcode ?: scanned)
     var tax by remember { mutableStateOf(item?.tax ?: "") }
     var image by remember { mutableStateOf(item?.image ?: "") }
 
@@ -139,6 +143,12 @@ internal fun App.editItem(item: Item?): Unit = show(item?.name ?: "New item") { 
         Field("Order price (optional)", order, hint = "What one costs you", keyboard = KeyboardType.Decimal)
     }
     Field("Barcode (optional)", barcode, last = true, enabled = !theirs)
+    if (!theirs) {
+        // In this panel, because another one would throw away what was filled in.
+        var looking by remember { mutableStateOf(false) }
+        if (looking) Viewfinder { barcode.setTextAndPlaceCursorAtEnd(cleanBarcodes(barcode.value + " " + it)); looking = false }
+        Pill(if (looking) "Stop scanning" else "Scan the barcode") { looking = !looking }
+    }
     val taxes = shop.activeTaxes
     if (taxes.isNotEmpty()) {
         Note("Tax")

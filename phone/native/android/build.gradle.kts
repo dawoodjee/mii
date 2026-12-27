@@ -12,7 +12,7 @@ android {
         applicationId = "com.adawoodjee.mii"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
+        versionCode = 5
         // The same as APP_VERSION in Shop.kt.
         versionName = Regex("APP_VERSION = \"(.+)\"").find(file("../../src/commonMain/kotlin/mii/Shop.kt").readText())!!.groupValues[1]
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -45,5 +45,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     androidTestImplementation("org.jetbrains.compose.ui:ui-test-junit4:1.13.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("com.google.zxing:core:3.6.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
 }

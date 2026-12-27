@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,23 +64,6 @@ fun MethodChoice(app: App, sale: Sale, unpaid: (() -> Unit)?, add: () -> Unit, t
         if (unpaid != null) Choice("Unpaid", "Still owed", action = unpaid)
     }
     Link("Add payment method", Modifier.fillMaxWidth(), action = add)
-}
-
-@Composable
-fun NewMethod(app: App, save: suspend (type: PayType, network: String, title: String, number: String) -> Unit) {
-    var type by remember { mutableStateOf(PayType.CASH) }
-    val network = rememberTextFieldState()
-    val title = rememberTextFieldState()
-    val number = rememberTextFieldState()
-    Pills { for (t in PayType.entries) Pill(t.label, on = t == type) { type = t } }
-    if (type != PayType.CASH) {
-        val mobile = type == PayType.MOBILE
-        Field(if (mobile) "Network" else "Bank", network)
-        if (mobile) Pills { for (n in listOf("Airtel", "MTN", "Zamtel")) Pill(n) { network.setTextAndPlaceCursorAtEnd(n) } }
-        Field("Account title", title)
-        Field(if (mobile) "Phone number" else "Account number", number, keyboard = KeyboardType.Phone, last = true)
-    }
-    Submit("Save", app) { save(type, network.value, title.value, number.value) }
 }
 
 /** Asks for a customer. [known] gets the id of a suggestion, [typed] the name that was entered. */

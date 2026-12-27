@@ -6,6 +6,8 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>To scan the barcodes of your items.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

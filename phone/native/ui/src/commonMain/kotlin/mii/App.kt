@@ -1,5 +1,6 @@
 package mii
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.ImageBitmap
@@ -35,6 +36,16 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
     var problem by mutableStateOf<String?>(null)
         private set
 
+    /** How many changes the server does not have yet. */
+    var waiting by mutableStateOf(0)
+        private set
+    /** When the server last had everything, or 0. */
+    var sharedAt by mutableStateOf(0L)
+        private set
+    /** When a backup was last saved from this phone, or 0. */
+    var lastBackup by mutableStateOf(0L)
+        private set
+
     var open by mutableStateOf(false)
         private set
     /** Why the app can't open at all. */
@@ -57,6 +68,10 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
     var toast by mutableStateOf<Toast?>(null)
         private set
 
+    /** Who the PIN screen asks for. */
+    private var expected by mutableStateOf<String?>(null)
+    val atTheDoor: User? get() = users.firstOrNull { it.id == expected } ?: users.firstOrNull()
+
     private var toastTimer: Job? = null
     /** What went wrong last. It goes away as soon as something works. */
     private var complaint: Toast? = null
@@ -72,6 +87,8 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
             try {
                 till.open()
                 asList = phone.recall("list") == "1"
+                expected = phone.recall("user")
+                lastBackup = phone.recall("backup")?.toLongOrNull() ?: 0
                 till.sharer.onStatus = ::refresh
                 refresh()
                 open = true
@@ -97,6 +114,8 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
         team = till.team
         rules = till.rules
         problem = till.sharer.problem
+        waiting = if (till.team == null) 0 else waiting(till.shop, till.sync).size
+        sharedAt = till.sharer.lastDone
         if (customerId !in shop.customers) customerId = WALK_IN
     }
 
@@ -162,13 +181,68 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
 
     fun lock() {
         lockScreens()
+        expected = user?.id ?: expected
         till.signOut()
         refresh()
     }
 
     /** [wrong] is called when that was not the PIN. */
     fun signIn(who: User, pin: String, wrong: () -> Unit) = act {
-        if (!till.signIn(who, pin)) { say("Wrong PIN"); wrong() }
+        if (!till.signIn(who, pin)) { say("Wrong PIN"); wrong(); return@act }
+        phone.remember("user", who.id)
+        if (till.team == null && till.shop.sales.values.any { !it.isOpen } && onceADay("safety")) {
+            // Before selling starts, as long as a lost phone would take the sales with it.
+            startSharing("Keep your sales safe", "If this phone is lost or the app removed, your sales are gone.")
+        }
+    }
+
+    fun switchUser() = show("Who is selling?") { close ->
+        if (users.size == 1) Say("Only ${users.single().name} uses this phone. To add someone, sign in and open More.")
+        else Column { for (u in users) Choice(u.name) { expected = u.id; clearToast(); close() } }
+    }
+
+    /** True the first time on a day. */
+    private suspend fun onceADay(what: String): Boolean {
+        val day = phone.dateTime(phone.now()).first
+        return (phone.recall(what) != day).also { if (it) phone.remember(what, day) }
+    }
+
+    /** Asks at most once a day, and never while someone is in the middle of something. */
+    suspend fun askForPlan() {
+        if (!rules.plan.ask || user == null || team == null || sharedAt == 0L || sheet != null || shop.openSale(customerId) != null) return
+        if (onceADay("plan")) choosePlan()
+    }
+
+    // Barcodes
+
+    /** From a scanner that types like a keyboard. On Items and Stock it opens the item, everywhere else it sells it. */
+    fun scanned(code: String) {
+        if (user == null || sheet != null) return
+        val item = shop.scanned(code) ?: return say("No item has the barcode $code", if (rules.items) null else "Add item") { editItem(null, code) }
+        when (tab) {
+            Tab.Items -> editItem(item)
+            Tab.Stock -> if (!rules.stock) countItem(item)
+            else -> { tab = Tab.Sell; tap(item.code, 1) }
+        }
+    }
+
+    // Backup
+
+    fun backup() = act {
+        val now = phone.now()
+        phone.share("mii-pos-${phone.dateTime(now).first}.json", "application/json", till.backup().encodeToByteArray()) {
+            act { phone.remember("backup", "$now"); lastBackup = now }
+        }
+    }
+
+    /** Reads the whole file first, and asks before it replaces anything. */
+    fun restore(file: ByteArray) = act {
+        val backup = till.readBackup(file.decodeToString())
+        show("Replace everything?") { close ->
+            fun text(s: Shop) = "${count(s.items.size, "item")} and ${count(s.sales.size, "sale")}"
+            Say("${text(shop)} here become ${text(backup.shop)} from the backup.")
+            Submit("Replace", this@App) { till.restore(backup); customerId = WALK_IN; close(); say("Backup restored") }
+        }
     }
 
     // Selling
@@ -195,15 +269,7 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
 
     /** Asks how it was paid. There is no default, so a sale is never recorded under the wrong method by accident. */
     internal fun askMethod(sale: Sale, unpaid: (() -> Unit)?, title: String = "How was ${formatMoney(sale.total)} paid?", then: (PayMethod, Money) -> Unit): Unit = show(title) { close ->
-        MethodChoice(this@App, sale, unpaid?.let { { close(); it() } }, { newMethod { askMethod(sale, unpaid, title, then) } }) { m, change -> close(); then(m, change) }
-    }
-
-    private fun newMethod(then: () -> Unit) = show("New payment method") { close ->
-        NewMethod(this@App) { type, network, title, number ->
-            save(till.shop.saveMethod(PayMethod(phone.newId(), type, network, title, number)))
-            close()
-            then()
-        }
+        MethodChoice(this@App, sale, unpaid?.let { { close(); it() } }, { editMethod(null) { askMethod(sale, unpaid, title, then) } }) { m, change -> close(); then(m, change) }
     }
 
     /** Someone has to owe it, so a walk-in needs a name first. */
@@ -264,6 +330,8 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
             say("Joined ${till.team!!.shop}")
         }
     }
+
+    internal fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
 
     private val pictures = mutableMapOf<String, ImageBitmap?>()
 

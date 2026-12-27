@@ -124,6 +124,8 @@ class TestServer {
     var forgetUsers: String? = null
     var plan: Doc = emptyMap()
     var lastUse: Any? = null
+    /** How many seconds ago the recovery code was made. */
+    var recovery: Int? = null
     /** What it says about the shop's ERPNext. */
     var erpnext: Doc = mapOf("connected" to false, "here" to true)
 
@@ -138,6 +140,14 @@ class TestServer {
         }
         if (token !in phones) return mapOf("error" to "removed", "message" to "This phone is no longer part of the shop")
         if ("erpnext" in method) return erpnext
+        when (method) {
+            "phones" -> return mapOf("phones" to phones.map { mapOf("id" to it, "name" to "Phone ${it.last()}", "me" to (it == token), "seen" to 5) }, "recovery" to recovery)
+            "invite" -> return mapOf("code" to "12345678")
+            "recovery" -> return mapOf("code" to "ABCDEFGH23456789").also { recovery = 0 }
+            "remove_phone" -> return emptyMap<String, Any?>().also { phones -= body["phone"] as String }
+            "plans_offered" -> return mapOf("plans" to listOf(mapOf("title" to "Free", "price" to "", "free" to true, "privacy" to "We analyse your sales.", "support" to "By e-mail")), "how_to_pay" to "", "contact" to "", "places_left" to 100)
+            "choose_plan" -> return mapOf("currency" to "ZMW", "items" to false, "stock" to false, "plan" to body["plan"], "ask" to false).also { plan = mapOf("plan" to body["plan"], "ask" to false) }
+        }
         check(method == "sync")
         lastUse = body["use"]
         val accepted = mutableListOf<Row>()
