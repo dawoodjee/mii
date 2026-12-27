@@ -7,7 +7,7 @@ and shares sales between phones through your own Frappe site. ERPNext is welcome
 - Add your sales tax, in the price or on top, and leave out what is exempt.
 - Scan barcodes with the camera, or with a scanner that types.
 - Open and close a shift to see whether the cash is right.
-- See the day's sales by person and payment method, and send the report or a receipt as a PDF.
+- See the day's sales by person and payment method, and by day, week or month. Send the report as a WhatsApp message with a link, as a PDF or as an Excel file.
 - Use the items, prices, customers and stock that your ERPNext already has.
 - Several phones can serve the same table. What they sold offline is joined when they are back online.
 

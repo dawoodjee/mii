@@ -26,7 +26,7 @@ FIRST = (
 	("Private", NOTHING, "Help by email or WhatsApp within one working day."),
 )
 FOR_GOOD = "2099-12-31"  # what is kept for a shop that paid once
-COUNTS = {"Sell", "Items", "Stock", "Report", "More", "pdf", "receipt", "error"}
+COUNTS = {"Sell", "Items", "Stock", "Report", "More", "pdf", "text", "excel", "receipt", "error"}
 
 
 def first_plans():

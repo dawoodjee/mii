@@ -2,11 +2,13 @@
 
 Phones are not Frappe users. Each one gets its own token when it starts or joins a team, and sends it with every
 request. Only a hash of the token is kept here. That is why these methods are open to guests: each one asks `_me()` first, except
-`start`, which only makes something new, and `join`, which needs a code. Both are limited in how often they answer.
+`start`, which only makes something new, `join`, which needs a code, and those for reports sent as a link. All of them are limited
+in how often they answer.
 """
 
 import hashlib
 import json
+import re
 import secrets
 import time
 from datetime import UTC, datetime
@@ -15,7 +17,7 @@ from zoneinfo import available_timezones
 
 import frappe
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, convert_utc_to_system_timezone, now_datetime
+from frappe.utils import add_days, cint, convert_utc_to_system_timezone, now_datetime
 
 from mii import erpnext, plans
 
@@ -27,6 +29,9 @@ MAX_TEAM = 200_000_000
 CODE_SECONDS = 600
 RECOVERY_LETTERS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # without the ones that look alike
 RECOVERY_LENGTH = 16
+REPORT_DAYS = 30
+MAX_REPORT = 300_000  # characters; a month with 500 different items is about 60,000
+LINK_LETTERS = "23456789abcdefghjkmnpqrstuvwxyz"
 
 
 class Refused(Exception):
@@ -515,3 +520,45 @@ def _save(team, r, new):
 			(at, r.rev, r.data, r.applied, r.name),
 		)
 	describe(r.name, r.kind, r.data)
+
+
+# Reports that were sent as a link. The phone locks a report before it sends it here, and the key is only in the link, behind
+# the #, which browsers do not send. So this server can't read them. Whoever has the link can, until the report expires or its
+# phone stops it. A shop does not have to share its sales for this.
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=60, seconds=3600)
+@answers
+def keep_report(sealed: str | None = None, **_):
+	if not isinstance(sealed, str) or not re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", sealed):
+		raise Refused("report", "The server does not understand this version of the app")
+	if len(sealed) > MAX_REPORT:
+		raise Refused("report", "This report is too large for a link")
+	id, stop = "".join(secrets.choice(LINK_LETTERS) for _ in range(12)), secrets.token_urlsafe(24)
+	doc = frappe.get_doc({"doctype": "Mii Report", "sealed": sealed, "stop_hash": _hash(stop), "expires": add_days(now_datetime(), REPORT_DAYS)})
+	doc.insert(ignore_permissions=True, set_name=id)
+	return {"id": id, "stop": stop}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=300, seconds=3600)
+@answers
+def read_report(id: str | None = None, **_):
+	sealed = isinstance(id, str) and frappe.db.get_value("Mii Report", {"name": id, "expires": (">", now_datetime())}, "sealed")
+	if not sealed:
+		raise Refused("gone", "This report is no longer here.")
+	return {"sealed": sealed}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def stop_report(id: str | None = None, stop: str | None = None, **_):
+	"""Deletes the report. One that is gone already is fine too."""
+	if isinstance(id, str) and isinstance(stop, str):
+		frappe.db.delete("Mii Report", {"name": id, "stop_hash": _hash(stop)})
+	return {}
+
+
+def delete_old_reports():
+	frappe.db.delete("Mii Report", {"expires": ("<", now_datetime())})

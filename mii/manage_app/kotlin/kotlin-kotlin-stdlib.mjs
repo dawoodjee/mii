@@ -86,10 +86,10 @@ initMetadataForClass(AbstractMutableCollection, 'AbstractMutableCollection', VOI
 initMetadataForClass(IteratorImpl, 'IteratorImpl');
 initMetadataForClass(ListIteratorImpl, 'ListIteratorImpl', VOID, IteratorImpl);
 initMetadataForClass(AbstractMutableList, 'AbstractMutableList', VOID, AbstractMutableCollection, [KtList, Collection]);
-initMetadataForClass(AbstractMutableSet, 'AbstractMutableSet', VOID, AbstractMutableCollection, [Collection, KtSet]);
+initMetadataForClass(AbstractMutableSet, 'AbstractMutableSet', VOID, AbstractMutableCollection, [KtSet, Collection]);
 initMetadataForCompanion(Companion_2);
 initMetadataForClass(ArrayList, 'ArrayList', ArrayList_init_$Create$, AbstractMutableList, [KtList, Collection]);
-initMetadataForClass(HashSet, 'HashSet', HashSet_init_$Create$, AbstractMutableSet, [Collection, KtSet]);
+initMetadataForClass(HashSet, 'HashSet', HashSet_init_$Create$, AbstractMutableSet, [KtSet, Collection]);
 initMetadataForCompanion(Companion_3);
 initMetadataForClass(Itr, 'Itr');
 initMetadataForClass(KeysItr, 'KeysItr', VOID, Itr);
@@ -132,7 +132,7 @@ function containsAllEntries(m) {
 }
 initMetadataForInterface(InternalMap, 'InternalMap');
 initMetadataForClass(InternalHashMap, 'InternalHashMap', InternalHashMap_init_$Create$, VOID, [InternalMap]);
-initMetadataForClass(LinkedHashSet, 'LinkedHashSet', LinkedHashSet_init_$Create$, HashSet, [Collection, KtSet]);
+initMetadataForClass(LinkedHashSet, 'LinkedHashSet', LinkedHashSet_init_$Create$, HashSet, [KtSet, Collection]);
 initMetadataForInterface(Continuation, 'Continuation');
 initMetadataForClass(InterceptedCoroutine, 'InterceptedCoroutine', VOID, VOID, [Continuation]);
 initMetadataForClass(CoroutineImpl, 'CoroutineImpl', VOID, InterceptedCoroutine, [Continuation]);
@@ -156,6 +156,7 @@ initMetadataForClass(ClassCastException, 'ClassCastException', ClassCastExceptio
 initMetadataForClass(KClassImpl, 'KClassImpl');
 initMetadataForClass(PrimitiveKClassImpl, 'PrimitiveKClassImpl', VOID, KClassImpl);
 initMetadataForObject(NothingKClassImpl, 'NothingKClassImpl', VOID, KClassImpl);
+initMetadataForInterface(KProperty0, 'KProperty0');
 initMetadataForClass(StringBuilder, 'StringBuilder', StringBuilder_init_$Create$_1, VOID, [CharSequence]);
 initMetadataForCompanion(Companion_4);
 initMetadataForClass(Regex, 'Regex');
@@ -189,6 +190,8 @@ initMetadataForClass(IntProgressionIterator, 'IntProgressionIterator', VOID, Int
 initMetadataForCompanion(Companion_8);
 initMetadataForClass(DelimitedRangesSequence$iterator$1);
 initMetadataForClass(DelimitedRangesSequence, 'DelimitedRangesSequence');
+initMetadataForClass(UnsafeLazyImpl, 'UnsafeLazyImpl');
+initMetadataForObject(UNINITIALIZED_VALUE, 'UNINITIALIZED_VALUE');
 initMetadataForCompanion(Companion_9);
 initMetadataForClass(Failure, 'Failure');
 initMetadataForClass(NotImplementedError, 'NotImplementedError', NotImplementedError, Error_0);
@@ -1732,10 +1735,38 @@ function doubleToInt(a) {
 function numberRangeToNumber(start, endInclusive) {
   return new IntRange(start, endInclusive);
 }
+function get_propertyRefClassMetadataCache() {
+  _init_properties_reflectRuntime_kt__5r4uu3();
+  return propertyRefClassMetadataCache;
+}
 var propertyRefClassMetadataCache;
 function metadataObject() {
   _init_properties_reflectRuntime_kt__5r4uu3();
   return createMetadata('class', VOID, VOID, VOID, VOID, VOID);
+}
+function getPropertyCallableRef(name, paramCount, superType, getter, setter, linkageError) {
+  _init_properties_reflectRuntime_kt__5r4uu3();
+  getter.get = getter;
+  getter.set = setter;
+  getter.callableName = name;
+  // Inline function 'kotlin.js.unsafeCast' call
+  return getPropertyRefClass(getter, getKPropMetadata(paramCount, setter), superType);
+}
+function getPropertyRefClass(obj, metadata, superType) {
+  _init_properties_reflectRuntime_kt__5r4uu3();
+  obj.$metadata$ = metadata;
+  obj.constructor = obj;
+  var symbol = superType.Symbol;
+  if (symbol != null) {
+    // Inline function 'kotlin.js.asDynamic' call
+    obj[symbol] = true;
+  }
+  Object.assign(obj, superType.prototype);
+  return obj;
+}
+function getKPropMetadata(paramCount, setter) {
+  _init_properties_reflectRuntime_kt__5r4uu3();
+  return get_propertyRefClassMetadataCache()[paramCount][setter == null ? 0 : 1];
 }
 function constructCallableReference(callable, arity, flags, signatureId, name, bounds) {
   _init_properties_reflectRuntime_kt__5r4uu3();
@@ -3309,6 +3340,9 @@ function json(pairs) {
   }
   return res;
 }
+function lazy(initializer) {
+  return new UnsafeLazyImpl(initializer);
+}
 function fillFrom(src, dst) {
   var srcLen = src.length;
   var dstLen = dst.length;
@@ -3396,6 +3430,8 @@ protoOf(KClassImpl).toString = function () {
   return 'class ' + this.i6();
 };
 function NothingKClassImpl() {
+}
+function KProperty0() {
 }
 function reset(_this__u8e3s4) {
   _this__u8e3s4.lastIndex = 0;
@@ -5144,6 +5180,29 @@ function rangesDelimitedBy$lambda($delimitersList, $ignoreCase) {
 }
 function MatchNamedGroupCollection() {
 }
+function UnsafeLazyImpl(initializer) {
+  this.d9_1 = initializer;
+  this.e9_1 = UNINITIALIZED_VALUE_instance;
+}
+protoOf(UnsafeLazyImpl).l1 = function () {
+  if (this.e9_1 === UNINITIALIZED_VALUE_instance) {
+    this.e9_1 = ensureNotNull(this.d9_1)();
+    this.d9_1 = null;
+  }
+  return this.e9_1;
+};
+protoOf(UnsafeLazyImpl).f9 = function () {
+  return !(this.e9_1 === UNINITIALIZED_VALUE_instance);
+};
+protoOf(UnsafeLazyImpl).toString = function () {
+  return this.f9() ? toString_0(this.l1()) : 'Lazy value not initialized yet.';
+};
+function UNINITIALIZED_VALUE() {
+}
+var UNINITIALIZED_VALUE_instance;
+function UNINITIALIZED_VALUE_getInstance() {
+  return UNINITIALIZED_VALUE_instance;
+}
 function _Result___init__impl__xyqfz8(value) {
   return value;
 }
@@ -5196,26 +5255,26 @@ function NotImplementedError(message) {
   captureStack(this, NotImplementedError);
 }
 function Triple(first, second, third) {
-  this.d9_1 = first;
-  this.e9_1 = second;
-  this.f9_1 = third;
+  this.g9_1 = first;
+  this.h9_1 = second;
+  this.i9_1 = third;
 }
 protoOf(Triple).toString = function () {
-  return '(' + toString_0(this.d9_1) + ', ' + toString_0(this.e9_1) + ', ' + toString_0(this.f9_1) + ')';
+  return '(' + toString_0(this.g9_1) + ', ' + toString_0(this.h9_1) + ', ' + toString_0(this.i9_1) + ')';
 };
 protoOf(Triple).c6 = function () {
-  return this.d9_1;
+  return this.g9_1;
 };
 protoOf(Triple).d6 = function () {
-  return this.e9_1;
+  return this.h9_1;
 };
-protoOf(Triple).g9 = function () {
-  return this.f9_1;
+protoOf(Triple).j9 = function () {
+  return this.i9_1;
 };
 protoOf(Triple).hashCode = function () {
-  var result = this.d9_1 == null ? 0 : hashCode_0(this.d9_1);
-  result = imul_0(result, 31) + (this.e9_1 == null ? 0 : hashCode_0(this.e9_1)) | 0;
-  result = imul_0(result, 31) + (this.f9_1 == null ? 0 : hashCode_0(this.f9_1)) | 0;
+  var result = this.g9_1 == null ? 0 : hashCode_0(this.g9_1);
+  result = imul_0(result, 31) + (this.h9_1 == null ? 0 : hashCode_0(this.h9_1)) | 0;
+  result = imul_0(result, 31) + (this.i9_1 == null ? 0 : hashCode_0(this.i9_1)) | 0;
   return result;
 };
 protoOf(Triple).equals = function (other) {
@@ -5223,11 +5282,11 @@ protoOf(Triple).equals = function (other) {
     return true;
   if (!(other instanceof Triple))
     return false;
-  if (!equals(this.d9_1, other.d9_1))
+  if (!equals(this.g9_1, other.g9_1))
     return false;
-  if (!equals(this.e9_1, other.e9_1))
+  if (!equals(this.h9_1, other.h9_1))
     return false;
-  if (!equals(this.f9_1, other.f9_1))
+  if (!equals(this.i9_1, other.i9_1))
     return false;
   return true;
 };
@@ -5277,6 +5336,7 @@ Companion_instance_6 = new Companion_6();
 EmptyIterator_instance = new EmptyIterator();
 Key_instance = new Key();
 Companion_instance_8 = new Companion_8();
+UNINITIALIZED_VALUE_instance = new UNINITIALIZED_VALUE();
 Companion_instance_9 = new Companion_9();
 //endregion
 //region block: exports
@@ -5318,6 +5378,7 @@ export {
   charSequenceLength as charSequenceLength3278n89t01tmv,
   constructCallableReference as constructCallableReference23y65rf941mch,
   equals as equals2au1ep9vhcato,
+  getPropertyCallableRef as getPropertyCallableRef3hckxc0xueiaj,
   hashCode_0 as hashCodeq5arwsb9dgti,
   initMetadataForClass as initMetadataForClassbxx6q50dy2s7,
   initMetadataForCoroutine as initMetadataForCoroutine1i7lbatuf5bnt,
@@ -5330,6 +5391,7 @@ export {
   protoOf as protoOf180f3jzyo7rfj,
   toString_1 as toString1pkumu07cwy4m,
   roundToInt as roundToInt1ue8x8yshtznx,
+  KProperty0 as KProperty02ce7r476m8633,
   chunked as chunked1r6ubl9km7ic5,
   contains as contains3ue2qo8xhmpf1,
   contains_0 as contains2el4s70rdq4ld,
@@ -5349,6 +5411,7 @@ export {
   Triple as Triple1vhi3d0dgpnjb,
   createFailure as createFailure8paxfkfa5dc7,
   ensureNotNull as ensureNotNull1e947j3ixpazm,
+  lazy as lazy2hsh8ze7j6ikd,
   to as to2cs3ny02qtbcb,
 };
 //endregion

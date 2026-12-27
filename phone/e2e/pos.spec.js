@@ -32,6 +32,18 @@ async function menu(page) {
   await button(page, 'Sell').click();
 }
 
+/** Shares the report that is open, as a file that the browser downloads. */
+async function saved(page, kind) {
+  await button(page, 'Share this report').click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog').getByRole('button', { name: kind }).click()]);
+  return file;
+}
+
+async function switchTo(page, name) {
+  await button(page, 'Switch user').click();
+  await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+}
+
 const tile = (page, name) => page.locator('.tile', { hasText: name });
 const total = (page) => page.locator('#total');
 
@@ -94,8 +106,8 @@ test('stock and report follow the sales', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
   await expect(page.getByRole('status')).toContainText('Paid K18, Cash');
   await button(page, 'Report').click();
-  await expect(page.getByRole('row', { name: /^Coke/ })).toHaveText('Coke24123');
-  await expect(page.locator('.cards')).toHaveText('PaidK181 saleUnpaidK00 salesTotalK181 sale');
+  await expect(page.getByRole('row', { name: /^Coke/ })).toHaveText(['Coke × 1K18', 'Coke24123']);
+  await expect(page.locator('.hero')).toHaveText('K181 salePaidK18UnpaidK0');
   await expect(page.getByRole('row', { name: /^Cash/ })).toHaveText('CashK18');
 });
 
@@ -111,9 +123,9 @@ test('makes a PDF of the sales with no internet', async ({ page, context }) => {
   await context.setOffline(true);
   await button(page, 'Report').click();
   await page.evaluate(() => { navigator.canShare = undefined; });
-  await button(page, 'PDF sales report').click();
-  const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Today').click()]);
-  expect(download.suggestedFilename()).toMatch(/^sales-\d{4}-\d\d-\d\d-today\.pdf$/);
+  const download = await saved(page, /^PDF/);
+  expect(download.suggestedFilename()).toMatch(/^sales-\d{4}-\d\d-\d\d\.pdf$/);
+  await expect(page.locator('.toast')).toContainText('PDF saved in your downloads');
   const pdf = await readFile(await download.path(), 'latin1');
   expect(pdf.startsWith('%PDF-1.4')).toBe(true);
   expect(pdf).toContain('(1 x Coke)');
@@ -155,14 +167,14 @@ test('a sale can be closed unpaid, and settled later', async ({ page }) => {
   await expect(page.getByRole('status')).toContainText('Unpaid: K45.50, Mary');
   await expect(total(page)).toHaveCount(0);
   await button(page, 'Report').click();
-  await expect(page.locator('.cards')).toHaveText('PaidK00 salesUnpaidK45.501 saleTotalK45.501 sale');
+  await expect(page.locator('.hero')).toHaveText('K45.501 salePaidK0UnpaidK45.50');
   await page.getByRole('button', { name: /^Mary/ }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: /^Unpaid/ })).toHaveCount(0);
   await button(page, 'Add payment method').click();
   await button(page, 'Save').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
   await expect(page.getByRole('status')).toContainText('Paid K45.50, Cash');
-  await expect(page.locator('.cards')).toHaveText('PaidK45.501 saleUnpaidK00 salesTotalK45.501 sale');
+  await expect(page.locator('.hero')).toHaveText('K45.501 salePaidK45.50UnpaidK0');
   await page.screenshot({ path: 'test-results/report.png' });
 });
 
@@ -296,15 +308,14 @@ test('the report goes back a day, and asks for a backup of it', async ({ page })
   await expect(button(page, 'Save backup')).toHaveCount(0);
   await page.clock.setFixedTime(new Date('2026-12-26T00:30:00'));
   await button(page, 'Report').click();
-  await expect(page.locator('.cards')).toContainText('PaidK0');
+  await expect(page.locator('.hero')).toHaveText('K00 sales');
   await page.screenshot({ path: 'test-results/remind.png' });
   await button(page, 'Day before').click();
   await expect(page.locator('.days')).toContainText('25 December');
-  await expect(page.locator('.cards')).toContainText('PaidK151 sale');
+  await expect(page.locator('.hero')).toHaveText('K151 salePaidK15UnpaidK0');
   await page.screenshot({ path: 'test-results/day.png' });
   await page.evaluate(() => { navigator.canShare = undefined; });
-  await button(page, 'PDF sales report').click();
-  const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog').getByRole('button', { name: /25 December/ }).click()]);
+  const pdf = await saved(page, /^PDF/);
   expect(pdf.suggestedFilename()).toBe('sales-2026-12-25.pdf');
   expect(await readFile(await pdf.path(), 'latin1')).toContain('(Paid \\(1\\))');
   await button(page, 'Day after').click();
@@ -324,9 +335,9 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await button(page, 'Save').click();
   await expect(page.locator('.toast')).toContainText('New PIN saved for Mary');
   await button(page, 'Lock').click();
-  await button(page, 'Mary').click();
+  await switchTo(page, 'Mary');
   await unlock(page, '1111');
-  await expect(page.locator('.toast')).toContainText('Wrong PIN');
+  await expect(page.getByRole('status')).toContainText('Wrong PIN');
   await unlock(page, '2222');
   await button(page, 'More').click();
   await button(page, 'Mary').click();
@@ -696,7 +707,7 @@ test('the report puts paid and unpaid next to each other, with a sub-total for e
   await unlock(page, '5678');
   await button(page, 'Save').click();
   await button(page, 'Lock').click();
-  await button(page, 'Mary').click();
+  await switchTo(page, 'Mary');
   await unlock(page, '5678');
   await button(page, 'Not today').click();
   await sellAs('Nshima');
@@ -706,7 +717,7 @@ test('the report puts paid and unpaid next to each other, with a sub-total for e
   await sellAs('Coke', 'Coke');
   await page.getByRole('dialog').getByRole('button', { name: 'Cash' }).click();
   await button(page, 'Report').click();
-  await expect(page.locator('.cards')).toHaveText('PaidK452 salesUnpaidK45.501 saleTotalK90.503 sales');
+  await expect(page.locator('.hero')).toHaveText('K90.503 salesPaidK45UnpaidK45.50');
   const rows = (name) => page.getByRole('row', { name });
   await expect(rows(/^Mary K30/)).toHaveText('MaryK30K45.50K75.50');
   await expect(rows(/^Adam K15/)).toHaveText('AdamK15–K15');
@@ -715,8 +726,7 @@ test('the report puts paid and unpaid next to each other, with a sub-total for e
   expect(await page.evaluate(() => document.querySelector('main').scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/report.png', fullPage: true });
   await page.evaluate(() => { navigator.canShare = undefined; });
-  await button(page, 'PDF sales report').click();
-  const [pdf] = await Promise.all([page.waitForEvent('download'), button(page, 'Today').click()]);
+  const pdf = await saved(page, /^PDF/);
   await pdf.saveAs('test-results/report.pdf');
   expect(await readFile('test-results/report.pdf', 'latin1')).toContain('(Sold by Mary)');
 });
@@ -729,7 +739,7 @@ test('large amounts and long names fit in the report on small and large phones',
   await unlock(page, '5678');
   await button(page, 'Save').click();
   await button(page, 'Lock').click();
-  await button(page, 'Chimwemwe-Mwansa Mulenga-Kapambwe').click();
+  await switchTo(page, 'Chimwemwe-Mwansa Mulenga-Kapambwe');
   await unlock(page, '5678');
   for (const [name, price] of [['Lunch', '1234.50'], ['Wedding', '1234567.50']]) {
     await addItem(page, name, price, 'Food');
@@ -742,7 +752,7 @@ test('large amounts and long names fit in the report on small and large phones',
     await button(page, 'Report').click();
     for (const width of [320, 390, 844]) {
       await page.setViewportSize({ width, height: 700 });
-      const over = await page.evaluate(() => [...document.querySelectorAll('main, .cards div, .cards strong, table')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth).map((e) => e.className || e.tagName));
+      const over = await page.evaluate(() => [...document.querySelectorAll('main, .hero, .hero strong, .split div, .split b, table')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth).map((e) => e.className || e.tagName));
       expect(over, `${name} at ${width}`).toEqual([]);
       await page.screenshot({ path: `test-results/wide-${name}-${width}.png`, fullPage: true });
     }
@@ -818,7 +828,7 @@ test('a tax is in the price or comes on top, and an item can go without', async 
   await expect(total(page)).toHaveText('K15');
   await cash(page);
   await button(page, 'Report').click();
-  await expect(page.getByRole('row', { name: /^VAT 16%/ })).toHaveText('VAT 16%K2.07');
+  await expect(page.getByRole('row', { name: /^VAT 16%/ })).toHaveText('VAT 16% in the totalK2.07');
   await page.getByRole('button', { name: /^Walk-in/ }).click();
   await expect(page.getByRole('dialog')).toContainText('VAT 16% in the total: K2.07');
   await button(page, 'Close').click();
@@ -843,7 +853,7 @@ test('a tax is in the price or comes on top, and an item can go without', async 
   await unlock(page);
   await button(page, 'Not today').click();
   await button(page, 'Report').click();
-  await expect(page.locator('.cards')).toContainText('K77.90');
+  await expect(page.locator('.hero')).toContainText('K77.90');
 });
 
 /** Shows this barcode to the camera. */
@@ -953,4 +963,148 @@ test('a small phone on its side shows the items next to the cart', async ({ page
   expect(cart.x).toBeGreaterThanOrEqual(items.x + items.width);
   expect(items.height).toBeGreaterThan(120);
   await expect(button(page, 'Pay')).toBeInViewport({ ratio: 1 });
+});
+
+test('the PIN screen starts with whoever signed in last, and another can take over', async ({ page }) => {
+  await start(page);
+  await button(page, 'More').click();
+  await button(page, 'Lock').click();
+  await expect(page.getByRole('heading', { name: 'Adam' })).toBeVisible();
+  await button(page, 'Switch user').click();
+  await expect(page.getByRole('dialog')).toContainText('Only Adam uses this phone');
+  await button(page, 'Close').click();
+  await unlock(page);
+  await button(page, 'More').click();
+  await button(page, 'Add user').click();
+  await page.getByLabel('Name').fill('Mary');
+  await unlock(page, '1111');
+  await button(page, 'Save').click();
+  await button(page, 'Lock').click();
+  await switchTo(page, 'Mary');
+  const key = await button(page, '5').boundingBox();
+  await unlock(page, '9999');
+  await expect(page.getByRole('status')).toHaveText('Wrong PIN. Try again.');
+  expect(await button(page, '5').boundingBox()).toEqual(key);
+  await page.screenshot({ path: 'test-results/pin.png' });
+  await unlock(page, '1111');
+  await expect(button(page, 'Lock')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Mary' })).toBeVisible();
+});
+
+test('the report covers a week or a month, and a day in it can be opened', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-22T12:00:00'));
+  await menu(page);
+  await addMethods(page);
+  await sellCoke(page);
+  await page.clock.setFixedTime(new Date('2026-12-24T12:00:00'));
+  await sellCoke(page);
+  await sellCoke(page);
+  await button(page, 'Report').click();
+  await expect(page.locator('.hero')).toContainText('K302 sales');
+  await button(page, 'Week').click();
+  await expect(page.locator('.days')).toContainText('21 to 27 December 2026');
+  await expect(page.locator('.hero')).toContainText('K453 sales');
+  await expect(button(page, 'Week after')).toBeDisabled();
+  await page.screenshot({ path: 'test-results/week.png', fullPage: true });
+  await button(page, 'Month').click();
+  await expect(page.locator('.days')).toContainText('December 2026');
+  await button(page, 'Month before').click();
+  await expect(page.locator('.hero')).toContainText('K00 sales');
+  await button(page, 'Month after').click();
+  await button(page, 'Tue 22 Dec').click();
+  await expect(page.locator('.days')).toContainText('Tue, 22 December 2026');
+  await expect(page.locator('.hero')).toContainText('K151 sale');
+  await button(page, 'All').click();
+  await expect(page.locator('.hero')).toContainText('K453 sales');
+});
+
+test('a report goes out as a message with a link that anyone can open, until it is stopped', async ({ page, browser }) => {
+  await menu(page);
+  await addMethods(page);
+  await sellCoke(page);
+  await button(page, 'Report').click();
+  await page.evaluate(() => { navigator.share = async ({ text }) => { window.sent = text; }; });
+  const send = async () => {
+    await button(page, 'Share this report').click();
+    await page.evaluate(() => { window.sent = null; });
+    await page.getByRole('button', { name: /^WhatsApp/ }).click();
+    await expect.poll(() => page.evaluate(() => window.sent)).toBeTruthy();
+    return page.evaluate(() => window.sent);
+  };
+  await button(page, 'Share this report').click();
+  await page.screenshot({ path: 'test-results/share.png' });
+  await button(page, 'Close').click();
+  const text = await send();
+  expect(text).toContain('*K15* from 1 sale');
+  const link = text.match(/http\S+\/r\/\S+/)[0];
+  const other = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const errors = [];
+  other.on('pageerror', (e) => errors.push(e.message));
+  other.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await other.goto(link);
+  await expect(other.locator('.hero')).toHaveText('K151 salePaidK15UnpaidK0');
+  await expect(other.getByRole('row', { name: /^Coke/ })).toHaveText('Coke × 1K15');
+  await expect(other.getByRole('link', { name: 'Try Mii' })).toHaveAttribute('href', 'https://mii.bantoo.app');
+  await other.screenshot({ path: 'test-results/link.png', fullPage: true });
+  await other.evaluate(() => { navigator.canShare = undefined; });
+  const [excel] = await Promise.all([other.waitForEvent('download'), button(other, 'Get this report as an Excel file').click()]);
+  expect((await readFile(await excel.path())).subarray(0, 4).toString('latin1')).toBe('PK\x03\x04');
+  expect(errors).toEqual([]);
+  // Without the whole address there is nothing to read.
+  await other.goto(link.split('#')[0]);
+  await other.reload();
+  await expect(other.locator('main')).toContainText('The link is not complete');
+  await button(page, 'Share this report').click();
+  await button(page, 'Stop 1 link sent from this phone').click();
+  await expect(page.locator('.toast')).toContainText('no longer open');
+  await other.goto(link);
+  await other.reload();
+  await expect(other.locator('main')).toContainText("This report can't be opened");
+  // Without the link, nothing is sent to the server.
+  await button(page, 'Share this report').click();
+  await page.getByLabel(/Add a link/).uncheck();
+  await button(page, 'Close').click();
+  await page.context().setOffline(true);
+  await page.evaluate(() => { localStorage['mii-link'] = '1'; });
+  expect(await send()).toMatch(/https:\/\/mii\.bantoo\.app$/);
+  await expect(page.locator('.toast')).toContainText('Without the link: No connection.');
+  await other.context().close();
+});
+
+test('a message never covers anything, on small and large screens', async ({ page }) => {
+  // Whatever can be read or tapped, and is in sight, has to be outside the message.
+  const covered = () => page.evaluate(() => {
+    const box = document.querySelector('.toast').getBoundingClientRect();
+    const out = (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, r }; };
+    const root = document.querySelector('.sheet') ?? document.querySelector('#app');
+    return [...root.querySelectorAll('button, input, h1, h2, p, td, strong, small')].filter((e) => !e.closest('.toast')).filter((e) => {
+      const { r } = out(e);
+      if (!r.width || r.bottom <= box.top + 1 || r.top >= box.bottom - 1 || r.right <= box.left || r.left >= box.right) return false;
+      // A page that scrolls may have more behind its edge. That is out of sight, not covered.
+      const scroller = e.closest('.page, .grid, .panel, .center, .cart ul')?.getBoundingClientRect();
+      return !scroller || (Math.min(r.bottom, scroller.bottom) > box.top + 1 && Math.max(r.top, scroller.top) < box.bottom - 1);
+    }).map((e) => e.textContent || e.tagName);
+  });
+  await menu(page);
+  await addMethods(page);
+  for (const [width, height] of [[320, 568], [390, 844], [667, 375], [1024, 768]]) {
+    await page.setViewportSize({ width, height });
+    await button(page, 'Sell').click();
+    await sellCoke(page);
+    await expect(page.locator('.toast')).toContainText('Paid');
+    expect(await covered(), `after a sale at ${width}`).toEqual([]);
+    await button(page, 'Report').click();
+    await expect(page.locator('.toast')).toContainText('Paid');
+    await page.locator('.page').evaluate((e) => e.scrollTo(0, 9999));
+    expect(await covered(), `on the report at ${width}`).toEqual([]);
+    await page.screenshot({ path: `test-results/toast-${width}.png` });
+    await button(page, 'Items').click();
+    await button(page, 'Add item').click();
+    await button(page, 'Save').click();
+    await expect(page.locator('.toast')).toContainText('Enter the selling price');
+    expect(await covered(), `in a panel at ${width}`).toEqual([]);
+    await page.screenshot({ path: `test-results/toast-panel-${width}.png` });
+    await button(page, 'Close').click();
+  }
 });

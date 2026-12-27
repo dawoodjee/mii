@@ -9,6 +9,8 @@ import org.w3c.dom.*
 private enum class Page(val title: String) { Today("Today"), Shops("Shops"), Subscribers("Subscribers"), Insights("Insights"), Settings("Settings") }
 
 private val root get() = document.getElementById("app") as HTMLElement
+/** The same picture on every page, so that it does not load again and blink. */
+private val logo by lazy { document.createElement("img").apply { setAttribute("src", "/manage/icon.png"); setAttribute("alt", "") } }
 private var toastTimer = 0
 /** Counts the pages that were opened, so that a slow answer for an earlier one is not shown. */
 private var opened = 0
@@ -33,7 +35,7 @@ private fun show() {
     root.className = "manage"
     root.el("nav") {
         setAttribute("aria-label", "Pages")
-        el("img") { setAttribute("src", "/manage/icon.png"); setAttribute("alt", "") }
+        appendChild(logo)
         for (p in Page.entries) button(p.title, if (p == page) "on" else "") { go(p.name) }.apply { if (p == page) setAttribute("aria-current", "page") }
     }
     val main = root.el("main", "page")
@@ -74,7 +76,11 @@ private fun load(place: Element, get: suspend () -> (Element.() -> Unit)) {
 private fun toast(text: String) {
     document.querySelector(".toast")?.remove()
     window.clearTimeout(toastTimer)
-    val e = document.body!!.el("div", "toast") { setAttribute("role", "status"); el("span", text = text) }
+    val e = document.querySelector(".sheet")?.let { sheet ->
+        sheet.el("div", "toast").also { sheet.prepend(it) }
+    } ?: root.el("div", "toast")
+    e.setAttribute("role", "status")
+    e.el("span", text = text)
     toastTimer = window.setTimeout({ e.remove() }, 4000)
 }
 
@@ -84,7 +90,11 @@ private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit)
     val before = document.activeElement as? HTMLElement
     document.body!!.el("div", "sheet") {
         val shade = this
-        fun close() { shade.remove(); before?.focus() }
+        fun close() {
+            shade.querySelector(".toast")?.let { root.append(it) }
+            shade.remove()
+            before?.focus()
+        }
         onclick = { if (it.target == shade) close() }
         onkeydown = { if (it.key == "Escape") close() }
         el("form", "panel") {

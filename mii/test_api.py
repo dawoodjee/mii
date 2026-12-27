@@ -107,3 +107,21 @@ class TestApi(IntegrationTestCase):
 
 	def test_token_is_not_kept(self):
 		self.assertFalse(frappe.db.exists("Mii Phone", {"token_hash": self.a}))
+
+	def test_a_report_can_be_read_until_it_is_stopped_or_too_old(self):
+		kept = api.keep_report(sealed="AAAA/+8=")
+		self.assertRegex(kept["id"], r"^[a-z0-9]{12}$")
+		self.assertEqual(api.read_report(id=kept["id"]), {"sealed": "AAAA/+8="})
+		api.stop_report(id=kept["id"], stop="something else")
+		self.assertIn("sealed", api.read_report(id=kept["id"]))
+		api.stop_report(id=kept["id"], stop=kept["stop"])
+		self.assertEqual(api.read_report(id=kept["id"])["error"], "gone")
+		old = api.keep_report(sealed="AAAA")["id"]
+		frappe.db.set_value("Mii Report", old, "expires", "2020-01-01")
+		self.assertEqual(api.read_report(id=old)["error"], "gone")
+		api.delete_old_reports()
+		self.assertFalse(frappe.db.exists("Mii Report", old))
+		for wrong in (None, "", "<script>", "A" * 300_001):
+			self.assertEqual(api.keep_report(sealed=wrong)["error"], "report")
+		for wrong in (None, "", "%"):
+			self.assertEqual(api.read_report(id=wrong)["error"], "gone")

@@ -1,10 +1,11 @@
-"""Serves the phone app at /pos and the management app at /manage, so that installing this app on a site is all it takes.
+"""Serves the phone app at /pos, reports sent as a link at /r/ and the management app at /manage, so that installing this app on a site is all it takes.
 
 The files come from `npm run build`. They cannot be under /assets: the app has to answer for /pos itself to work without
 internet, and a browser only allows that to a worker that comes from the top of the site.
 """
 
 import mimetypes
+import re
 from pathlib import Path
 
 import frappe
@@ -67,3 +68,33 @@ class ManageApp(BaseRenderer):
 		page = (MANAGE / "index.html").read_text(encoding="utf-8").replace("{{ csrf }}", frappe.utils.escape_html(frappe.sessions.get_csrf_token()))
 		headers = {"Cache-Control": "no-store", "X-Frame-Options": "SAMEORIGIN", "X-Content-Type-Options": "nosniff"}
 		return Response(page, mimetype="text/html", headers=headers)
+
+
+class SharedReport(BaseRenderer):
+	"""A report that was sent as a link: /r/<id>#<key>. The page is the same for every report, because the server can't read them.
+
+	It is a part of the phone app. Its files have their own address, so that an older app on this phone can't answer for them.
+	"""
+
+	def can_render(self):
+		return self._file().is_file()
+
+	def _file(self):
+		folder = (FOLDER / "pos").resolve()
+		if not self.path.startswith("r/files/"):
+			return folder / "report.txt" if re.fullmatch(r"r/[a-z0-9]{8,20}", self.path) else folder
+		file = (folder / self.path.removeprefix("r/files/")).resolve()
+		return file if file.is_relative_to(folder) and file.suffix != ".txt" else folder
+
+	def render(self):
+		file = self._file()
+		if file.suffix != ".txt":
+			return _send(file)
+		response = Response(file.read_bytes(), mimetype="text/html")
+		response.headers.update({
+			"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex",
+			# The key is in the address of this page, so nothing from elsewhere may run here or be told where it was.
+			"Referrer-Policy": "no-referrer",
+			"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'",
+		})  # fmt: skip
+		return response

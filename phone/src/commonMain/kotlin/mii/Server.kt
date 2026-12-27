@@ -27,6 +27,15 @@ class ErpNext(
 /** [forgetUsers] names the last time someone removed the users of this phone on the server, if ever. */
 class Answer(val accepted: Map<Key, String>, val records: List<Remote>, val cursor: String, val more: Boolean, val forgetUsers: String?, val rules: Rules?)
 
+/** How long the server keeps a report that was sent as a link. */
+const val REPORT_DAYS = 30
+
+/** A report on the server. Only [secret] opens it, and the server never gets that. [stop] is for the phone that made it. */
+class ReportLink(val id: String, val secret: String, val stop: String) {
+    /** Browsers do not send what is behind the #. */
+    val path: String get() = "/r/$id#$secret"
+}
+
 /** Everything a phone can ask mii/api.py. */
 class Server(private val device: Device) {
     private suspend fun ask(method: String, token: String? = null, body: Doc = emptyMap()): Doc {
@@ -69,6 +78,16 @@ class Server(private val device: Device) {
 
     suspend fun teamPhones(team: Team): List<TeamPhone> =
         ask("phones", team.token).docs("phones").map { TeamPhone(it.getValue("id") as String, it.text("name") ?: "", it["me"] == true, it.number("seen")) }
+
+    /** Keeps a locked report for [REPORT_DAYS] days, for whoever has its link. */
+    suspend fun keepReport(sealed: String, secret: String): ReportLink =
+        ask("keep_report", body = mapOf("sealed" to sealed)).let { ReportLink(it.getValue("id") as String, secret, it.getValue("stop") as String) }
+
+    /** Makes the link to a report stop working. */
+    suspend fun stopReport(id: String, stop: String) { ask("stop_report", body = mapOf("id" to id, "stop" to stop)) }
+
+    /** The locked report that a link leads to. */
+    suspend fun report(id: String): String = ask("read_report", body = mapOf("id" to id)).getValue("sealed") as String
 
     private suspend fun erpnext(team: Team, method: String, body: Doc = emptyMap()): ErpNext {
         val a = ask(method, team.token, body)

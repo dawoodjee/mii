@@ -16,6 +16,7 @@ object Browser : Device {
     override fun newId() = mii.newId()
     override fun dateTime(at: Long) = localDateTime(at)
     override suspend fun hashPin(pin: String, salt: String) = mii.hashPin(pin, salt)
+    override suspend fun seal(text: String, secret: String) = mii.seal(text, secret)
     override suspend fun sql(statements: List<Sql>) = db.run(statements)
     override fun toJson(value: Any?) = mii.toJson(value)
     override fun fromJson(text: String) = docFrom(JSON.parse(text))
