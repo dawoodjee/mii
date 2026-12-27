@@ -17,7 +17,6 @@ internal fun Element.amounts(name: String, vararg sums: Money): HTMLElement = el
 internal fun Element.summary(r: Summary, allItems: Boolean, showItems: () -> Unit, openDay: ((Part) -> Unit)? = null) {
     // Amounts too long for three columns get a line of their own, below the name.
     val wide = listOf(r.all.paid, r.all.unpaid, r.all.total).any { formatMoney(it).length > 9 }
-    val split = r.all.unpaid > 0
 
     fun parts(title: String, list: List<Part>, open: ((Part) -> Unit)? = null) {
         if (list.isEmpty()) return
@@ -25,31 +24,27 @@ internal fun Element.summary(r: Summary, allItems: Boolean, showItems: () -> Uni
         el("table") {
             fun line(p: Part, last: Boolean = false) {
                 fun Element.name() { if (open == null || last) textContent = p.name else button(p.name, "day") { open(p) } }
-                if (!split) return el("tr", if (last) "sum" else "") { el("td") { name() }; el("td", text = formatMoney(p.total)) }.let {}
                 if (wide) el("tr", "who") { el("th") { setAttribute("colspan", "4"); name() } }
                 amounts("", p.paid, p.unpaid, p.total).apply {
                     if (last) className = "sum"
                     if (!wide) firstElementChild!!.name()
                 }
             }
-            if (split) el("tr") { for (h in listOf("", "Paid", "Unpaid", "Total")) el("th", text = h) }
+            el("tr") { for (h in listOf("", "Paid", "Unpaid", "Total")) el("th", text = h) }
             for (p in list) line(p)
             if (list.size > 1) line(r.all, last = true)
         }
     }
 
-    el("section", "hero") {
-        el("strong", text = formatMoney(r.all.total))
-        el("small", text = countOf(r.all.count, "sale"))
-        if (r.all.count > 0) el("div", "split") {
-            for ((title, sum) in listOf("Paid" to r.all.paid, "Unpaid" to r.all.unpaid)) el("div") {
-                el("small", text = title)
-                el("b", text = formatMoney(sum))
-            }
+    el("div", if (wide) "cards wide" else "cards") {
+        for ((title, sum, count) in listOf(Triple("Paid", r.all.paid, r.paidCount), Triple("Unpaid", r.all.unpaid, r.all.count - r.paidCount), Triple("Total", r.all.total, r.all.count))) el("div") {
+            el("small", text = title)
+            el("strong", text = formatMoney(sum))
+            el("small", text = countOf(count, "sale"))
         }
-        if (r.open.count > 0) el("p", "note", "Still open: ${countOf(r.open.count, "sale")}, ${formatMoney(r.open.total)}, not counted.")
-        if (r.owed.count > 0) el("p", "note", "Owed from other days: ${countOf(r.owed.count, "sale")}, ${formatMoney(r.owed.total)}.")
     }
+    if (r.open.count > 0) el("p", "note", "Still open: ${countOf(r.open.count, "sale")}, ${formatMoney(r.open.total)}, not counted.")
+    if (r.owed.count > 0) el("p", "note", "Owed from other days: ${countOf(r.owed.count, "sale")}, ${formatMoney(r.owed.total)}.")
     parts("Sales people", r.people)
     if (r.methods.isNotEmpty()) {
         el("h2", text = "Paid by")

@@ -935,6 +935,10 @@ private fun sales(n: Int) = if (n == 1) "1 sale" else "$n sales"
 private var reportDay: Long? = null
 private var reportPeriod = Period.DAY
 private var allItems = false
+private var allSales = false
+
+/** How many sales of each person a report longer than a day shows at first. */
+private const val FIRST_SALES = 10
 
 private fun spanAt(period: Period, at: Long) = spanOf(period, at, ::startOfDay) { localDateTime(it).first }
 
@@ -942,10 +946,13 @@ private fun report() {
     val today = startOfToday()
     val span = spanAt(reportPeriod, reportDay ?: today)
     val oneDay = span.period == Period.DAY
+    val isNow = today in span
     val isToday = oneDay && today in span
-    val report = shop.summary(span, team?.shop ?: "", stamp(), ::localDateTime)
+    val sold = shop.sold(span.from, span.until)
+    // On this phone the methods have their whole number.
+    val report = shop.summary(span, team?.shop ?: "", stamp(), ::localDateTime).copy(methods = shop.paidByMethod(sold.paid))
     header("Report") {
-        button("Share", "pill", "Share this report") { shareReport(span) }
+        button("", "pill icon download", "Share this report") { shareReport(span) }
     }
     page("report") {
         classList.add("report")
@@ -982,32 +989,32 @@ private fun report() {
         }
         summary(report, allItems, { allItems = !allItems; render() }) { part -> reportDay = startOfDay(part.at).takeIf { it < today }; reportPeriod = if (report.isByMonth) Period.MONTH else Period.DAY; render() }
         shiftList(span, isToday, mine)
-        if (!oneDay) return@page
-        val sold = shop.sold(span.from, span.until)
+        fun date(at: Long) = shortDate(localDateTime(at).first, localDateTime(today).first)
+        fun time(at: Long) = (if (oneDay) "" else "${date(at)} ") + localDateTime(at).second.take(5)
         val people = sold.byPerson()
         if (people.isNotEmpty()) {
             el("h2", text = "Sales")
             el("table", "sales") {
-                val split = sold.unpaid.isNotEmpty()
-                if (split) el("tr") { for (h in listOf("", "Paid", "Unpaid")) el("th", text = h) }
+                el("tr") { for (h in listOf("", "Paid", "Unpaid")) el("th", text = h) }
                 for ((who, part) in people) {
                     if (people.size > 1) el("tr", "who") { el("th", text = who).setAttribute("colspan", "3") }
-                    for (s in part.all.sortedByDescending { it.paidAt ?: it.closedAt }) soldRow(s, split)
-                    if (split) amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal).className = "sum"
-                    else if (people.size > 1) amounts("Sub-total", part.total).className = "sum"
+                    val list = part.all.sortedByDescending { it.paidAt ?: it.closedAt }
+                    for (s in if (oneDay || allSales) list else list.take(FIRST_SALES)) soldRow(s, time(s.paidAt ?: s.closedAt!!))
+                    amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal).className = "sum"
                 }
             }
+            if (!oneDay && people.any { it.second.all.size > FIRST_SALES }) button(if (allSales) "Show fewer" else "Show all ${sales(sold.all.size)}", "link more") { allSales = !allSales; render() }
             el("p", "note", "Tap a sale to correct it, send a receipt or mark it paid.")
         }
-        val earlier = if (isToday) shop.unpaidSales - sold.unpaid.toSet() else emptyList()
+        val earlier = if (isNow) shop.unpaidSales - sold.unpaid.toSet() else emptyList()
         if (earlier.isNotEmpty()) {
             el("h2", text = "Owed from earlier days")
             el("table", "sales") {
-                for (s in earlier) soldRow(s, false, localDateTime(s.closedAt!!).first)
-                amounts("Total", earlier.sumOf { it.total }).className = "sum"
+                for (s in earlier) soldRow(s, date(s.closedAt!!))
+                amounts("Total", 0, earlier.sumOf { it.total }).className = "sum"
             }
         }
-        if (isToday) {
+        if (isNow) {
             el("h2", text = "Stock")
             el("table") {
                 val counted = shop.counted
@@ -1104,16 +1111,15 @@ private fun shiftDetails(s: Shift) = sheet(s.owner.ifEmpty { "Shift" }) { close 
     }
 }
 
-/** A sale with its amount, in [split] under Paid or under Unpaid. */
-private fun Element.soldRow(s: Sale, split: Boolean, time: String = localDateTime(s.paidAt ?: s.closedAt!!).second.take(5)) = el("tr") {
+/** A sale with its amount under Paid or under Unpaid. */
+private fun Element.soldRow(s: Sale, time: String) = el("tr") {
     el("td") {
         button("", "sale") { if (s.isUnpaid) settle(s) else saleDetails(s) }.apply {
             el("b", text = shop.customers[s.customerId]?.name ?: "")
             el("small", text = listOf(time, if (s.isUnpaid) "" else shop.methodLabel(s), s.lines.joinToString { "${it.qty} ${it.name}" }).filter { it.isNotEmpty() }.joinToString(" · "))
         }
     }
-    if (split) for (here in listOf(!s.isUnpaid, s.isUnpaid)) el("td", text = if (here) formatMoney(s.total) else "")
-    else el("td", text = formatMoney(s.total))
+    for (here in listOf(!s.isUnpaid, s.isUnpaid)) el("td", text = if (here) formatMoney(s.total) else "")
 }
 
 private fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerId]?.name ?: "Sale") { close ->

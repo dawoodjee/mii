@@ -396,24 +396,24 @@ test('test data deleted on the server disappears from an open report, and comes 
   await tile(waiter, 'Nshima').click();
   await payCash(waiter);
   await button(till, 'Report').click();
-  await expect(till.locator('.hero')).toContainText('K60.50', { timeout: 15000 });
+  await expect(till.locator('.cards')).toContainText('K60.50', { timeout: 15000 });
   // An administrator deletes one sale in Frappe's own list.
   const rest = async (path) => (await (await request.get(`/api/resource/${path}`, { headers })).json()).data;
   const [sale] = await rest(`Mii Record?fields=["name","team"]&filters=[["what","=","45.50, Paid, Mary: 1 Nshima"]]&order_by=creation desc&limit=1`);
   const { team } = sale;
   expect((await request.delete(`${process.env.MII_SERVER}/api/resource/Mii Record/${sale.name}`, { headers })).status()).toBe(202);
   const [{ name: deletion }] = await rest(`Mii Deletion?filters=[["team","=","${team}"]]`);
-  await expect(till.locator('.hero')).toContainText('K151 sale', { timeout: 15000 });
+  await expect(till.locator('.cards')).toContainText('K151 sale', { timeout: 15000 });
   await expect(till.locator('main')).not.toContainText('Mary');
   await admin('put_back', { deletion });
-  await expect(till.locator('.hero')).toContainText('K60.50', { timeout: 15000 });
+  await expect(till.locator('.cards')).toContainText('K60.50', { timeout: 15000 });
   // The users go from both phones, once: whoever adds themselves again stays.
   await admin('delete', { team, users: 1, confirm: 'Mii Restaurant' });
   for (const page of [till, waiter]) await expect(page.locator('main')).toContainText('Add yourself', { timeout: 15000 });
   await till.getByLabel('Name').fill('Ruth');
   for (const digit of '4321') await button(till, digit).click();
   await button(till, 'Start').click();
-  await expect(till.locator('.hero')).toContainText('K60.50');
+  await expect(till.locator('.cards')).toContainText('K60.50');
   await till.waitForTimeout(6000);
   await till.reload();
   await expect(till.locator('main')).toContainText('Ruth');
