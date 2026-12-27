@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     kotlin("multiplatform")
     kotlin("plugin.compose")
@@ -10,6 +12,18 @@ val compose = "1.13.0"
 val testServer by tasks.registering(Sync::class) {
     from("../../src/jvmTest/kotlin") { include("mii/TestPhone.kt") }
     into(layout.buildDirectory.dir("test-server"))
+}
+
+// The logo as code, because each system would keep a file of the shared part in another place.
+val logo by tasks.registering {
+    val picture = layout.projectDirectory.file("logo.webp")
+    val folder = layout.buildDirectory.dir("logo")
+    inputs.file(picture)
+    outputs.dir(folder)
+    doLast {
+        val text = Base64.getEncoder().encodeToString(picture.asFile.readBytes())
+        folder.get().file("mii/Logo.kt").asFile.apply { parentFile.mkdirs() }.writeText("package mii\n\ninternal const val LOGO = \"$text\"\n")
+    }
 }
 
 kotlin {
@@ -29,6 +43,7 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir("../../src/commonMain/kotlin")
+            kotlin.srcDir(logo)
             dependencies {
                 api("org.jetbrains.compose.runtime:runtime:$compose")
                 implementation("org.jetbrains.compose.foundation:foundation:$compose")

@@ -29,6 +29,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -36,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.flow.drop
+import org.jetbrains.compose.resources.decodeToImageBitmap
 
 @Composable
 fun MiiApp(app: App) {
@@ -86,10 +90,17 @@ private fun Middle(content: @Composable ColumnScope.() -> Unit) = Box(Modifier.f
 }
 
 @Composable
+private fun Logo() {
+    // Smaller on a short screen, so that the keys fit below it.
+    val short = LocalWindowInfo.current.containerSize.height < with(LocalDensity.current) { 640.dp.roundToPx() }
+    Image(remember { Base64.decode(LOGO).decodeToImageBitmap() }, "Mii POS", Modifier.width(if (short) 80.dp else 180.dp).semantics { heading() })
+}
+
+@Composable
 private fun FirstUser(app: App) = Middle {
     val name = rememberTextFieldState()
     var pin by remember { mutableStateOf("") }
-    Heading("Mii POS", size = 22.sp)
+    Logo()
     Say(if (app.shop.items.isEmpty()) "Add yourself to start selling." else "Your items and sales are here. Add yourself.", align = TextAlign.Center)
     Field("Name", name, last = true)
     Note("4-digit PIN", Modifier.fillMaxWidth())
@@ -103,7 +114,7 @@ private fun Lock(app: App) = Middle {
     var chosen by remember { mutableStateOf<String?>(null) }
     var pin by remember(chosen) { mutableStateOf("") }
     val who = app.users.firstOrNull { it.id == chosen } ?: app.users.singleOrNull()
-    Heading("Mii POS", size = 22.sp)
+    Logo()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (u in app.users) Pill(u.name, on = u == who) { chosen = u.id }
     }

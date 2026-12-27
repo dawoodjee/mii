@@ -16,6 +16,7 @@ WIDTH, HEIGHT = 2 * R + 4 * ARCH + 2 * (2 * R + GAP), 192
 CREAM, TINT, MID, DEEP = (np.array(c, float) for c in ((236, 242, 212), (178, 218, 158), (118, 184, 104), (78, 152, 82)))
 FADE = [(0, TINT), (0.10, (CREAM + TINT) / 2), (0.20, CREAM), (0.28, CREAM), (0.46, TINT), (0.66, MID), (0.88, DEEP), (1, DEEP)]
 PAPER, SHADE = np.array((251.0, 250, 248)), np.array((120.0, 134, 124))
+ORANGE, LIGHT, DARK = (np.array(c, float) for c in ((244, 119, 11), (247, 153, 54), (196, 62, 0)))
 
 
 def segment(x, y, x1, y1, x2, y2):
@@ -50,8 +51,11 @@ def mix(a, b, t):
     return a + (b - a) * t[..., None]
 
 
-def render(size, across, clear=False, over=2):
-    """The logo in a picture of [size], [across] of its width, on paper or on a [clear] background."""
+def render(size, across, clear=False, over=2, tile=None):
+    """The logo in a picture of [size], [across] of its width, on paper or on a [clear] background.
+
+    With [tile] it is on orange, lit from the top left, as on adam.dawoodjee.com. The tile is that part of the picture.
+    """
     w, h = size[0] * over, size[1] * over
     scale = w * across / WIDTH
     py, px = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -82,7 +86,13 @@ def render(size, across, clear=False, over=2):
     near = gaussian_filter(body(6, 8), 7 * scale) * 0.40 * (0.35 + 0.65 * np.clip((y - 60) / 90, 0, 1))
     inside = body()
     glow = MID * 0.8 + 40
-    if clear:
+    if tile:
+        u, v = ((p + 0.5 - full / 2) / (full * tile) + 0.5 for p, full in ((px, w), (py, h)))
+        light = 0.08 * np.logaddexp(0, (1.25 - 0.9 * u - 1.35 * v) / 0.08)
+        under = mix(mix(ORANGE, LIGHT, np.minimum(light, 1.15)), DARK, np.clip(far * 0.6 + near * 0.8, 0, 1))
+    if tile:
+        out = mix(under, color, inside)
+    elif clear:
         alpha = 1 - (1 - inside) * (1 - near) * (1 - far)
         under = mix(np.ones((h, w, 3)) * SHADE, glow, near / np.maximum(near + far, 1e-6))
         out = np.dstack([mix(under, color, inside), alpha * 255])
@@ -96,6 +106,8 @@ if __name__ == "__main__":
     for size in (512, 192):
         render((size, size), 0.76).save(f"web/mii-moss-{size}.png")
     render((720, 400), 0.80, clear=True).save("web/mii-moss.webp", quality=90)
-    # The native apps. Android shows only the middle of its picture, in a shape that each maker chooses.
-    render((1024, 1024), 0.76).save("native/ios/Mii/Assets.xcassets/AppIcon.appiconset/icon.png")
-    render((432, 432), 0.57).save("native/android/src/main/res/mipmap-xxxhdpi/icon_front.png")
+    # The native apps: on the login screen, and on orange as the icon. Android shows only the middle two thirds of its
+    # picture, in a shape that each maker chooses.
+    render((540, 300), 0.80, clear=True).save("native/ui/logo.webp", quality=85)
+    render((1024, 1024), 0.795, tile=1).save("native/ios/Mii/Assets.xcassets/AppIcon.appiconset/icon.png")
+    render((432, 432), 0.53, tile=2 / 3).save("native/android/src/main/res/mipmap-xxxhdpi/icon_front.png")

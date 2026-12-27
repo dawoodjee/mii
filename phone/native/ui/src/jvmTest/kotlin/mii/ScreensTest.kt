@@ -409,7 +409,12 @@ class ScreensTest {
     fun `everything fits on a small phone, a phone on its side and a tablet`() {
         val (_, app) = phone()
         for ((name, width, height) in listOf(Triple("10-small", 320, 568), Triple("11-sideways", 740, 360), Triple("12-tablet", 1024, 768))) screen(app, width, height) {
-            if (app.user == null) { start(); menu(app); tap("Nshima with Bream"); tap("Water 750ml") }
+            if (app.user == null) {
+                see("Add yourself to start selling.")
+                onNodeWithText("Start").assertIsDisplayed()
+                picture("21-small-start")
+                start(); menu(app); tap("Nshima with Bream"); tap("Water 750ml")
+            }
             see("K85")
             onNode(hasText("Pay") and hasClickAction()).assertIsDisplayed()
             picture(name)
