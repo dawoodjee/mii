@@ -22,6 +22,7 @@ class ScreensTest {
     private val file = File.createTempFile("mii", ".db")
     private val world = TestServer()
     private var online = true
+    private val sent = mutableListOf<Pair<String, ByteArray>>()
     /** How much later it is than the clock says. */
     private var later = 0L
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
@@ -33,6 +34,8 @@ class ScreensTest {
         val platform = object : JavaPlatform() {
             override val name = "Android"
             override val database = database.path
+            override fun thumbnail(photo: ByteArray) = photo.takeIf { it.isNotEmpty() }
+            override fun share(name: String, type: String, content: ByteArray) { sent += name to content }
             override suspend fun post(url: String, headers: Map<String, String>, body: String): Reply? {
                 assertTrue(url.startsWith("$SERVER/api/method/mii.api."))
                 if (!online) return null
@@ -272,6 +275,134 @@ class ScreensTest {
         a.cameBack()
         runBlocking { withTimeout(10_000) { while (a.shop.openSale("c1")?.total != 9000L) delay(20) } }
         other.delete()
+    }
+
+    @Test
+    fun `an item is added with stock and a photo, changed, counted and hidden`() {
+        val (_, app) = phone()
+        testPhoto = java.io.ByteArrayOutputStream().also { out ->
+            val dish = java.awt.image.BufferedImage(320, 320, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            dish.createGraphics().run { color = java.awt.Color(0xC98B3C); fillRect(0, 0, 320, 320); color = java.awt.Color(0x7A4A1E); fillOval(60, 60, 200, 200) }
+            ImageIO.write(dish, "jpg", out)
+        }.toByteArray()
+        screen(app, 390, 844) {
+            start()
+            menu(app)
+            tap("Items")
+            see("Village Chicken")
+            press("Add item")
+            type("Item name", "Fritters")
+            type("Selling price", "5")
+            type("Category", "Snacks")
+            type("Opening stock (optional)", "40")
+            type("Order price (optional)", "2.5.5")
+            type("Barcode (optional)", "6001234567890")
+            onNodeWithText("Add photo").performScrollTo().performClick()
+            see("Change photo")
+            picture("13-new-item")
+            onNode(hasText("Save") and hasClickAction()).performScrollTo().performClick()
+            see("Enter the order price")
+            onNodeWithContentDescription("Order price (optional)").performScrollTo()
+            type("Order price (optional)", "2.50")
+            onNode(hasText("Save") and hasClickAction()).performScrollTo().performClick()
+            gone("New item")
+            gone("Enter the order price")
+            val item = app.till.shop.items.getValue("Fritters")
+            assertEquals("Snacks", item.group)
+            assertEquals(item, app.till.shop.scanned("6001234567890"))
+            assertNotNull(app.picture(item.image))
+            onNodeWithText("Fritters").performScrollTo()
+            picture("14-items")
+            tap("Fritters")
+            type("Selling price", "6")
+            onNode(hasText("Save") and hasClickAction()).performScrollTo().performClick()
+            waitUntil(timeoutMillis = 10_000) { app.till.shop.items.getValue("Fritters").price == 600L }
+            gone("Item name")
+            tap("Stock")
+            see("Opening stock")
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Fritters"))
+            see("40 left")
+            tap("Fritters")
+            type("Quantity (Nos)", "x")
+            tap("Save")
+            see("Enter a whole number")
+            type("Quantity (Nos)", "36")
+            picture("15-count")
+            tap("Save")
+            see("36 left")
+            picture("16-stock")
+            tap("Items")
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Fritters"))
+            tap("Fritters")
+            onNodeWithText("Hide from menu").performScrollTo().performClick()
+            see("Hidden")
+        }
+        assertTrue(app.till.shop.items.getValue("Fritters").disabled)
+    }
+
+    @Test
+    fun `the report of a day, with a shift, a correction and a PDF`() {
+        val (_, app) = phone()
+        fun ComposeUiTest.scrollTo(text: String) = onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        screen(app, 390, 844) {
+            start()
+            menu(app)
+            tap("Report")
+            scrollTo("Start shift")
+            tap("Start shift")
+            type("Cash you start with", "100")
+            onAllNodes(hasText("Start shift") and hasClickAction()).onLast().performClick()
+            see("Shift started")
+            runBlocking {
+                app.act {
+                    fun stamp(who: String = "Mary") = app.till.stamp().copy(user = who)
+                    var shop = app.till.shop
+                    for ((customer, item, how) in listOf(Triple(WALK_IN, "Beef Burger", "cash"), Triple("c1", "Coke 500ml", "airtel"), Triple("c1", "Mosi Lager", UNPAID))) {
+                        shop = shop.change(customer, item, 2, stamp())
+                        shop = shop.pay(shop.openSale(customer)!!.id, how, stamp().at, "Mary")
+                    }
+                    shop = shop.change(WALK_IN, "Water 750ml", 1, stamp("Joseph")).let { it.pay(it.openSale(WALK_IN)!!.id, "cash", stamp().at, "Joseph") }
+                    app.till.save(shop)
+                }.join()
+            }
+            see("K220")
+            picture("17-report")
+            scrollTo("Sub-total")
+            onNode(hasText("Beef Burger", substring = true) and hasClickAction()).performScrollTo()
+            picture("18-sales")
+            onNode(hasText("Beef Burger", substring = true) and hasClickAction()).performClick()
+            see("Send receipt")
+            picture("19-sale")
+            tap("Send receipt")
+            waitUntil { sent.isNotEmpty() }
+            tap("Change payment method")
+            see("What should it be?")
+            tap("Airtel")
+            see("Changed to Airtel")
+            // Whoever owes money pays it.
+            onNode(hasText("Mosi Lager", substring = true) and hasClickAction()).performScrollTo().performClick()
+            see("How was K50 paid?")
+            tap("Cash")
+            see("Paid K50, Cash")
+            assertTrue(app.till.shop.unpaidSales.isEmpty())
+            onNode(hasScrollToNodeAction()).performScrollToIndex(0)
+            tap("Close shift")
+            type("Cash you counted", "140")
+            see("K10 short")
+            picture("20-shift")
+            onAllNodes(hasText("Close shift") and hasClickAction()).onLast().performClick()
+            see("Shift closed. K10 short")
+            press("PDF sales report")
+            tap("Last 7 days")
+            waitUntil { sent.size == 2 }
+            onNode(hasScrollToNodeAction()).performScrollToIndex(0)
+            press("Day before")
+            see("0 sales")
+            press("Day after")
+            see("Today, ")
+        }
+        assertTrue(sent.all { (name, pdf) -> name.endsWith(".pdf") && pdf.decodeToString().startsWith("%PDF") })
+        File(System.getProperty("pictures"), "report.pdf").writeBytes(sent.last().second)
     }
 
     @Test

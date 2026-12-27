@@ -1,6 +1,8 @@
 package mii
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -10,9 +12,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -64,11 +68,11 @@ private val round = RoundedCornerShape(22.dp)
 
 /** [on] is only given when it is one of several to choose from. */
 @Composable
-fun Pill(text: String, modifier: Modifier = Modifier, on: Boolean? = null, strong: Boolean = false, label: String? = null, more: String? = null, action: () -> Unit) {
+fun Pill(text: String, modifier: Modifier = Modifier, on: Boolean? = null, strong: Boolean = false, label: String? = null, more: String? = null, enabled: Boolean = true, action: () -> Unit) {
     val back = if (strong) Moss.strong else if (on == true) Moss.on else Moss.pill
     Row(
-        modifier.clip(round).background(back)
-            .then(if (on == null) Modifier.clickable(role = Role.Button, onClick = action) else Modifier.selectable(on, role = Role.Button, onClick = action))
+        modifier.alpha(if (enabled) 1f else .45f).clip(round).background(back)
+            .then(if (on == null) Modifier.clickable(enabled, role = Role.Button, onClick = action) else Modifier.selectable(on, enabled, role = Role.Button, onClick = action))
             .then(if (label == null) Modifier else Modifier.semantics { contentDescription = label })
             .sizeIn(minWidth = 44.dp, minHeight = 44.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
@@ -101,16 +105,21 @@ val TextFieldState.value: String get() = text.toString()
 fun Field(
     label: String, value: TextFieldState, modifier: Modifier = Modifier, hint: String = "",
     keyboard: KeyboardType = KeyboardType.Text, last: Boolean = false, focus: Boolean = false,
+    /** Typing replaces what is there. */
+    replace: Boolean = false, enabled: Boolean = true,
 ) = Column(modifier, Arrangement.spacedBy(4.dp)) {
     Note(label, Modifier.clearAndSetSemantics {})
     val here = remember { FocusRequester() }
+    val touch = remember { MutableInteractionSource() }
+    val focused by touch.collectIsFocusedAsState()
+    if (replace) LaunchedEffect(focused) { if (focused) { withFrameNanos {}; value.edit { selectAll() } } }
     BasicTextField(
         value, Modifier.fillMaxWidth().focusRequester(here).semantics { contentDescription = label },
-        textStyle = TextStyle(Moss.ink, 16.sp), lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(Moss.strong),
+        enabled = enabled, interactionSource = touch, textStyle = TextStyle(if (enabled) Moss.ink else Moss.quiet, 16.sp), lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(Moss.strong),
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = if (last) ImeAction.Done else ImeAction.Next),
         decorator = { input ->
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).border(1.dp, Moss.line, RoundedCornerShape(12.dp))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (enabled) Color.White else Moss.side).border(1.dp, Moss.line, RoundedCornerShape(12.dp))
                     .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 10.dp),
                 Alignment.CenterStart,
             ) {

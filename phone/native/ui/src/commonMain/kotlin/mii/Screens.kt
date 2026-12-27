@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -56,7 +57,18 @@ fun MiiApp(app: App) {
                 !app.open -> Unit
                 app.user == null -> if (app.users.isEmpty()) FirstUser(app) else Lock(app)
                 else -> {
-                    Box(Modifier.weight(1f)) { if (app.tab == Tab.Sell) Sell(app, roomy) else More(app) }
+                    val places = rememberSaveableStateHolder() // each tab stays where it was scrolled to
+                    Box(Modifier.weight(1f)) {
+                        places.SaveableStateProvider(app.tab.name) {
+                            when (app.tab) {
+                                Tab.Sell -> Sell(app, roomy)
+                                Tab.Items -> ItemsPage(app)
+                                Tab.Stock -> StockPage(app)
+                                Tab.Report -> ReportPage(app)
+                                Tab.More -> More(app)
+                            }
+                        }
+                    }
                     Tabs(app)
                 }
             }
@@ -114,7 +126,7 @@ private fun Tabs(app: App) = Column(Modifier.background(Moss.side)) {
                 Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(if (on) Moss.on else Color.Transparent)
                     .selectable(on, role = Role.Tab) { app.open(tab) }.heightIn(min = 44.dp),
                 Alignment.Center,
-            ) { Say(tab.name, size = 14.sp, color = if (on) Moss.ink else Moss.quiet, bold = on) }
+            ) { Say(tab.name, size = 14.sp, color = if (on) Moss.ink else Moss.quiet, bold = on, lines = 1) }
         }
     }
 }
@@ -126,19 +138,19 @@ private fun Tabs(app: App) = Column(Modifier.background(Moss.side)) {
 private fun Sell(app: App, roomy: Boolean) {
     val sale = app.shop.openSale(app.customerId)
     if (roomy) Row(Modifier.fillMaxSize()) {
-        Items(app, sale, Modifier.weight(1f))
+        Menu(app, sale, Modifier.weight(1f))
         if (sale != null) Cart(app, sale, Modifier.width(320.dp).fillMaxHeight(), null)
     } else BoxWithConstraints {
         val room = maxHeight * .36f
         Column(Modifier.fillMaxSize()) {
-            Items(app, sale, Modifier.weight(1f))
+            Menu(app, sale, Modifier.weight(1f))
             if (sale != null) Cart(app, sale, Modifier.fillMaxWidth(), room)
         }
     }
 }
 
 @Composable
-private fun Items(app: App, sale: Sale?, modifier: Modifier) = Column(modifier) {
+private fun Menu(app: App, sale: Sale?, modifier: Modifier) = Column(modifier) {
     val shop = app.shop
     LazyRow(
         Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp).semantics { contentDescription = "Customers" },
@@ -223,7 +235,7 @@ private fun Items(app: App, sale: Sale?, modifier: Modifier) = Column(modifier) 
 @Composable
 private fun Welcome(app: App) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp, 40.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
     Say("Add your menu to start selling.", color = Moss.quiet)
-    Pill("Add item", strong = true) { app.newItem() }
+    Pill("Add item", strong = true) { app.editItem(null) }
     if (app.team == null) {
         Say("Already have a shop?", Modifier.padding(top = 16.dp), color = Moss.quiet)
         Pill("Join with a code") { app.joinShop() }
@@ -235,7 +247,7 @@ private enum class Tile { Small, Large, Row }
 @Composable
 private fun ItemTile(app: App, item: Item, qty: Int, left: Int?, kind: Tile) {
     val picture = app.picture(item.image)
-    val stock = if (left == null) null else if (left < 0) "$left in stock" else "$left left"
+    val stock = left?.let(::left)
     val touch = Modifier.clickable(role = Role.Button) { app.tap(item.code, 1) }.semantics { if (qty > 0) stateDescription = "$qty in this sale" }
     @Composable
     fun badge(modifier: Modifier) = Box(modifier.clip(RoundedCornerShape(12.dp)).background(Moss.strong).sizeIn(minWidth = 24.dp, minHeight = 24.dp).padding(horizontal = 6.dp), Alignment.Center) {
@@ -347,8 +359,7 @@ private fun More(app: App) = Column(Modifier.fillMaxSize().verticalScroll(rememb
         Pill("Join with a code") { app.joinShop() }
     }
     Line()
-    if (!app.rules.items) Pill("Add item") { app.newItem() }
-    Note("Mii POS $APP_VERSION, first native version for trying out. Items, stock, reports and settings are still in the web app.")
+    Note("Mii POS $APP_VERSION, native version for trying out. Settings, sharing a new shop and scanning with the camera are still in the web app.")
 }
 
 // On top of the page

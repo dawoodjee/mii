@@ -7,6 +7,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -29,7 +30,16 @@ interface Platform {
 
     /** Null when there is no connection, or no answer within a minute. */
     suspend fun post(url: String, headers: Map<String, String>, body: String): Reply?
+
+    /** The middle of a photo as a small square JPEG, so that the database stays light. Null when it is not a picture. */
+    fun thumbnail(photo: ByteArray): ByteArray?
+
+    /** Opens the phone's own panel to send or keep a file. Called on the thread of the screens. */
+    fun share(name: String, type: String, content: ByteArray)
 }
+
+/** How wide and high a photo of an item is stored. */
+const val PHOTO_SIDE = 320
 
 /** Where shops are shared. */
 const val SERVER = "https://mii.bantoo.app"
@@ -94,6 +104,12 @@ class Phone(
         platform.post("$SERVER/api/method/mii.api.$method", headers, body)
     }
 
+    suspend fun thumbnail(photo: ByteArray): String = withContext(Dispatchers.Default) {
+        "data:image/jpeg;base64," + Base64.encode(requireNotNull(platform.thumbnail(photo)) { "That photo can't be read" })
+    }
+
+    fun share(name: String, content: ByteArray) = platform.share(name, "application/pdf", content)
+
     override fun toJson(value: Any?) = element(value).toString()
 
     @Suppress("UNCHECKED_CAST")
@@ -121,9 +137,16 @@ class Phone(
     }
 }
 
-/** Midnight at the start of the day of [at], where the phone is. */
-fun startOfDay(at: Long): Long = TimeZoneContext.System.currentTimeZone().let { zone ->
-    Instant.fromEpochMilliseconds(at).toLocalDateTime(zone).date.atStartOfDayIn(zone).toEpochMilliseconds()
+private fun dayOf(at: Long) = Instant.fromEpochMilliseconds(at).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date
+
+/** Midnight at the start of the day [days] after the day of [at], where the phone is. */
+fun startOfDay(at: Long, days: Int = 0): Long =
+    dayOf(at).plus(days, DateTimeUnit.DAY).atStartOfDayIn(TimeZoneContext.System.currentTimeZone()).toEpochMilliseconds()
+
+/** "Sat 26 December 2026". */
+fun dayName(at: Long): String = dayOf(at).let {
+    fun name(e: Enum<*>) = e.name.lowercase().replaceFirstChar(Char::uppercase)
+    "${name(it.dayOfWeek).take(3)} ${it.day} ${name(it.month)} ${it.year}"
 }
 
 private fun SQLiteStatement.fill(args: List<Any?>) = args.forEachIndexed { i, value ->

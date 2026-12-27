@@ -2,12 +2,18 @@
 
 package mii
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -17,21 +23,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-private fun Choice(title: String, detail: String, action: () -> Unit) = Column(Modifier.clickable(role = Role.Button, onClick = action)) {
-    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp), Arrangement.Center) {
-        Say(title, bold = true)
-        if (detail.isNotEmpty()) Note(detail)
+internal fun Choice(title: String, detail: String = "", right: String = "", picture: ImageBitmap? = null, action: () -> Unit) = Column(Modifier.clickable(role = Role.Button, onClick = action)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        if (picture != null) Image(picture, null, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+        Column(Modifier.weight(1f)) {
+            Say(title, bold = true)
+            if (detail.isNotEmpty()) Note(detail)
+        }
+        if (right.isNotEmpty()) Say(right, lines = 1)
     }
     Line()
 }
 
 @Composable
-private fun Pills(content: @Composable FlowRowScope.() -> Unit) =
+internal fun Pills(content: @Composable FlowRowScope.() -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 
 /** How a sale was paid, and the change when it was cash. */
 @Composable
-fun MethodChoice(app: App, sale: Sale, unpaid: () -> Unit, add: () -> Unit, then: (PayMethod, Money) -> Unit) {
+fun MethodChoice(app: App, sale: Sale, unpaid: (() -> Unit)?, add: () -> Unit, then: (PayMethod, Money) -> Unit) {
     val methods = app.shop.activeMethods
     val received = rememberTextFieldState()
     if (methods.any { it.type == PayType.CASH }) {
@@ -52,7 +62,7 @@ fun MethodChoice(app: App, sale: Sale, unpaid: () -> Unit, add: () -> Unit, then
         for (m in methods) Choice(if (m.type == PayType.CASH) m.type.label else m.network, listOf(m.title, m.number).filter { it.isNotEmpty() }.joinToString(" · ")) {
             changeFor(m)?.let { then(m, it) }
         }
-        Choice("Unpaid", "Still owed", unpaid)
+        if (unpaid != null) Choice("Unpaid", "Still owed", action = unpaid)
     }
     Link("Add payment method", Modifier.fillMaxWidth(), action = add)
 }
@@ -82,25 +92,6 @@ fun NameChoice(app: App, known: (String) -> Unit, typed: suspend (String) -> Uni
     val found = app.shop.customerPills().filter { it.id != WALK_IN && it.name.contains(name.value.trim(), ignoreCase = true) }.take(8)
     if (found.isNotEmpty()) Pills { for (c in found) Pill(c.name) { known(c.id) } }
     Submit("Continue", app) { typed(name.value) }
-}
-
-@Composable
-fun NewItem(app: App, save: suspend (Item, another: Boolean) -> Unit) {
-    val name = rememberTextFieldState()
-    val price = rememberTextFieldState()
-    val category = rememberTextFieldState(app.lastCategory)
-    val unit = rememberTextFieldState("Nos")
-    suspend fun store(another: Boolean) =
-        save(Item("", name.value, category.value, unit.value, requireNotNull(parseMoney(price.value)) { "Enter the selling price, like 25.50" }), another)
-    Field("Item name", name, hint = "Coke 500ml, Chicken & Chips", focus = true)
-    Field("Selling price", price, keyboard = KeyboardType.Decimal)
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Field("Category", category, Modifier.weight(2f), "Drinks, Food")
-        Field("Unit", unit, Modifier.weight(1f), last = true)
-    }
-    Pills { for (g in (app.shop.groups + listOf("Drinks", "Food")).distinct()) Pill(g) { category.setTextAndPlaceCursorAtEnd(g) } }
-    Submit("Save", app) { store(false) }
-    Pill("Save and add another", Modifier.fillMaxWidth()) { app.act { store(true) } }
 }
 
 @Composable

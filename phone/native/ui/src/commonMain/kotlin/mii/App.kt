@@ -7,7 +7,7 @@ import kotlin.io.encoding.Base64
 import kotlinx.coroutines.*
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
-enum class Tab { Sell, More }
+enum class Tab { Sell, Items, Stock, Report, More }
 
 /** A panel over the page. [content] gets a function that closes it. */
 class Sheet(val title: String, val content: @Composable ColumnScope.(close: () -> Unit) -> Unit)
@@ -17,7 +17,7 @@ class Toast(val text: String, val action: String?, val run: () -> Unit)
 private const val AWAY = 5 * 60_000L
 
 /** What is on the screens, and what happens when someone touches them. There is one for as long as the app runs. */
-class App(private val phone: Phone, private val scope: CoroutineScope) : Screen {
+class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen {
     val till = Till(phone, this)
 
     // What the screens show of the till. Only [refresh] sets these, so that a screen never shows something that is not stored.
@@ -44,6 +44,8 @@ class App(private val phone: Phone, private val scope: CoroutineScope) : Screen 
         private set
     var tab by mutableStateOf(Tab.Sell)
         private set
+    /** The day the report shows, as its first moment. Null is today, also after midnight passes. */
+    var reportDay by mutableStateOf<Long?>(null)
     var customerId by mutableStateOf(WALK_IN)
         private set
     /** The category that is shown, or null for the most popular items. */
@@ -56,6 +58,8 @@ class App(private val phone: Phone, private val scope: CoroutineScope) : Screen 
         private set
 
     private var toastTimer: Job? = null
+    /** What went wrong last. It goes away as soon as something works. */
+    private var complaint: Toast? = null
     private var leftAt = 0L
 
     val phoneName get() = phone.name
@@ -100,16 +104,18 @@ class App(private val phone: Phone, private val scope: CoroutineScope) : Screen 
     fun act(block: suspend () -> Unit): Job = scope.launch {
         try {
             phone.inTurn(block)
+            if (toast === complaint) toast = null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             till.note("error")
             say(e.message ?: "That did not work")
+            complaint = toast
         }
         refresh()
     }
 
-    private suspend fun save(next: Shop) = till.save(next)
+    internal suspend fun save(next: Shop) = till.save(next)
 
     override fun changed() = refresh()
     override fun cutOff(name: String) { refresh(); say("No longer sharing $name. Sales stay here.") }
@@ -132,7 +138,7 @@ class App(private val phone: Phone, private val scope: CoroutineScope) : Screen 
     /** Closes the panel [which], unless another one took its place already. */
     fun close(which: Sheet?) { if (sheet === which) sheet = null }
 
-    fun open(next: Tab) { tab = next; till.note(next.name) }
+    fun open(next: Tab) { tab = next; reportDay = null; till.note(next.name) }
 
     // Coming and going
 
@@ -188,8 +194,8 @@ class App(private val phone: Phone, private val scope: CoroutineScope) : Screen 
     private fun askPayment(sale: Sale): Unit = askMethod(sale, { closeUnpaid(sale) }) { m, change -> finish(sale, m.id, change) }
 
     /** Asks how it was paid. There is no default, so a sale is never recorded under the wrong method by accident. */
-    private fun askMethod(sale: Sale, unpaid: () -> Unit, then: (PayMethod, Money) -> Unit): Unit = show("How was ${formatMoney(sale.total)} paid?") { close ->
-        MethodChoice(this@App, sale, { close(); unpaid() }, { newMethod { askMethod(sale, unpaid, then) } }) { m, change -> close(); then(m, change) }
+    internal fun askMethod(sale: Sale, unpaid: (() -> Unit)?, title: String = "How was ${formatMoney(sale.total)} paid?", then: (PayMethod, Money) -> Unit): Unit = show(title) { close ->
+        MethodChoice(this@App, sale, unpaid?.let { { close(); it() } }, { newMethod { askMethod(sale, unpaid, title, then) } }) { m, change -> close(); then(m, change) }
     }
 
     private fun newMethod(then: () -> Unit) = show("New payment method") { close ->
@@ -216,9 +222,14 @@ class App(private val phone: Phone, private val scope: CoroutineScope) : Screen 
         customerId = WALK_IN
         val shop = till.shop
         val what = if (methodId == UNPAID) "Unpaid: ${formatMoney(paid.total)}, ${shop.customers.getValue(paid.customerId).name}"
-        else "Paid ${formatMoney(paid.total)}, ${shop.methods.getValue(methodId).label}" + if (change > 0) ". Change ${formatMoney(change)}" else ""
-        say(what, "Undo") { act { save(till.shop.reopen(paid.id)); customerId = paid.customerId; tab = Tab.Sell } }
+        else "Paid ${formatMoney(paid.total)}, ${shop.methods.getValue(methodId).label}" + changeText(change)
+        say(what, "Undo") { sellAgain(paid) }
     }
+
+    internal fun changeText(change: Money) = if (change > 0) ". Change ${formatMoney(change)}" else ""
+
+    /** Takes a closed sale back to the till. */
+    internal fun sellAgain(sale: Sale) = act { save(till.shop.reopen(sale.id)); customerId = sale.customerId; tab = Tab.Sell }
 
     /** Leaves the sale open. A walk-in needs a name first, or nobody could find the sale again. */
     fun later(customer: String) = whole(customer) { sale ->
@@ -243,17 +254,8 @@ class App(private val phone: Phone, private val scope: CoroutineScope) : Screen 
 
     // Setting up
 
-    fun newItem(): Unit = show("New item") { close ->
-        NewItem(this@App) { item, another ->
-            save(till.shop.saveItem(item))
-            lastCategory = item.group.trim()
-            if (another) newItem() else close()
-        }
-    }
-
     /** What the next new item most likely belongs to. */
-    var lastCategory = "Food"
-        private set
+    internal var lastCategory = ""
 
     fun joinShop() = show("Join a shop") { close ->
         JoinShop(this@App) { code, name ->

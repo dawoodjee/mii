@@ -42,7 +42,13 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
             }
         }
-        androidMain { kotlin.srcDir("src/javaMain/kotlin") }
+        androidMain {
+            kotlin.srcDir("src/javaMain/kotlin")
+            dependencies {
+                implementation("androidx.activity:activity-compose:1.13.1")
+                implementation("androidx.core:core:1.17.0")
+            }
+        }
         jvmMain { kotlin.srcDir("src/javaMain/kotlin") }
         iosTest.dependencies {
             implementation(kotlin("test"))

@@ -1,10 +1,13 @@
 package mii
 
 import kotlin.test.*
+import kotlinx.cinterop.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.runTest
+import platform.CoreGraphics.*
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
+import platform.UIKit.*
 
 /** The parts that are different on an iPhone: its storage, and how it checks a PIN. The screens are tested on the JVM. */
 class IosTest {
@@ -23,6 +26,15 @@ class IosTest {
     fun aPinIsTheSameOnEveryPhone() = runTest {
         // From Python's hashlib.pbkdf2_hmac("sha256", b"1234", b"salt", 200_000).
         assertEquals("2c34bd59e11acd18501fdd1380685dea89189c12b6953dd71f3769cae567b5f3", phone().hashPin("1234", "salt"))
+    }
+
+    @OptIn(ExperimentalForeignApi::class)
+    @Test
+    fun aPhotoIsCutSmall() {
+        val wide = UIGraphicsImageRenderer(CGSizeMake(800.0, 400.0)).JPEGDataWithCompressionQuality(0.9) { UIColor.redColor.setFill(); it!!.fillRect(CGRectMake(0.0, 0.0, 800.0, 400.0)) }
+        val small = UIImage.imageWithData(Ios.thumbnail(wide.toBytes())!!.toData())!!
+        assertEquals(PHOTO_SIDE.toDouble() to PHOTO_SIDE.toDouble(), small.size.useContents { width to height })
+        assertNull(Ios.thumbnail("no picture".encodeToByteArray()))
     }
 
     @Test

@@ -2,6 +2,8 @@
 # On an Android phone or emulator that is connected: makes the first sale, then starts the small version that shops get.
 set -ex
 mkdir -p pictures
+# On a slow emulator Android's own "System UI isn't responding" can lie over the app.
+adb shell settings put global hide_error_dialogs 1
 ./gradlew :android:connectedDebugAndroidTest
 apk=android/build/outputs/apk/release/android-release-unsigned.apk
 key=$(mktemp -d)/try.keystore
