@@ -1078,6 +1078,20 @@ test('a report goes out as a message with a link that anyone can open, until it 
   await other.goto(link);
   await other.reload();
   await expect(other.locator('main')).toContainText("This report can't be opened");
+  // Who owes is in the message, but not behind the link.
+  await button(page, 'Sell').click();
+  await tile(page, 'Coke').click();
+  await button(page, 'Pay').click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Unpaid/ }).click();
+  await page.getByLabel('Name').fill('Bwalya');
+  await button(page, 'Continue').click();
+  await button(page, 'Report').click();
+  const owed = await send();
+  expect(owed).toContain('*Who owes now, K15*\n• Bwalya  K15');
+  await other.goto(owed.match(/http\S+\/r\/\S+/)[0]);
+  await other.reload();
+  await expect(other.locator('.cards')).toContainText('UnpaidK151 sale');
+  await expect(other.locator('body')).not.toContainText('Bwalya');
   // Without the link, nothing is sent to the server.
   await button(page, 'Share this report').click();
   await page.getByLabel(/Add a link/).uncheck();

@@ -1581,13 +1581,13 @@ private fun shareReport(span: Span): Unit = sheet("Share report") { close ->
     val now = stamp()
     val report = shop.summary(span, team?.shop ?: "", now, ::localDateTime)
     el("p", "note", span.title)
-    val link = check("Add a link to the full report", "Opens without Mii for $REPORT_DAYS days, for anyone who has it. Shows no customers.", window.localStorage["mii-link"] != "0")
+    val link = check("Add a link to the full report", "Opens without Mii for $REPORT_DAYS days, for anyone who has it. The link shows no customers.", window.localStorage["mii-link"] != "0")
     fun Element.choice(title: String, about: String, action: suspend () -> Unit) = button("", "item") { act(action) }.apply {
         el("span", "name") { el("b", text = title); el("small", text = about) }
         el("span", "go", "›")
     }
     el("div", "list") {
-        choice("WhatsApp message", "Totals, sales people and top items") {
+        choice("WhatsApp message", "Totals, who owes and top items") {
             window.localStorage["mii-link"] = if (link.checked) "1" else "0"
             note("text")
             var why: String? = null
@@ -1598,7 +1598,7 @@ private fun shareReport(span: Span): Unit = sheet("Share report") { close ->
                 null
             }
             if (made != null) sentLinks = sentLinks + listOf(listOf(made.id, made.stop, "${now.at}"))
-            val text = report.asText(made?.let { window.location.origin + it.path })
+            val text = report.asText(made?.let { window.location.origin + it.path }, shop.dues())
             close()
             why?.let { toast(it) }
             if (!sendMessage(text)) sheet("Message is ready") { done -> submit("Send") { sendMessage(text); done() } }
