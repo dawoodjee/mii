@@ -591,7 +591,12 @@ class ScreensTest {
             see("What should it be?")
             tap("Airtel")
             see("Changed to Airtel")
-            // Whoever owes money pays it.
+            // Whoever owes money is in the message, until it is paid.
+            press("Share this report")
+            onNode(hasText("Add a link", substring = true)).performClick()
+            tap("WhatsApp message")
+            waitUntil { sent.size == 2 }
+            assertTrue("*Who owes now, K50*\n• Table 4  K50" in sent.removeLast().second.decodeToString())
             onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Mosi Lager", substring = true) and hasClickAction())
             onNode(hasText("Mosi Lager", substring = true) and hasClickAction()).performClick()
             see("How was K50 paid?")
@@ -627,6 +632,7 @@ class ScreensTest {
             tap("Excel")
             waitUntil { sent.size == 3 }
             press("Share this report")
+            onNode(hasText("Add a link", substring = true)).performClick()
             tap("WhatsApp message")
             waitUntil { sent.size == 4 }
             // The link opens the same report, for whoever has the part after the #.

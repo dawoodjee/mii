@@ -270,6 +270,23 @@ class ShopTest {
         assertTrue(report.asText(null).endsWith("https://mii.bantoo.app"))
     }
 
+    @Test fun theWhatsAppTextSaysWhoOwesFromAnyDay() {
+        val (s, report) = week()
+        fun Shop.owes(name: String, times: Int): Shop = (1..times).fold(addCustomer(name, Stamp("c$name", 1, "Mary"))) { shop, n ->
+            shop.change("c$name", "COKE", 2, Stamp("$name$n", 1, "Mary")).let { it.pay(it.openSale("c$name")!!.id, UNPAID, 1) }
+        }
+        val two = s.owes("Bwalya *B*", 2)
+        assertEquals(listOf(Due("Bwalya *B*", 6000, 2), Due(s.customers.getValue("m").name, 4550, 1)), two.dues())
+        val text = report.copy(owed = Part("Owed", 0, 6000, 2)).asText(null, two.dues())
+        assertTrue("\n\n*Who owes now, K105.50*\n• Bwalya ×B×  K60 (2 sales)\n• ${s.customers.getValue("m").name}  K45.50\n\n*Items*" in text, text)
+        assertTrue("Owed from other days" !in text)
+        val many = report.asText(null, (1..23).map { Due("Customer $it", 1000, 1) })
+        assertTrue("\n• Customer 19  K10\n• and 4 more  K40\n" in many && "Customer 20" !in many, many)
+        // Paid is no longer due, and without anyone who owes there is no such part.
+        val paid = two.unpaidSales.fold(two) { shop, sale -> shop.settle(sale.id, "a", 9, "Mary") }
+        assertTrue(paid.dues().isEmpty() && "Who owes" !in report.asText(null, paid.dues()))
+    }
+
     @Test fun aLinkHoldsNoCustomersAndNoWholePhoneNumbers() {
         val (_, report) = week()
         val doc = report.toDoc()

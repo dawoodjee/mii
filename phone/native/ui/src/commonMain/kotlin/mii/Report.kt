@@ -326,7 +326,7 @@ internal fun App.shareReport(span: Span): Unit = show("Share report") { close ->
         phone.share("sales-${span.file}.$ending", type, content)
     }
     Column {
-        Choice("WhatsApp message", "Totals, sales people and top items", "›") {
+        Choice("WhatsApp message", "Totals, who owes and top items", "›") {
             act {
                 wantLink(link.value)
                 till.note("text")
@@ -339,7 +339,7 @@ internal fun App.shareReport(span: Span): Unit = show("Share report") { close ->
                 }
                 close()
                 why?.let { say("Without the link: $it") }
-                phone.shareText(report.asText(address))
+                phone.shareText(report.asText(address, till.shop.dues()))
             }
         }
         Choice("PDF", "Every sale, to read or print", "›") { file("pdf", "pdf", "application/pdf") { report.asPdf(till.shop, span, phone::dateTime) } }

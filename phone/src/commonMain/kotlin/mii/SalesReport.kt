@@ -156,8 +156,29 @@ fun countOf(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
 /** Names can hold the signs that WhatsApp reads as bold or italic, so they get a look-alike or go. */
 private fun plain(text: String) = text.replace('*', '×').replace('_', ' ').replace("~", "").replace("`", "")
 
-/** The report as a WhatsApp message: short enough to read in the chat, with [link] for the rest. */
-fun Summary.asText(link: String?): String = buildString {
+/** What a customer owes in all, from [count] sales. */
+data class Due(val name: String, val amount: Money, val count: Int)
+
+/** Everyone who owes at this moment, from whatever day. The one who owes most is first. */
+fun Shop.dues(): List<Due> = unpaidSales.groupBy { it.customerId }
+    .map { (id, sales) -> Due(customers[id]?.name ?: "Customer", sales.sumOf { it.total }, sales.size) }
+    .sortedWith(compareBy({ -it.amount }, { it.name.lowercase() }))
+
+/** How many of those who owe a message names. */
+private const val MOST_DUES = 20
+
+private fun dueLines(dues: List<Due>): List<String> {
+    val shown = if (dues.size > MOST_DUES) dues.take(MOST_DUES - 1) else dues
+    val rest = dues.drop(shown.size)
+    return shown.map { "${plain(it.name)}  ${formatMoney(it.amount)}" + if (it.count > 1) " (${it.count} sales)" else "" } +
+        if (rest.isEmpty()) emptyList() else listOf("and ${rest.size} more  ${formatMoney(rest.sumOf { it.amount })}")
+}
+
+/**
+ * The report as a WhatsApp message: short enough to read in the chat, with [link] for the rest. The names in [dues] are
+ * only in the message itself, never in what the link shows.
+ */
+fun Summary.asText(link: String?, dues: List<Due> = emptyList()): String = buildString {
     fun part(title: String, lines: List<String>) {
         if (lines.isEmpty()) return
         append("\n\n*$title*")
@@ -170,10 +191,12 @@ fun Summary.asText(link: String?): String = buildString {
     if (all.unpaid > 0) append("\nPaid ${formatMoney(all.paid)}\nUnpaid ${formatMoney(all.unpaid)}")
     part("Sales people", people.map { plain(it.name) + "  " + formatMoney(it.total) + if (it.unpaid > 0) " (${formatMoney(it.unpaid)} unpaid)" else "" })
     part("Paid by", methods.map { (label, sum) -> "${plain(label)}  ${formatMoney(sum)}" })
+    part("Who owes now, ${formatMoney(dues.sumOf { it.amount })}", dueLines(dues))
     part(if (items.size > 5) "Top 5 of ${items.size} items" else "Items", items.take(5).map { "${it.qty} × ${plain(it.name)}  ${formatMoney(it.amount)}" })
     part("Shifts", shifts.map { "${plain(it.owner)}  ${differenceText(it.difference)}" })
-    if (owed.count > 0) append("\n\nOwed from other days: ${formatMoney(owed.total)}")
-    if (open.count > 0) append(if (owed.count > 0) "\n" else "\n\n").append("Still open: ${formatMoney(open.total)}")
+    val others = owed.count > 0 && dues.isEmpty()
+    if (others) append("\n\nOwed from other days: ${formatMoney(owed.total)}")
+    if (open.count > 0) append(if (others) "\n" else "\n\n").append("Still open: ${formatMoney(open.total)}")
     if (link != null) append("\n\nFull report, PDF and Excel:\n$link")
     append("\n\n_Made with Mii, the till on your phone_")
     if (link == null) append("\nhttps://mii.bantoo.app")
