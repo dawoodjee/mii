@@ -315,7 +315,7 @@ internal fun App.shareReport(span: Span): Unit = show("Share report") { close ->
         Tick(link.value)
         Column {
             Say("Add a link to the full report", bold = true)
-            Note("Opens without Mii for $REPORT_DAYS days, for anyone who has it. Shows no customers.")
+            Note("Opens without Mii for $REPORT_DAYS days, for anyone who has it. The link shows no customers.")
         }
     }
     /** Large reports take a moment, which must not hold up the screens. */
