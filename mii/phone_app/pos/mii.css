@@ -201,3 +201,22 @@ form .key { height: 52px; } form .keys { gap: 8px 12px; }
   body:not(.shared) > :not(.paper), .keep, .keep-note, .about { display: none !important; }
   .bill { display: block; max-width: 110mm; } .bill > * { margin-bottom: 2mm; } .bill small, .bill .note { color: #000; } .bill tr { break-inside: avoid; }
 }
+
+/* The pages before the till on a new device, and those that say where Mii belongs. */
+.setup { flex: 1; overflow-y: auto; width: 100%; max-width: 440px; margin: 0 auto; padding: 16px 22px calc(22px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+.setup > * { flex: none; } .setup h1 { font-size: 29px; line-height: 1.1; letter-spacing: -.03em; text-wrap: balance; } .setup > p:not([class]) { color: var(--quiet); text-wrap: pretty; margin-bottom: 4px; }
+.bar { display: flex; align-items: center; gap: 8px; min-height: 44px; } .bar img { width: 33px; height: 33px; border-radius: 10px; } .bar .link { padding: 0 8px 0 0; } .bar .note { margin-left: auto; }
+.over { margin-top: 12px; color: var(--strong); font-size: 12px; font-weight: 700; letter-spacing: .12em; }
+.card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 13px; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 18px; } .card:first-of-type { background: #e7f3dc; border-color: #c8dfbb; }
+.card b { font-weight: 600; display: block; } .card small { display: block; margin-top: 2px; }
+.sign { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #f4f9ef; color: var(--strong); } .sign svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.foot { margin-top: auto; padding-top: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
+.notice { background: var(--faint); border-radius: 14px; padding: 14px; } .notice.code { font-size: min(24px, 6vw); padding: 18px 8px; }
+.setup .pill.strong, .setup .stack .pill { min-height: 48px; border-radius: 24px; } a.pill { justify-content: center; } .setup a.link, .panel a.link { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.field select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 0 12px; font: inherit; color: inherit; } .field input.digits { font-size: 24px; letter-spacing: 3px; text-align: center; min-height: 56px; font-variant-numeric: tabular-nums; }
+.steps { list-style: none; counter-reset: step; padding: 0; } .steps li { counter-increment: step; display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); } .steps li:last-child { border: 0; }
+.steps li::before { content: counter(step); flex: none; width: 28px; line-height: 28px; border-radius: 50%; text-align: center; font-weight: 600; background: var(--on); }
+.qr { display: grid; justify-items: center; } .qr svg { width: min(240px, 62vw); height: auto; background: #fff; border-radius: 16px; fill: #000; shape-rendering: crispEdges; }
+/* On a computer, how safe the sales are. It always has the same height. */
+.safety { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 28px; padding: 0 16px; overflow: hidden; white-space: nowrap; background: var(--side); border-top: 1px solid var(--line); color: var(--quiet); font-size: 12px; } .safety span { overflow: hidden; text-overflow: ellipsis; }
+.safety .quiet { flex: none; height: 28px; padding: 0 4px; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; } .safety .warn { color: #8a4b12; } .typing .safety { display: none; }

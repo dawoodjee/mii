@@ -56,6 +56,9 @@ class Server(private val device: Device) {
     suspend fun joinTeam(code: String, phone: String, currency: String?): Team =
         teamFrom(ask("join", body = mapOf("code" to code, "phone" to phone, "currency" to currency)))
 
+    /** Gives this device another name in the shop's list. */
+    suspend fun namePhone(team: Team, name: String) { ask("name_phone", team.token, mapOf("name" to name)) }
+
     suspend fun shopCurrency(team: Team, code: String): Rules = rulesFrom(ask("set_currency", team.token, mapOf("currency" to code)))
 
     suspend fun offers(team: Team): Offers {

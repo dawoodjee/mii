@@ -2,6 +2,7 @@
 // really goes out: the share sheet, the print window and other pages are caught.
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { startAlone } from './start.js';
 
 test.skip(process.env.MII_SERVER !== 'stand-in', 'needs the stand-in server');
 
@@ -24,10 +25,7 @@ async function start(page) {
     navigator.share = async ({ files, text }) => { window.sent.push({ name: files?.[0].name, pdf: files ? await files[0].text() : null, text }); };
   });
   page.on('pageerror', (e) => { throw e; });
-  await page.goto('/pos');
-  await page.getByLabel('Name').fill('Adam');
-  await unlock(page, '1234');
-  await button(page, 'Start').click();
+  await startAlone(page);
   for (const [name, price, category] of [['Coke', '15', 'Drinks'], ['Nshima', '45.50', 'Food']]) {
     await button(page, 'Items').click();
     await button(page, 'Add item').click();

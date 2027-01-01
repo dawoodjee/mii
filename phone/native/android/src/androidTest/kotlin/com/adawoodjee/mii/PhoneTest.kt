@@ -106,9 +106,21 @@ class PhoneTest {
     private fun SemanticsNodeInteraction.performScrollToIfNeeded() = apply { runCatching { performScrollTo() } }
 
     @Test
+    fun theWebsiteCanOpenTheApp() {
+        for (link in listOf("mii://open", "mii://join/12345678")) {
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(screen.activity.packageName)
+            assertEquals(MainActivity::class.java.name, screen.activity.packageManager.resolveActivity(intent, 0)!!.activityInfo.name)
+        }
+    }
+
+    @Test
     fun firstSale() {
+        see("Which shop is this for?")
+        // Registering would make a shop on the real server, so this phone goes on alone, as with a backup.
+        val fresh = (screen.activity.application as MiiApplication).app
+        screen.runOnUiThread { fresh.act { fresh.till.restore(mii.Backup(fresh.till.shop, "ZMW")) } }
         see("Add yourself to start selling.")
-        type("Name", "Mary")
+        type("Your name", "Mary")
         "1234".forEach { tap("$it") }
         tap("Start")
         tap("Add item")

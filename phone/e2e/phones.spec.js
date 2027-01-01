@@ -1,6 +1,7 @@
 // Two phones and the real server app. The server allows 10 new shops an hour, so clear its Redis cache between runs.
 // MII_SERVER=http://localhost:8000 npx playwright test
 import { test as base, expect } from '@playwright/test';
+import { startAlone } from './start.js';
 
 base.describe.configure({ mode: 'parallel' });
 base.skip(!process.env.MII_SERVER, 'needs the server app');
@@ -13,11 +14,7 @@ const dialog = (page) => page.getByRole('dialog');
 async function open(browser, user) {
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => { throw e; });
-  await page.goto('/pos');
-  await page.getByLabel('Name').fill(user);
-  for (const digit of '1234') await button(page, digit).click();
-  await button(page, 'Start').click();
-  await expect(button(page, 'Walk-in')).toBeVisible();
+  await startAlone(page, user);
   return page;
 }
 

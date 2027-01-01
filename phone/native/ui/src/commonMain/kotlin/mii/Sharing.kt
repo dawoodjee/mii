@@ -5,6 +5,7 @@ package mii
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -17,10 +18,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-private val host = SERVER.substringAfter("//")
+internal val host = SERVER.substringAfter("//")
 
 /** Asks the server for something to show. What goes wrong is said by [failed]. */
-private suspend fun <T> tryTo(failed: (String) -> Unit = {}, ask: suspend () -> T): T? = try {
+internal suspend fun <T> tryTo(failed: (String) -> Unit = {}, ask: suspend () -> T): T? = try {
     ask()
 } catch (e: CancellationException) {
     throw e
@@ -103,14 +104,14 @@ internal fun App.startSharing(title: String = "Share this shop", why: String? = 
 
 /** A code large enough to read out, or a line until it is there. */
 @Composable
-private fun Code(code: String?) = Say(code ?: "…", Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, 26.sp, bold = true, align = TextAlign.Center)
+internal fun Code(code: String?) = Say(code ?: "…", Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, 26.sp, bold = true, align = TextAlign.Center)
 
 /** The code is shown once: the server keeps no copy that could be read. */
 private fun App.recovery(): Unit = show("Recovery code") { close ->
     var code by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { code = tryTo(::say) { till.server.recoveryCode(checkNotNull(till.team)).chunked(4).joinToString(" ") } }
     Code(code)
-    Note("Lost your phone? Enter this on a new one under Join with a code. Keep it private: it opens your shop.")
+    Note("Lost your phone? Enter this on a new one under Restore a shop. Keep it private: it opens your shop.")
     Pill("Send it to myself", Modifier.fillMaxWidth(), strong = true, enabled = code != null) {
         phone.shareText("Recovery code of ${team?.shop} for Mii POS ($host/pos): $code") { close() }
     }
@@ -121,15 +122,22 @@ private fun App.renewRecovery(): Unit = show("Make a new code?") { _ ->
     Pill("Make a new code", Modifier.fillMaxWidth(), strong = true) { recovery() }
 }
 
+/** As long as the server keeps an invitation, less the time that it took to get here. */
+private const val INVITE_TIME = 590_000L
+
 private fun App.invite(team: Team): Unit = show("Add a phone") { close ->
     var code by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(late) {
+        if (late) return@LaunchedEffect
         val before = tryTo(::say) {
-            code = till.server.inviteCode(team).chunked(4).joinToString(" ")
+            code = till.server.inviteCode(team)
             till.server.teamPhones(team).map { it.id }.toSet()
         } ?: return@LaunchedEffect
+        val until = phone.now() + INVITE_TIME
         while (true) {
             delay(3000)
+            if (phone.now() > until) { code = null; late = true; break }
             // Losing the connection for a moment is no reason to stop looking.
             val new = tryTo { till.server.teamPhones(team).firstOrNull { it.id !in before } } ?: continue
             close()
@@ -137,8 +145,12 @@ private fun App.invite(team: Team): Unit = show("Add a phone") { close ->
             break
         }
     }
-    Code(code)
-    Note("On the other phone: add yourself, then More, Join with a code. Works once, for 10 minutes.")
+    Note("Open Mii on the other device, choose Join a shop, and scan this.")
+    if (late) Pill("This code is too old. Make a new one", Modifier.fillMaxWidth(), strong = true) { late = false } else {
+        Box(Modifier.fillMaxWidth().height(240.dp), Alignment.Center) { code?.let { QrPicture(inviteLink(SERVER, it), "QR code to join ${team.shop}", Modifier.size(240.dp)) } }
+        Code(code?.chunked(4)?.joinToString(" "))
+        Note("Or enter the code. It works once, for 10 minutes.")
+    }
 }
 
 private fun App.stopSharing(): Unit = show("Stop sharing?") { close ->

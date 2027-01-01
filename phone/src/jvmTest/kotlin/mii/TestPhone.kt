@@ -20,6 +20,7 @@ class TestPhone(private val file: File, private val world: TestServer, override 
     private var db: Connection = connect()
     private val timers = mutableListOf<Pair<Int, () -> Unit>>()
     var online = true
+    override var mustShare = false
     /** Fails the next time the storage is written to, as when the phone is full. */
     var full = false
     /** Happens while the answer of the server is on its way. */
@@ -133,9 +134,12 @@ class TestServer {
 
     private val rows = linkedMapOf<Pair<Any?, Any?>, Row>()
     private val phones = mutableListOf<String>()
+    /** What the phones are called, once they say so themselves. */
+    val names = mutableMapOf<String, String>()
     private var seq = 0L
     var forgetUsers: String? = null
     var plan: Doc = emptyMap()
+    var currency = "ZMW"
     var lastUse: Any? = null
     /** How many seconds ago the recovery code was made. */
     var recovery: Int? = null
@@ -163,6 +167,7 @@ class TestServer {
     fun answer(method: String, token: String?, body: Doc): Doc {
         if (method == "start" || method == "join") {
             if (method == "join" && body["code"] != "12345678") return mapOf("error" to "code", "message" to "That code is wrong or too old. Ask for a new one.")
+            if (method == "start") currency = body["currency"] as String? ?: currency
             val new = "token-${phones.size}"
             phones += new
             return mapOf("token" to new, "phone" to "phone-${phones.size}", "shop" to "Test shop")
@@ -184,6 +189,7 @@ class TestServer {
                 return mapOf("results" to (body["bills"] as List<Doc>).map(::email))
             }
             "invite" -> return mapOf("code" to "12345678")
+            "name_phone" -> return emptyMap<String, Any?>().also { names[token!!] = body["name"] as String }
             "recovery" -> return mapOf("code" to "ABCDEFGH23456789").also { recovery = 0 }
             "remove_phone" -> return emptyMap<String, Any?>().also { phones -= body["phone"] as String }
             "plans_offered" -> return mapOf("plans" to listOf(mapOf("title" to "Free", "price" to "", "free" to true, "privacy" to "We analyse your sales.", "support" to "By e-mail")), "how_to_pay" to "", "contact" to "", "places_left" to 100)
@@ -205,7 +211,7 @@ class TestServer {
         return mapOf(
             "accepted" to accepted.map { mapOf("kind" to it.kind, "id" to it.id, "rev" to it.rev) },
             "records" to news.map { mapOf("kind" to it.kind, "id" to it.id, "rev" to it.rev, "doc" to it.doc, "yours" to it.by[token]) },
-            "cursor" to seq, "more" to false, "forget_users" to forgetUsers, "settings" to mapOf("currency" to "ZMW", "items" to false, "stock" to false, "email" to mayEmail) + plan,
+            "cursor" to seq, "more" to false, "forget_users" to forgetUsers, "settings" to mapOf("currency" to currency, "items" to false, "stock" to false, "email" to mayEmail) + plan,
         )
     }
 }

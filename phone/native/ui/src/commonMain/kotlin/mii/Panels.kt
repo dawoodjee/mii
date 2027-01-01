@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,11 +108,14 @@ fun NameChoice(app: App, known: (String) -> Unit, typed: suspend (String) -> Uni
 }
 
 @Composable
-fun JoinShop(app: App, join: suspend (code: String, phone: String) -> Unit) {
-    val code = rememberTextFieldState()
+fun JoinShop(app: App, invited: String = "", join: suspend (code: String, phone: String) -> Unit) {
+    val code = rememberTextFieldState(invited)
     val phone = rememberTextFieldState(app.phoneName)
+    var scanning by remember { mutableStateOf(false) }
     Note("From the other phone: More, Add a phone. Or your recovery code.")
-    Field("Code", code, hint = "8 digits or your recovery code", focus = true)
+    if (scanning) Viewfinder { seen -> app.invitationIn(seen)?.let { code.setTextAndPlaceCursorAtEnd(it); scanning = false } }
+    else Pill("Scan the QR code", Modifier.fillMaxWidth()) { scanning = true }
+    Field("Code", code, hint = "8 digits or your recovery code")
     Field("Name of this phone", phone, hint = "For example, Waiter", last = true)
     val items = app.shop.items.size
     val sales = app.shop.sales.size

@@ -33,7 +33,8 @@ const open = {
   },
   join: ({ code, phone }) => {
     const clean = code.replace(/[^0-9a-z]/gi, '').toUpperCase();
-    const team = codes.get(clean) ?? [...teams.values()].find((t) => t.recovery?.code === clean);
+    const invited = codes.get(clean);
+    const team = (invited && invited.until > Date.now() ? invited.team : null) ?? [...teams.values()].find((t) => t.recovery?.code === clean);
     codes.delete(clean);
     return team ? addPhone(team, phone) : refuse('code', 'That code is wrong or too old. Ask for a new one.');
   },
@@ -53,7 +54,7 @@ const open = {
   stop_report: ({ id, stop }) => { if (reports.get(id)?.stop === stop) reports.delete(id); return {}; },
 };
 const forPhones = {
-  invite: (me) => { const code = String(randomInt(1e8)).padStart(8, '0'); codes.set(code, me.team); return { code }; },
+  invite: (me) => { const code = String(randomInt(1e8)).padStart(8, '0'); codes.set(code, { team: me.team, until: Date.now() + 600_000 }); return { code }; },
   recovery: (me) => {
     const code = [...randomBytes(16)].map((b) => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 32]).join('');
     me.team.recovery = { code, at: Date.now() };
@@ -63,6 +64,7 @@ const forPhones = {
     recovery: me.team.recovery && Math.floor((Date.now() - me.team.recovery.at) / 1000),
     phones: phonesOf(me.team).map((p) => ({ id: p.id, name: p.name, me: p === me, seen: Math.floor((Date.now() - p.seen) / 1000) })),
   }),
+  name_phone: (me, { name }) => { me.name = name; return {}; },
   remove_phone: (me, { phone }) => { const p = phonesOf(me.team).find((x) => x.id === phone); if (p) p.removed = true; return {}; },
   set_currency: (me, { currency }) => { me.team.currency = currency; return settings(me.team); },
   plans_offered: () => ({ how_to_pay: 'Send it to 0977 000 000 with the name of your shop.', contact: 'help@example.com', places_left: 12, plans }),
@@ -97,6 +99,8 @@ const forPhones = {
 };
 
 export async function standIn(req, res) {
+  // As in mii/api.py, where it goes to the app that is live in Mii Settings. This is no real one.
+  if (req.url.endsWith('mii.api.android_app')) return res.writeHead(302, { location: '/files/mii-pos.apk' }).end();
   let text = '';
   for await (const part of req) text += part;
   const method = req.url.split('mii.api.')[1], body = JSON.parse(text || '{}');

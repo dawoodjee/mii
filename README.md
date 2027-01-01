@@ -1,6 +1,6 @@
 # Mii POS
 
-A till on your phone for shops and restaurants. It opens from an icon on the Home Screen, keeps selling with no internet,
+A till for shops and restaurants: an app on Android, an icon on the Home Screen of an iPhone, and a page in the browser of a computer. It keeps selling with no internet,
 and shares sales between phones through your own Frappe site. ERPNext is welcome, but not needed.
 
 - Tap items, take cash, mobile money or card, several of them for one bill, or let a customer pay later.
@@ -22,10 +22,25 @@ Mii needs Frappe 16 and a site with HTTPS, because browsers only let an app work
     bench get-app https://github.com/dawoodjee/mii
     bench --site <site> install-app mii
 
-Then open `/pos` of that site on a phone, add it to the Home Screen, and start selling. More > Share this shop lets other
-phones join. Mii Settings in the Desk is for e-mail, the Android app, connecting ERPNext and deleting test data.
+Then open `/pos` of that site on a phone or a computer, and register your shop. On an iPhone, add it to the Home Screen first and
+open it from its icon. More > Add a phone shows a QR code with which other devices join. The Android app only works with mii.bantoo.app, so
+on a site of your own Android uses its browser. Mii Settings in the Desk is for e-mail, the Android app, connecting ERPNext and deleting test data.
 `/manage` is an app for a System Manager, on a phone or a computer: the shops and their phones, plans and payments, and how
 shops that agreed to it use Mii.
+
+## Setting up a device
+
+A new device first joins a shop, by scanning the QR code under More > Add a phone or with the 8 digits below it, or registers one, or brings one
+back with a recovery code or a backup. An invitation works once, for 10 minutes. Then it gets what the shop has, once, and from then on sells offline too.
+
+- **Android** on mii.bantoo.app: only the app. The landing page downloads the one that is live in Mii Settings (see below).
+- **iPhone and iPad**: only from the icon on the Home Screen. Safari shows how to add it.
+- **Computer**: a normal browser window, and installing is optional. The shop has to be registered or joined. A line at the bottom says whether all
+  sales are synced, and whether the browser protects what it stores.
+
+Devices that had Mii before version 0.15 are never stopped by this. A shop that is still in the browser of a phone goes on there, and is offered to
+move: Mii copies all of it to the server, waits until nothing is left, and only then shows the code for the app. Nothing is deleted in the browser, and "Sell here
+again" opens it again.
 
 ## E-mail
 
@@ -46,6 +61,8 @@ misuses this, press "Stop its e-mail" on its `Mii Team`. ERPNext adds "Sent via 
 
 The Android app asks this server for a newer version when it opens, at most every six hours. If there is one, More gets a dot and a
 button. The person decides when to download it, and Android asks before it installs. Without a connection nothing is said.
+
+The landing page's download is this same file, from `/api/method/mii.api.android_app`. Without one, the page says that the app is not ready yet.
 
 To offer a version, build and sign it (see [phone/native](phone/native/README.md)), then in the Desk: Mii Settings, Android app, attach
 the APK at `Mii POS` or `Mii test`, write what is new, and save. The version and the checksum are read from the file. It is

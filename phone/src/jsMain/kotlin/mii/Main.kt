@@ -104,13 +104,20 @@ fun openTill() = launch(::fatal) {
         window.setInterval({ launch({}) { findUpdate() } }, 60 * 60_000)
         if (offline.controller != null) offline.oncontrollerchange = { newVersion() }
     }
+    readInvitation()
+    watchInstaller { showSafety() }
     till.open()
+    sharer.onStatus = { onStatus(); showSafety() }
     fun wake() { till.wake(); if (team != null) sharer.soon(0) }
     window.addEventListener("online", { wake() })
     document.addEventListener("visibilitychange", { if (Browser.visible) wake() })
-    window.navigator.asDynamic().storage?.persist?.call(window.navigator.asDynamic().storage)
     if (updateReady && users.isNotEmpty()) return@launch window.location.reload() // it arrived while opening
+    answerInvitation()
     render()
+    // Firefox asks the person first, so nothing may wait for the answer.
+    fun look() = launch({}) { checkStorage(); showSafety() }
+    look()
+    window.setInterval({ look() }, 60 * 60_000)
     if (team != null) sharer.soon(0)
 }
 
@@ -138,6 +145,8 @@ private fun fatal(e: Throwable) {
 }
 
 private var toast: HTMLElement? = null
+
+internal fun toastIsGone() = toast == null
 
 private fun clearToast() {
     window.clearTimeout(toastTimer)
@@ -245,10 +254,9 @@ internal fun render() {
     for (i in 0 until old.length) (old.item(i) as HTMLElement).let { scroll[it.dataset["scroll"]!!] = it.scrollLeft to it.scrollTop }
     document.querySelector(".sheet")?.remove()
     root.textContent = ""
-    if (user == null) {
-        if (users.isEmpty()) firstUser() else lock()
-        return placeToast()
-    }
+    onStatus = {}
+    if (setupPages()) return placeToast()
+    if (user == null) { lock(); return placeToast() }
     when (tab) {
         Tab.Sell -> sell()
         Tab.Items -> items()
@@ -256,6 +264,7 @@ internal fun render() {
         Tab.Report -> report()
         Tab.More -> more()
     }
+    root.safetyLine()
     root.el("nav", "tabs") {
         for (t in Tab.entries) button(t.label, if (t == tab) "on" else "") { tab = t; reportDay = null; reportTab = "Summary"; note(t.name); render() }.also {
             if (t == tab) it.setAttribute("aria-current", "page")
@@ -334,24 +343,6 @@ private fun editUser(who: User): Unit = sheet(who.name) { close ->
     }
 }
 
-/** True in a browser on an iPhone or iPad, and false in the app on its Home Screen. The two do not share their data. */
-private val inIphoneBrowser: Boolean get() = window.navigator.asDynamic().standalone == false
-
-private fun firstUser() {
-    root.el("main", "center") {
-        el("h1", text = "Mii POS")
-        if (inIphoneBrowser) el("p", "tip", "First tap Share, then Add to Home Screen. Open Mii from the icon: what you add here does not move there.")
-        el("p", text = if (shop.items.isEmpty()) "Add yourself to start selling." else "Your items and sales are here. Add yourself.")
-        el("form", "stack") {
-            onsubmit = { it.preventDefault() }
-            val name = field("Name")
-            val pin = newPin("4-digit PIN")
-            submit("Start") { till.addFirstUser(name.value, pin.value); render() }
-        }
-        restoreButton("link")
-    }
-}
-
 /** Who signed in last on this phone. They most likely come back, so the PIN screen starts with them. */
 private var lastUser: String?
     get() = window.localStorage["mii-last-user"]
@@ -367,7 +358,7 @@ private fun lock() {
         keypad("PIN") { entered, pad ->
             if (entered.length == 4) act {
                 val right = till.signIn(who, entered)
-                if (right) { lastUser = who.id; render(); offerSafety() } else {
+                if (right) { lastUser = who.id; answerInvitation(); render(); if (till.door == Door.OPEN) { if (belongsElsewhere) offerMove() else offerSafety() } } else {
                     pad.clear()
                     say.textContent = "Wrong PIN. Try again."
                     say.className = "wrong"
@@ -431,6 +422,9 @@ private fun Element.newPin(label: String): Pad {
     }
     return pad
 }
+
+/** The same for the pages before the till, which only want to know what was entered. */
+internal fun Element.pinKeys(label: String): () -> String = newPin(label).let { pad -> { pad.value } }
 
 private fun sell() {
     val sale = shop.openSale(customerId)
@@ -1110,6 +1104,10 @@ private fun more() {
             el("span", text = "New version ready")
             button("Update now", "pill") { reload() }
         }
+        if (belongsElsewhere) el("div", "row remind") {
+            el("span", text = if (place == Place.ANDROID) "Mii for Android is an app now. Your sales can go along." else "Mii belongs on your Home Screen. Your sales can go along.")
+            button("Move", "pill") { move() }
+        }
         pettyCash()
         receiptSettings()
         el("h2", text = "Payment methods")
@@ -1158,7 +1156,7 @@ private fun more() {
             button("Save backup") { act { backup() } }
             if (team == null) restoreButton("pill")
         }
-        if (inIphoneBrowser) el("p", "note", "The Home Screen app starts empty. To move there, save a backup here and restore it there.")
+        if (Browser.mustShare && installer != null) button("Install on this computer", "link") { install(); render() }
         el("p", "note version", "Mii POS $APP_VERSION")
         if (!updateReady && worker != null) button("Check for updates", "link updates") {
             launch({ toast("No connection.") }) {
@@ -1253,14 +1251,14 @@ private fun Element.sharing() {
         }
     }
     show()
-    sharer.onStatus = { if (status.isConnected) show() }
+    onStatus = { if (status.isConnected) show() }
     sharer.soon(0)
     val list = el("div", "list")
     launch({}) {
         for (p in server.teamPhones(team)) list.button("", "item") { if (p.me) stopSharing() else cutOff(team, p) }.apply {
             el("span", "name") {
                 el("b", text = p.name.ifBlank { "No name" })
-                el("small", text = if (p.me) "This phone" else seenText(p.seen))
+                el("small", text = if (p.me) if (Browser.mustShare) "This computer" else "This phone" else seenText(p.seen))
             }
         }
     }
@@ -1453,7 +1451,7 @@ private fun offerSafety() {
     startSharing("Keep your sales safe", "If this phone is lost or the icon deleted, your sales are gone.")
 }
 
-private fun startSharing(title: String = "Share this shop", why: String? = null) = sheet(title) { close ->
+internal fun startSharing(title: String = "Share this shop", why: String? = null) = sheet(title) { close ->
     if (why != null) el("p", text = why)
     el("p", "note", "Items and sales are copied to ${window.location.host}. Other phones can join.")
     val name = field("Shop name")
@@ -1462,25 +1460,47 @@ private fun startSharing(title: String = "Share this shop", why: String? = null)
     if (why != null) button("Not today", "link wide") { close() } else name.focus()
 }
 
-private fun joinSharing() = sheet("Join a shop") { close ->
+internal fun joinSharing(invited: String = "") = sheet("Join a shop") { close ->
     el("p", "note", "From the other phone: More, Add a phone. Or your recovery code.")
-    val code = field("Code", hint = "8 digits or your recovery code")
+    lateinit var code: HTMLInputElement
+    button("Scan the QR code") {
+        scanOne { text ->
+            try {
+                code.value = requireNotNull(inviteIn(text, window.location.origin)) { "That is not an invitation to a shop" }
+            } catch (e: IllegalArgumentException) { toast(e.message!!) }
+        }
+    }
+    code = field("Code", invited, hint = "8 digits or your recovery code")
     val phone = field("Name of this phone", Browser.name ?: "", hint = "For example, Waiter")
     if (shop.items.isNotEmpty() || shop.sales.isNotEmpty())
         el("p", "note", "This phone's ${items(shop.items.size)} and ${sales(shop.sales.size)} are added to the shop. Count your stock again after joining.")
-    submit("Join") { till.joinSharing(code.value, phone.value.ifBlank { "Phone" }); close(); render(); toast("Joined ${team!!.shop}") }
+    submit("Join") { forgetInvitation(); till.joinSharing(code.value, phone.value.ifBlank { "Phone" }); close(); render(); toast("Joined ${team!!.shop}") }
     code.focus()
 }
 
-private fun invite() = sheet("Add a phone") { close ->
+/** As long as the server keeps an invitation, less the time that it took to get here. */
+private const val INVITE_TIME = 590_000
+
+private fun invite(): Unit = sheet("Add a phone") { close ->
+    el("p", "note", "Open Mii on the other device, choose Join a shop, and scan this.")
+    val picture = el("div")
     val code = el("p", "code", "…")
-    el("p", "note", "On the other phone: add yourself, then More, Join with a code. Works once, for 10 minutes.")
+    el("p", "note", "Or enter the code. It works once, for 10 minutes.")
     launch({ code.textContent = ""; toast(it.message ?: "That did not work") }) {
-        code.textContent = server.inviteCode(team ?: return@launch).chunked(4).joinToString(" ")
+        val digits = server.inviteCode(team ?: return@launch)
+        val until = Date.now() + INVITE_TIME
+        picture.qr(inviteLink(window.location.origin, digits), "QR code to join ${team?.shop ?: "this shop"}")
+        code.textContent = digits.chunked(4).joinToString(" ")
         val before = server.teamPhones(team ?: return@launch).map { it.id }.toSet()
         while (code.isConnected) {
             Promise<Unit> { done, _ -> window.setTimeout({ done(Unit) }, 3000) }.await()
             if (!code.isConnected) break
+            if (Date.now() > until) {
+                picture.textContent = ""
+                code.textContent = ""
+                picture.button("This code is too old. Make a new one", "pill strong wide") { invite() }
+                break
+            }
             // Losing the connection for a moment is no reason to stop looking.
             val new = try { server.teamPhones(team ?: break).firstOrNull { it.id !in before } } catch (e: Refused) { null } ?: continue
             close()
@@ -1493,6 +1513,7 @@ private fun invite() = sheet("Add a phone") { close ->
 private fun stopSharing() = sheet("Stop sharing?") { close ->
     val n = waiting(shop, sync).size
     el("p", text = "This phone keeps what it has, but gets nothing new.")
+    if (Browser.mustShare && !till.setup.isOld) el("p", text = "To sell on this computer again, it has to join or register a shop.")
     if (n > 0) el("p", text = if (n == 1) "1 change was not sent yet." else "$n changes were not sent yet.")
     submit("Stop sharing") {
         val old = team
@@ -1575,7 +1596,7 @@ private fun Element.restoreButton(cls: String) {
     button("Restore backup", cls) { file.click() }
 }
 
-private suspend fun backup() {
+internal suspend fun backup() {
     val at = Date.now().toLong()
     val text = till.backup()
     if (saveFile("mii-pos-${localDateTime(at).first}.json", "application/json", text)) {

@@ -438,4 +438,132 @@ class TillTest {
         assertEquals(a.till.shop.items, b.till.shop.items)
         return a to b
     }
+
+    // Setting up
+
+    private val TestPhone.door get() = till.door
+
+    @Test fun a_computer_registers_a_shop_and_sells_only_after_it_synced() {
+        val p = phone("Computer").also { it.mustShare = true }
+        assertEquals(Door.WELCOME, p.door)
+        assertFails { now { p.till.register("Shop", true, "USD", "Mary", "12") } }
+        assertNull(p.till.team, "No shop is made for someone who can't get in")
+        now { p.till.register("Shop", true, "USD", "Mary", "1234") }
+        assertEquals(Door.CODE, p.door)
+        assertTrue(p.till.receipts.retail)
+        now { p.till.codeKept() }
+        p.online = false
+        p.run()
+        assertEquals(Door.SYNC, p.door)
+        p.restart()
+        assertEquals(Door.LOCKED, p.door)
+        now { p.till.signIn(p.till.users.single(), "1234") }
+        assertEquals(Door.SYNC, p.door, "Closing the app is no way around it")
+        p.online = true
+        p.till.sharer.soon(0)
+        p.run()
+        assertEquals(Door.OPEN, p.door)
+        assertEquals("Mary's Computer", world.names.values.single())
+        // From now on it sells without a connection, also after it was closed.
+        p.online = false
+        p.restart()
+        now { p.till.signIn(p.till.users.single(), "1234") }
+        assertEquals(Door.OPEN, p.door)
+    }
+
+    @Test fun a_computer_that_leaves_its_shop_keeps_its_sales_and_has_to_connect_again() {
+        val p = phone("Computer").also { it.mustShare = true }
+        now { p.till.joinSharing("12345678", "Computer"); p.till.addFirstUser("Mary", "1234") }
+        p.run()
+        now { p.till.save(p.till.shop.saveItem(Item("", "Coke", "Drinks", "Nos", 1500))) }
+        p.tap()
+        val before = p.till.shop
+        now { p.till.leaveTeam() }
+        assertEquals(Door.WELCOME, p.door)
+        assertEquals(before, p.till.shop)
+        now { p.till.joinSharing("12345678", "Computer") }
+        assertEquals(Door.SYNC, p.door)
+        p.run()
+        assertEquals(Door.OPEN, p.door)
+        assertEquals(before.sales.keys, p.till.shop.sales.keys)
+    }
+
+    @Test fun a_phone_may_go_on_alone_with_a_backup() {
+        val old = phone("Old").also { it.menu(); it.tap(); it.pay(it.open()!!) }
+        val p = phone("New")
+        assertEquals(Door.WELCOME, p.door)
+        now { p.till.restore(p.till.readBackup(old.till.backup())) }
+        assertEquals(Door.PERSON, p.door)
+        now { p.till.addFirstUser("Mary", "1234") }
+        assertEquals(Door.OPEN, p.door)
+        assertEquals(old.till.shop.sales, p.till.shop.sales)
+        // Who sells already is not stopped by sharing.
+        now { p.till.startSharing("Shop", "Phone") }
+        assertEquals(Door.OPEN, p.door)
+    }
+
+    @Test fun a_device_from_before_there_was_a_setup_is_never_stopped() {
+        for (computer in listOf(false, true)) {
+            val p = phone("Old$computer").also { it.mustShare = computer }
+            p.menu()
+            p.tap()
+            // The version before this one did not write this.
+            now { p.sql(listOf(Sql("setting", "DELETE FROM setting WHERE name = 'setup'"))) }
+            p.restart()
+            assertEquals(Door.LOCKED, p.door)
+            now { p.till.signIn(p.till.users.single(), "1234") }
+            assertEquals(Door.OPEN, p.door)
+            assertEquals(1, p.open()!!.lines.single().qty)
+            now { p.till.startSharing("Shop", "Till") }
+            assertEquals(Door.OPEN, p.door)
+            p.run()
+            now { p.till.leaveTeam() }
+            p.restart()
+            now { p.till.signIn(p.till.users.single(), "1234") }
+            assertEquals(Door.OPEN, p.door)
+        }
+    }
+
+    @Test fun only_sales_that_the_server_does_not_have_count_as_not_synced() {
+        val p = phone()
+        p.menu()
+        now { p.till.startSharing("Shop", "Till") }
+        p.run()
+        assertEquals(0, unsyncedSales(p.till.shop, p.till.sync))
+        p.online = false
+        p.tap()
+        assertEquals(0, unsyncedSales(p.till.shop, p.till.sync), "A walk-in's open sale stays on its phone")
+        assertEquals(1, heldSales(p.till.shop))
+        p.pay(p.open()!!)
+        assertEquals(1, unsyncedSales(p.till.shop, p.till.sync))
+        p.online = true
+        p.till.sharer.soon(0)
+        p.run()
+        assertEquals(0, unsyncedSales(p.till.shop, p.till.sync))
+    }
+
+    @Test fun an_invitation_is_only_taken_from_this_server() {
+        val here = "https://mii.bantoo.app"
+        assertEquals("https://mii.bantoo.app/pos#join=12345678", inviteLink(here, "1234 5678"))
+        assertEquals("12345678", inviteIn(inviteLink(here, "12345678"), here))
+        assertEquals("12345678", inviteIn(" 12345678 ", here))
+        assertNull(inviteIn("6001234567890", here))
+        assertNull(inviteIn("https://mii.bantoo.app/", here))
+        assertNull(inviteIn("https://mii.bantoo.app/pos#join=123456789", here))
+        assertFails { inviteIn("https://shop.example.com/pos#join=12345678", here) }
+    }
+
+    @Test fun a_qr_code_can_be_read_by_others() {
+        for (n in 1..106) {
+            val text = "https://mii.bantoo.app/pos#join=12345678?é".let { t -> generateSequence(0) { it + 1 }.map { t[it % (t.length - 1)] }.take(n).joinToString("") }
+            val code = qrOf(text)
+            val read = com.google.zxing.qrcode.decoder.Decoder().decode(Array(code.size) { y -> BooleanArray(code.size) { x -> code[x, y] } })
+            assertEquals(text, read.text)
+            assertEquals("M", read.ecLevel)
+            assertEquals(0, read.errorsCorrected)
+            val drawn = code.runs().flatMap { (x, y, many) -> (x until x + many).map { it to y } }.toSet()
+            for (y in 0 until code.size) for (x in 0 until code.size) assertEquals(code[x, y], (x to y) in drawn)
+        }
+        assertFails { qrOf("x".repeat(107)) }
+    }
 }

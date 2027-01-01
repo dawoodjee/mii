@@ -2,6 +2,15 @@
 <script>
 // First visit only: stores the app on this phone, then opens it. After that, sw.js answers for this page.
 (async () => {
+  // Mii for Android is an app. Only a shop that is already in this browser opens here, to sell on and to move.
+  if (/Android/.test(navigator.userAgent) && ['mii.bantoo.app', 'localhost'].includes(location.hostname)) {
+    const kept = await navigator.storage?.getDirectory?.().then((d) => d.getDirectoryHandle('.mii-pos')).catch(() => null);
+    if (!kept) {
+      const code = location.hash.match(/^#join=(\d{8})$/)?.[1];
+      if (code) sessionStorage.setItem('mii-join', code);
+      return location.replace('/');
+    }
+  }
   if (!navigator.serviceWorker) throw new Error('This browser cannot store the app. Open this page in Chrome or Safari, not in a private window.');
   if (sessionStorage.miiTries > 3) { delete sessionStorage.miiTries; throw new Error('The app did not open. Reload this page to try again.'); }
   sessionStorage.miiTries = +(sessionStorage.miiTries || 0) + 1;

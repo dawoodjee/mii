@@ -2,7 +2,7 @@
 
 Phones are not Frappe users. Each one gets its own token when it starts or joins a team, and sends it with every
 request. Only a hash of the token is kept here. That is why these methods are open to guests: each one asks `_me()` first, except
-`start`, which only makes something new, `join`, which needs a code, `android_update`, and those for reports sent as a link. All of them are limited
+`start`, which only makes something new, `join`, which needs a code, those about the Android app, and those for reports sent as a link. All of them are limited
 in how often they answer.
 """
 
@@ -116,6 +116,24 @@ def new_code(team):
 	return {"code": code, "seconds": CODE_SECONDS}
 
 
+def _use_invite(code):
+	"""The team that a code is for. Of two phones that scan it at the same moment, only the one that deletes it gets in."""
+	key = f"mii-invite:{code}"
+	team = frappe.cache.get_value(key, expires=True)
+	deleted = frappe.cache.delete(frappe.cache.make_key(key))
+	frappe.cache.delete_value(key)
+	return team if deleted else None
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def name_phone(name: str | None = None, **_):
+	"""A phone joins before anyone has said who uses it, so it can change its own name, and only that."""
+	me = _me()
+	frappe.db.set_value("Mii Phone", me.name, "phone_name", _name(name, "a name for this phone"))
+	return {}
+
+
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @answers
 def recovery(**_):
@@ -139,8 +157,7 @@ def join(code: str | int | None = None, phone: str | None = None, currency: str 
 	if len(code) == RECOVERY_LENGTH:
 		team = frappe.db.get_value("Mii Team", {"recovery_hash": _hash(code), "removed": 0})
 	else:
-		team = frappe.cache.get_value(f"mii-invite:{code}", expires=True)
-		frappe.cache.delete_value(f"mii-invite:{code}")
+		team = _use_invite(code)
 	if not team or frappe.db.get_value("Mii Team", team, "removed"):
 		raise Refused("code", "That code is wrong or too old. Ask for a new one.")
 	theirs = frappe.db.get_value("Mii Team", team, "currency")
@@ -708,3 +725,19 @@ def _record_now(team, kind, id):
 def android_update(app: str | None = None, version: int | str | None = None, **_):
 	"""The Android app that is offered on Mii Settings, if it is newer than [version]. It says nothing about the shop."""
 	return android.newer(app, cint(version))
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=600, seconds=3600)
+def android_offer(**_):
+	"""What the website says about the Android app: the version and size of Mii POS on Mii Settings, or nothing when there is none."""
+	return {k: v for k, v in android.newer(android.APPS["live"], 0).items() if k in ("name", "size")}
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=600, seconds=3600)
+def android_app(**_):
+	"""Where the website's download button goes: always to the file that is on Mii Settings now."""
+	offered = android.newer(android.APPS["live"], 0)
+	frappe.local.response["type"] = "redirect"
+	frappe.local.response["location"] = offered["path"] if offered else "/?android=later"

@@ -17,7 +17,27 @@
   .mii .hero { background: radial-gradient(90% 110% at 80% 0%, #dcefd0, #ecf2d4 45%, #fafcf7); padding: 72px 0 80px; }
   .mii .hero .in { display: grid; gap: 18px; justify-items: center; text-align: center; }
   .mii .logo { width: min(480px, 82vw); height: auto; }
-  .mii .hero p { font-size: clamp(19px, 2.4vw, 24px); margin-bottom: 14px; }
+  .mii .hero p { font-size: clamp(18px, 2.2vw, 21px); }
+  .mii .hero .logo { width: min(250px, 52vw); }
+  .mii .hero h1 { font-size: clamp(34px, 6vw, 52px); }
+  .mii .devices { display: flex; gap: 4px; }
+  .mii .hero [hidden] { display: none !important; }
+  .mii .hero button { font: inherit; font-size: 15px; font-weight: 600; color: inherit; background: none; border: 0; border-radius: 22px; min-height: 44px; padding: 0 16px; cursor: pointer; }
+  .mii .hero .devices [aria-pressed="true"] { background: #dfebd6; box-shadow: inset 0 0 0 1px #c9d8c4; }
+  .mii .hero button:focus-visible, .mii .hero a.link:focus-visible, .mii summary:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+  .mii .robot { width: 22px; height: 22px; vertical-align: -5px; margin-right: 8px; fill: currentColor; }
+  .mii .device, .mii .device > div { display: grid; gap: 14px; justify-items: center; width: 100%; max-width: 620px; }
+  .mii .hero .link, .mii summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--strong); font-size: 16px; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .mii summary { list-style: none; justify-content: center; } .mii summary::-webkit-details-marker { display: none; }
+  .mii .hero .link:hover, .mii summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .mii .hero .notice { background: #e6f0dc; border-radius: 16px; padding: 14px 18px; font-size: 16px; }
+  .mii .hero .fine { font-size: 15px; }
+  .mii .peek { width: min(270px, 70vw); height: auto; aspect-ratio: 1 / 1.1; object-fit: cover; object-position: top; border: 6px solid var(--ink); border-bottom: 0; border-radius: 32px 32px 0 0; margin: 14px 0 -80px; }
+  .mii .how { list-style: none; counter-reset: how; padding: 0; width: 100%; max-width: 400px; text-align: left; }
+  .mii .how li { counter-increment: how; display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid #d5e2cb; } .mii .how li:last-child { border: 0; }
+  .mii .how li::before { content: counter(how); flex: none; width: 30px; line-height: 30px; border-radius: 50%; background: #d8ebc9; text-align: center; font-weight: 600; }
+  .mii .code { width: 148px; height: 148px; margin-top: 12px; background: #fff; border-radius: 16px; shape-rendering: crispEdges; }
+  .mii .lead { padding-top: 56px; padding-bottom: 40px; text-align: center; } .mii .lead h2 { font-size: clamp(28px, 5vw, 40px); } .mii .lead p { font-size: 19px; }
   .mii .screens { background: var(--side); border-block: 1px solid var(--line); padding: 56px 0; }
   .mii .screens .in { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
   .mii figure { display: grid; gap: 18px; align-content: start; justify-items: center; text-align: center; }
@@ -54,20 +74,59 @@
     .mii .screens .in { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 20px; scrollbar-width: none; }
     .mii figure { flex: 0 0 min(270px, 74vw); scroll-snap-align: center; }
     .mii .list, .mii .steps { grid-template-columns: 1fr; }
-    .mii .hero { padding: 48px 0 56px; }
+    .mii .hero { padding: 28px 0 48px; }
+    .mii .peek { margin-bottom: -48px; }
     .mii .start { padding: 48px 0; }
   }
 </style>
 <div class="mii">
   <main>
-    <section class="hero">
+    <section class="hero" id="get">
       <div class="in">
         <img class="logo" src="/pos/mii-moss.webp" alt="mii" width="720" height="400">
-        <h1>Your phone is the till</h1>
-        <p>For retail and restaurants. Even offline.</p>
-        <a class="go" href="/pos">Open Mii POS</a>
+        <div class="devices" role="group" aria-label="Choose a device" hidden>
+          <button type="button" data-device="android"><svg class="robot" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 18a11 11 0 0 1 22 0Z"/><path d="M7 9 4 4m13 5 3-5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><g fill="#829678"><circle cx="7" cy="14" r="1.1"/><circle cx="17" cy="14" r="1.1"/></g></svg>Android</button>
+          <button type="button" data-device="iphone">iPhone</button>
+          <button type="button" data-device="desktop">Desktop</button>
+        </div>
+
+        <div class="device" data-device="android">
+          <div class="about">
+            <h1>Your till, on Android.</h1>
+            <p>Take payments, track stock and keep selling offline.</p>
+            <p class="notice" id="mii-news" role="status" hidden></p>
+            <a class="go" id="mii-download" href="/api/method/mii.api.android_app"><svg class="robot" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 18a11 11 0 0 1 22 0Z"/><path d="M7 9 4 4m13 5 3-5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><g fill="#3d7a43"><circle cx="7" cy="14" r="1.1"/><circle cx="17" cy="14" r="1.1"/></g></svg>Download Mii for Android</a>
+            <a class="link" id="mii-open" href="/pos">Already installed? Open Mii ↗</a>
+            <a class="link used" href="/pos" hidden>Used Mii in this browser before? Move your shop to the app</a>
+            <img class="peek" src="/pos/shot-sell.png" alt="" width="780" height="1560">
+          </div>
+          <div class="installing" hidden>
+            <h1 tabindex="-1">Install Mii POS</h1>
+            <ol class="how"><li><span>Open the downloaded Mii APK.</span></li><li><span>If Android asks, allow this browser to install Mii.</span></li><li><span>Tap <b>Install</b>, then <b>Open</b>.</span></li></ol>
+            <button type="button" class="link" id="mii-back">Back</button>
+          </div>
+        </div>
+
+        <div class="device" data-device="iphone">
+          <h1>Put Mii on your Home Screen</h1>
+          <p>Set it up once in Safari. Then open Mii from its icon to start selling.</p>
+          <ol class="how"><li><span>Tap <b>Share</b> in Safari.</span></li><li><span>Choose <b>Add to Home Screen</b>.</span></li><li><span>Tap <b>Add</b>, then open the Mii icon.</span></li></ol>
+          <details><summary>Can’t find the option?</summary><p class="notice">Open this page in Safari. Look under More or View More in the Share menu.</p></details>
+          <a class="link used" href="/pos" hidden>Used Mii in Safari before? Move your shop to the icon</a>
+        </div>
+
+        <div class="device" data-device="desktop">
+          <h1>Sell on this computer</h1>
+          <p>Connect your shop to keep sales backed up across devices.</p>
+          <a class="go" href="/pos">Open desktop till</a>
+          <p class="fine">Use a regular browser window.</p>
+          <svg class="code" viewBox="0 0 33 33" role="img" aria-label="QR code for mii.bantoo.app"><path d="M4 4h7v1h-7zM12 4h1v1h-1zM18 4h1v1h-1zM22 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h2v1h-2zM17 5h2v1h-2zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM15 6h3v1h-3zM22 6h1v1h-1zM24 6h3v1h-3zM28 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM13 7h1v1h-1zM17 7h1v1h-1zM19 7h1v1h-1zM22 7h1v1h-1zM24 7h3v1h-3zM28 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h3v1h-3zM18 8h1v1h-1zM22 8h1v1h-1zM24 8h3v1h-3zM28 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h4v1h-4zM17 9h2v1h-2zM22 9h1v1h-1zM28 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h7v1h-7zM14 11h1v1h-1zM20 11h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM10 12h2v1h-2zM13 12h2v1h-2zM16 12h1v1h-1zM19 12h1v1h-1zM23 12h1v1h-1zM26 12h1v1h-1zM28 12h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM15 13h1v1h-1zM19 13h2v1h-2zM22 13h2v1h-2zM25 13h1v1h-1zM27 13h2v1h-2zM4 14h1v1h-1zM6 14h2v1h-2zM9 14h3v1h-3zM13 14h2v1h-2zM16 14h6v1h-6zM24 14h3v1h-3zM28 14h1v1h-1zM4 15h2v1h-2zM7 15h1v1h-1zM11 15h1v1h-1zM18 15h4v1h-4zM23 15h3v1h-3zM6 16h1v1h-1zM8 16h1v1h-1zM10 16h3v1h-3zM16 16h1v1h-1zM20 16h1v1h-1zM22 16h2v1h-2zM28 16h1v1h-1zM5 17h1v1h-1zM7 17h1v1h-1zM11 17h1v1h-1zM13 17h1v1h-1zM16 17h1v1h-1zM18 17h3v1h-3zM22 17h2v1h-2zM27 17h2v1h-2zM4 18h2v1h-2zM8 18h1v1h-1zM10 18h1v1h-1zM12 18h3v1h-3zM16 18h4v1h-4zM21 18h1v1h-1zM25 18h2v1h-2zM28 18h1v1h-1zM6 19h3v1h-3zM11 19h1v1h-1zM14 19h3v1h-3zM21 19h1v1h-1zM23 19h3v1h-3zM4 20h4v1h-4zM10 20h4v1h-4zM19 20h6v1h-6zM27 20h1v1h-1zM12 21h3v1h-3zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM28 21h1v1h-1zM4 22h7v1h-7zM12 22h1v1h-1zM15 22h1v1h-1zM17 22h2v1h-2zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM28 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM19 23h2v1h-2zM24 23h1v1h-1zM27 23h2v1h-2zM4 24h1v1h-1zM6 24h3v1h-3zM10 24h1v1h-1zM13 24h1v1h-1zM15 24h2v1h-2zM18 24h7v1h-7zM28 24h1v1h-1zM4 25h1v1h-1zM6 25h3v1h-3zM10 25h1v1h-1zM14 25h1v1h-1zM16 25h2v1h-2zM20 25h1v1h-1zM24 25h1v1h-1zM26 25h2v1h-2zM4 26h1v1h-1zM6 26h3v1h-3zM10 26h1v1h-1zM12 26h1v1h-1zM16 26h1v1h-1zM19 26h3v1h-3zM23 26h3v1h-3zM27 26h2v1h-2zM4 27h1v1h-1zM10 27h1v1h-1zM14 27h3v1h-3zM18 27h1v1h-1zM20 27h5v1h-5zM4 28h7v1h-7zM12 28h2v1h-2zM16 28h3v1h-3zM20 28h2v1h-2zM25 28h1v1h-1zM28 28h1v1h-1z"/></svg>
+          <p class="fine">Scan to get Mii on your phone</p>
+        </div>
       </div>
     </section>
+
+    <section class="in lead"><h2>Your phone is the till</h2><p>For retail and restaurants. Even offline.</p></section>
 
     <section class="screens" aria-label="Screens">
       <div class="in">
@@ -92,7 +151,7 @@
 
     <section class="in more" aria-label="More that it does">
       <div class="list">
-        <div><h3>Several phones, one shop</h3><p>Join with a code and see each other's sales.</p></div>
+        <div><h3>Several phones, one shop</h3><p>Scan a QR code to join, and see each other's sales.</p></div>
         <div><h3>A sale for each customer or table</h3><p>Keep it open until they are ready to pay.</p></div>
         <div><h3>A PIN for each person</h3><p>So you know who sold what.</p></div>
         <div><h3>Receipts</h3><p>Send one from any paid sale.</p></div>
@@ -100,7 +159,7 @@
         <div><h3>Your sales tax</h3><p>In the price or on top, and added up in the report.</p></div>
         <div><h3>Is the cash right?</h3><p>Count it when a shift starts and ends.</p></div>
         <div><h3>Your own currency</h3><p>Choose it before your first sale.</p></div>
-        <div><h3>Safe copies</h3><p>Share the shop to keep sales on the server too, or save a backup each day.</p></div>
+        <div><h3>Safe copies</h3><p>Sales sync to the server by themselves. You can save a backup too.</p></div>
       </div>
     </section>
 
@@ -119,11 +178,11 @@
       <div class="in">
         <h2>Start selling in three steps</h2>
         <ol class="steps">
-          <li><h3>1. Add the icon</h3><p>iPhone: in Safari, tap Share, then Add to Home Screen. Share may be in the page menu, under View More.</p><p>Android: in Chrome, tap the menu, then Add to Home screen.</p></li>
-          <li><h3>2. Open Mii from the icon</h3><p>Always use the icon. On an iPhone it starts empty, even if you used Mii in Safari.</p></li>
+          <li><h3>1. Get Mii</h3><p>Android: download the app. iPhone: put Mii on your Home Screen. Computer: open it in your browser.</p></li>
+          <li><h3>2. Join or register your shop</h3><p>Scan the QR code on another device of the shop, or register a new one. You do this once.</p></li>
           <li><h3>3. Add your items and sell</h3><p>A name and a price are enough to start.</p></li>
         </ol>
-        <a class="go" href="/pos">Open Mii POS</a>
+        <a class="go" href="#get">Get Mii</a>
       </div>
     </section>
   </main>
@@ -137,10 +196,57 @@
       </button>
       <output aria-label="Total"></output>
     </div>
-    <div class="by"><span>Version 0.14.0</span><a href="https://adam.dawoodjee.com" rel="noopener">Made by Adam Dawoodjee</a><a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/dawoodjee/mii" rel="noopener">Source code</a></div>
+    <div class="by"><span>Version 0.15.0</span><a href="https://adam.dawoodjee.com" rel="noopener">Made by Adam Dawoodjee</a><a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/dawoodjee/mii" rel="noopener">Source code</a></div>
     <p>New and still improving. It does not make tax invoices.</p>
   </footer>
   <script>
+    // Shows how to get Mii on the device that is here. The others are one tap away.
+    (() => {
+      const page = document.querySelector('.mii .hero'), find = (id) => document.getElementById(id);
+      const agent = navigator.userAgent, asked = new URLSearchParams(location.search).get('android');
+      const isIpad = /iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1); // an iPad says it is a Mac
+      const here = /Android/.test(agent) ? 'android' : /iPhone|iPod/.test(agent) || isIpad ? 'iphone' : 'desktop';
+      const buttons = [...page.querySelectorAll('.devices button')], parts = [...page.querySelectorAll('.device')];
+      const show = (device) => {
+        for (const b of buttons) b.setAttribute('aria-pressed', b.dataset.device === device);
+        for (const p of parts) p.hidden = p.dataset.device !== device;
+      };
+      for (const b of buttons) b.onclick = () => show(b.dataset.device);
+      page.querySelector('.devices').hidden = false;
+      show(asked ? 'android' : here);
+
+      if (here === 'iphone') {
+        // The icon may be made from this page too, and then it opens the till.
+        if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) return location.replace('/pos');
+        const add = (tag, details) => document.head.append(Object.assign(document.createElement(tag), details));
+        add('link', { rel: 'manifest', href: '/pos/manifest.json' });
+        add('link', { rel: 'apple-touch-icon', href: '/pos/mii-moss-192.png' });
+        add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
+        add('meta', { name: 'apple-mobile-web-app-title', content: 'Mii POS' });
+      }
+
+      const about = page.querySelector('.about'), installing = page.querySelector('.installing'), open = find('mii-open'), news = find('mii-news');
+      const turn = (on) => { about.hidden = on; installing.hidden = !on; };
+      find('mii-download').onclick = () => setTimeout(() => { turn(true); installing.querySelector('h1').focus(); }, 300); // the download starts first
+      find('mii-back').onclick = () => turn(false);
+      // Opening only works where the app can be.
+      if (here !== 'android') open.hidden = true;
+      // The page at /pos leaves the invitation here when someone scanned it with the phone's own camera.
+      let code = '';
+      try { code = sessionStorage.getItem('mii-join') || ''; } catch { /* not stored */ }
+      if (!/^\d{8}$/.test(code)) code = '';
+      const back = encodeURIComponent(location.origin + '/?android=missing');
+      open.href = 'intent://' + (code ? 'join/' + code : 'open') + '#Intent;scheme=mii;package=com.adawoodjee.mii;S.browser_fallback_url=' + back + ';end';
+      if (code) open.textContent = 'Already installed? Open Mii and join ↗';
+      const say = {
+        missing: 'Mii is not on this phone yet, or it needs the newest version. Download it here.',
+        later: 'The Android app is not ready to download yet. Please try again later.',
+      }[asked] || (code && here === 'android' ? 'You are invited to a shop. Install Mii, then scan the QR code again in the app.' : '');
+      if (say) { news.textContent = say; news.hidden = false; }
+      // Whoever sold in this browser before finds the shop again, and can take it along.
+      if (here !== 'desktop' && navigator.storage?.getDirectory) navigator.storage.getDirectory().then((d) => d.getDirectoryHandle('.mii-pos'))
+        .then(() => { for (const a of page.querySelectorAll('.used')) a.hidden = false; }, () => {});
+    })();
     // The belt in the footer: a tap scans the item, and the next one rolls in.
     (() => {
       const belt = document.querySelector('.mii .belt'), button = belt.querySelector('button'), items = [...button.children];

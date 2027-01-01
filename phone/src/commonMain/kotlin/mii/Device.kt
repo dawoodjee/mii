@@ -17,6 +17,9 @@ interface Device {
     /** True while the app is on screen. */
     val visible: Boolean
 
+    /** True where a shop may only be used while it is shared: a browser on a computer can lose what it keeps. */
+    val mustShare: Boolean get() = false
+
     fun now(): Long
     fun newId(): String
 

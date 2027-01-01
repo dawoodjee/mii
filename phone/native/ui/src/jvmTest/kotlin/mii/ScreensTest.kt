@@ -38,6 +38,7 @@ class ScreensTest {
     private var later = 0L
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val jobs = mutableListOf<CoroutineScope>()
+    private val apps = mutableListOf<App>()
 
     private fun phone(database: File = file): Pair<Phone, App> {
         val scope = CoroutineScope(SupervisorJob() + thread).also { jobs += it }
@@ -60,7 +61,7 @@ class ScreensTest {
             }
         }
         phone = Phone(platform, scope) { System.currentTimeMillis() + later }
-        return phone to App(phone, scope)
+        return phone to App(phone, scope).also { apps += it }
     }
 
     @AfterTest
@@ -77,6 +78,8 @@ class ScreensTest {
     private fun ComposeUiTest.see(text: String) = waitUntil("$text to show", 10_000) { onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
     private fun ComposeUiTest.gone(text: String) = waitUntil("$text to go", 10_000) { onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isEmpty() }
     private fun ComposeUiTest.tap(text: String) { see(text); onAllNodes(hasText(text) and hasClickAction()).onLast().performClick() }
+    /** Something to tap that says more than [text]. */
+    private fun ComposeUiTest.tap2(text: String) { see(text); onAllNodes(hasText(text) and hasClickAction()).onFirst().performClick() }
     private fun ComposeUiTest.press(label: String) = onNodeWithContentDescription(label).performClick()
     private fun ComposeUiTest.type(label: String, text: String) = onNodeWithContentDescription(label).run { performTextClearance(); performTextInput(text) }
     private fun ComposeUiTest.pin(digits: String) = digits.forEach { d -> onNode(hasText("$d") and hasClickAction() and hasAnyAncestor(hasStateDescriptionOf4)).performClick() }
@@ -88,11 +91,18 @@ class ScreensTest {
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(folder, "$name.png"))
     }
 
-    private fun ComposeUiTest.start() {
+    /** To a till on this one phone, as after restoring a backup of a shop that was still empty. */
+    private fun ComposeUiTest.alone(app: App = apps.last()) {
+        see("Which shop is this for?")
+        runBlocking { app.act { app.till.restore(Backup(app.till.shop, "ZMW")) }.join() }
         see("Add yourself to start selling.")
-        type("Name", "Mary")
+    }
+
+    private fun ComposeUiTest.start(app: App = apps.last()) {
+        alone(app)
+        type("Your name", "Mary")
         pin("1234")
-        tap("Start")
+        onNode(hasText("Start") and hasClickAction()).performScrollTo().performClick()
         see("Add your menu")
     }
 
@@ -113,7 +123,8 @@ class ScreensTest {
     fun `from a new phone to the first paid sale`() {
         val (_, app) = phone()
         screen(app) {
-            picture("1-first-user")
+            see("Which shop is this for?")
+            picture("1-first")
             start()
             tap("Add item")
             type("Item name", "Coke 500ml")
@@ -259,18 +270,125 @@ class ScreensTest {
     }
 
     @Test
+    fun `a new phone registers a shop, keeps the code, and sells once it synced`() {
+        val (_, app) = phone()
+        screen(app) {
+            tap2("Register a new shop")
+            tap("Continue")
+            see("Enter the shop's name")
+            type("Shop name", "Mango Market")
+            tap("Restaurant")
+            press("Currency: ZMW")
+            tap("US dollar")
+            see("US dollar (USD)")
+            picture("2-register")
+            tap("Continue")
+            see("Set up your till")
+            type("Your name", "Alex")
+            pin("1234")
+            picture("2-owner")
+            tap("Register shop")
+            see("ABCD EFGH 2345 6789")
+            picture("2-recovery")
+            assertEquals(Door.CODE, app.door)
+            online = false
+            tap("Send it to myself")
+            assertTrue("ABCD EFGH 2345 6789" in sent.last().second.decodeToString())
+            online = true
+            tap("I’ve saved my code")
+            see("All sales synced")
+            picture("2-ready")
+            tap("Start selling")
+            see("Add your menu")
+            assertEquals("USD", app.rules.currency)
+            assertFalse(app.receipts.retail)
+        }
+    }
+
+    @Test
+    fun `a new phone joins by scanning, and waits for the first sync`() {
+        val (_, app) = phone()
+        screen(app) {
+            tap2("Join a shop")
+            see("Scan to join")
+            picture("2-scan")
+            testCamera("6001234567891")
+            see("That is not an invitation to a shop")
+            testCamera("https://shop.example.com/pos#join=12345678")
+            see("That shop is on shop.example.com")
+            testCamera("$SERVER/pos#join=87654321")
+            see("That code is wrong")
+            assertNull(app.team)
+            testCamera("$SERVER/pos#join=12345678")
+            see("INVITE ACCEPTED")
+            online = false
+            app.till.sharer.stop()
+            type("Your name", "Ben")
+            pin("2222")
+            tap("Join shop")
+            waitUntil { app.user != null }
+            if (app.door == Door.SYNC) { see("Getting your shop"); picture("2-sync") }
+            online = true
+            runOnIdle { app.till.sharer.soon(0) }
+            see("Your till is ready")
+            tap("Start selling")
+            see("Add your menu")
+            waitUntil { world.names.values.singleOrNull() == "Ben's Android" || !online || world.names.isEmpty() }
+        }
+    }
+
+    @Test
+    fun `a link fills in the invitation and joins nothing by itself`() {
+        val (_, app) = phone()
+        app.openLink("mii://join/12345678")
+        screen(app) {
+            see("Enter invite code")
+            onNodeWithContentDescription("Invite code").assertTextContains("12345678")
+            waitForIdle()
+            assertNull(app.team)
+            tap("Continue")
+            see("INVITE ACCEPTED")
+            type("Your name", "Ben")
+            pin("2222")
+            tap("Join shop")
+            tap("Start selling")
+            runOnIdle { app.openLink("mii://join/12345678") }
+            see("This phone is already in Test shop")
+            runOnIdle { app.openLink("mii://join/1234567x"); app.openLink("mii://open"); app.openLink("https://example.com/12345678") }
+            assertNull(app.setup.invitation)
+        }
+    }
+
+    @Test
+    fun `a recovery code is asked for where a shop comes back`() {
+        val (_, app) = phone()
+        screen(app) {
+            tap("Restore a shop or backup")
+            see("Bring your shop back")
+            picture("2-back")
+            tap2("Recovery code")
+            type("Private recovery code", "ABCD")
+            tap("Continue")
+            see("Enter the 16 letters and digits")
+            tap("‹ Back")
+            tap("‹ Back")
+            see("Which shop is this for?")
+        }
+    }
+
+    @Test
     fun `two phones share a shop, also after one was offline`() {
         val other = File.createTempFile("mii", ".db")
         val (_, a) = phone()
         val (_, b) = phone(other)
         screen(a) {
-            start()
+            start(a)
             menu(a)
             runBlocking { a.act { a.till.startSharing("Test shop", "Till") }.join() }
         }
         screen(b) {
-            see("Add yourself")
-            type("Name", "Joseph")
+            alone(b)
+            type("Your name", "Joseph")
             pin("4321")
             tap("Start")
             tap("Join with a code")
@@ -505,6 +623,8 @@ class ScreensTest {
             see("Recovery code made just now.")
             press2("Add a phone")
             see("1234 5678")
+            onNodeWithContentDescription("QR code to join Test shop").assertIsDisplayed()
+            picture("8-invite")
             world.answer("join", null, mapOf("code" to "12345678"))
             see("Phone 1 joined")
             press2("Phone 1")
@@ -942,10 +1062,10 @@ class ScreensTest {
         val (_, app) = phone()
         for ((name, width, height) in listOf(Triple("10-small", 320, 568), Triple("11-sideways", 740, 360), Triple("12-tablet", 1024, 768))) screen(app, width, height) {
             if (app.user == null) {
-                see("Add yourself to start selling.")
-                onNodeWithText("Start").assertIsDisplayed()
+                alone()
+                onNodeWithText("Start").performScrollTo().assertIsDisplayed()
                 picture("21-small-start")
-                start(); menu(app); tap("Nshima with Bream"); tap("Water 750ml")
+                type("Your name", "Mary"); pin("1234"); tap("Start"); see("Add your menu"); menu(app); tap("Nshima with Bream"); tap("Water 750ml")
             }
             see("K85")
             onNode(hasText("Pay") and hasClickAction()).assertIsDisplayed()

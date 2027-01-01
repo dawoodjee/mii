@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Only for scanning barcodes, and only asked for then. -->
+    <!-- Only for scanning barcodes and invitations, and only asked for then. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- For a newer version of this app from the shop's server. Android still asks the person, each time. -->
@@ -29,6 +29,14 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- "Open Mii" on the website, with the code of an invitation if there is one. See App.openLink. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mii" android:host="open" />
+                <data android:scheme="mii" android:host="join" />
             </intent-filter>
         </activity>
         <!-- Lets the app that a receipt or report is sent to read that one file, and Android the update that it installs. -->

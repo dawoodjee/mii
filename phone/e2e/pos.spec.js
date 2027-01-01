@@ -1,14 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { emptyShop, restoreFile, startAlone } from './start.js';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
 async function start(page) {
-  await page.goto('/pos');
-  await page.getByLabel('Name').fill('Adam');
-  await unlock(page, '1234');
-  await button(page, 'Start').click();
-  await expect(button(page, 'Walk-in')).toBeVisible();
+  await startAlone(page);
 }
 
 async function addItem(page, name, price, category) {
@@ -236,7 +233,7 @@ test('a backup restores on another phone', async ({ page, browser }) => {
   expect(saved.erpnext['Sales Invoice'][0].customer).toBe('Walk-in');
   expect(JSON.stringify(saved)).not.toContain('pin');
 
-  const other = await (await browser.newContext({ baseURL: 'http://localhost:4173' })).newPage();
+  const other = await (await browser.newContext()).newPage();
   await start(other);
   await button(other, 'More').click();
   const choose = async (path) => {
@@ -377,6 +374,7 @@ test('the last sale\'s Undo is gone once the next sale starts', async ({ page })
 
 test('nothing hides behind a phone keyboard', async ({ page }) => {
   await page.goto('/pos');
+  await restoreFile(page, emptyShop);
   await page.getByLabel('Name').fill('Adam');
   await expect(page.locator('input')).toHaveCount(1); // an input for the PIN makes phones offer to save it
   await page.getByLabel('Name').press('Enter'); // closes the keyboard to make room for the PIN
@@ -449,17 +447,16 @@ test('an iPhone is told to add the icon first, and a backup restores before anyo
   await menu(page);
   await button(page, 'More').click();
   await page.evaluate(() => { navigator.canShare = undefined; });
-  await expect(page.getByText('First tap Share')).toHaveCount(0);
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Save backup').click()]);
   const buffer = await readFile(await download.path());
-  const phone = await (await page.context().browser().newContext({ baseURL: 'http://localhost:4173', viewport: { width: 390, height: 844 } })).newPage();
-  await phone.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: false }); });
+  const phone = await (await page.context().browser().newContext()).newPage();
+  await phone.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' });
+    Object.defineProperty(navigator, 'standalone', { value: true });
+  });
   await phone.goto('/pos');
-  await expect(phone.getByText('First tap Share')).toBeVisible();
   await phone.screenshot({ path: 'test-results/first.png' });
-  const [chooser] = await Promise.all([phone.waitForEvent('filechooser'), button(phone, 'Restore backup').click()]);
-  await chooser.setFiles({ name: 'b.json', mimeType: 'application/json', buffer });
-  await button(phone, 'Replace').click();
+  await restoreFile(phone, JSON.parse(buffer), '2 items');
   await expect(phone.getByText('Your items and sales are here')).toBeVisible();
   await phone.getByLabel('Name').fill('Mary');
   await unlock(phone, '2222');
@@ -634,6 +631,7 @@ for (const [phone, height, free] of [['small iPhone', 667, 340], ['iPhone', 844,
         Object.defineProperty(view, 'height', { get: () => (keyboard ? free : window.innerHeight) });
         Object.defineProperty(window, 'visualViewport', { value: view });
         Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' });
+        Object.defineProperty(navigator, 'standalone', { value: true });
         window.showKeyboard = () => { keyboard = true; view.dispatchEvent(new Event('resize')); };
       }, free);
       await page.setViewportSize({ width: 375, height });

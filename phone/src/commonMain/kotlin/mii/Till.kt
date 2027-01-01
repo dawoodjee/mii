@@ -57,7 +57,21 @@ class Till(private val device: Device, private val screen: Screen) {
         private set
     private val errands = Errands(device) { errand() }
 
+    /** How far this device is with being set up. */
+    var setup = Setup()
+        private set
+
     val isAdmin: Boolean get() = user?.admin == true
+
+    /** What has to happen before this device can sell. */
+    val door: Door get() = when {
+        users.isNotEmpty() && user == null -> Door.LOCKED
+        team == null && !setup.isOld && (!setup.isDone || device.mustShare) -> Door.WELCOME
+        users.isEmpty() -> Door.PERSON
+        setup.needsCode -> Door.CODE
+        setup.needsSync -> Door.SYNC
+        else -> Door.OPEN
+    }
 
     private fun adminOnly() = require(isAdmin) { "Only an admin can do this" }
 
@@ -74,6 +88,7 @@ class Till(private val device: Device, private val screen: Screen) {
         val version = (device.sql(listOf(Sql("schema", "PRAGMA user_version")))[0][0][0] as Number).toInt()
         migrate(version).let { if (it.isNotEmpty()) device.sql(it) }
         load()
+        device.sql(listOf(setupSetting(setup)))
         if (WALK_IN !in shop.customers) {
             setRules(Rules(usualCurrency(device.zone)))
             save(shop.copy(customers = mapOf(WALK_IN to Customer(WALK_IN, "Walk-in"))))
@@ -89,6 +104,9 @@ class Till(private val device: Device, private val screen: Screen) {
         val setting = settings.associate { it[0] as String to it[1] as String }
         team = setting["token"]?.let { Team(setting["shop"] ?: "", setting["phone"] ?: "", it) }
         forgot = setting["forgot"]
+        // Whoever used this device before there was a setup goes on as before.
+        val used = users.isNotEmpty() || team != null || shop.items.isNotEmpty() || shop.sales.isNotEmpty()
+        setup = setting["setup"]?.let(::setupFrom) ?: Setup(isOld = used)
         rules = Rules(setting["currency"] ?: HOME_CURRENCY, setting["erpnext"].orEmpty().contains("items"), setting["erpnext"].orEmpty().contains("stock"), email = setting["email"] == "1")
         currency = rules.currency
         sync = syncFrom(pending, revs, setting["cursor"], device::fromJson)
@@ -117,6 +135,14 @@ class Till(private val device: Device, private val screen: Screen) {
 
     private fun setting(name: String, value: String) = Sql("setting", "INSERT OR REPLACE INTO setting VALUES (?,?)", listOf(name, value))
 
+    private fun setupSetting(new: Setup) = setting("setup", new.text())
+
+    private suspend fun setSetup(new: Setup) {
+        if (new == setup) return
+        device.sql(listOf(setupSetting(new)))
+        setup = new
+    }
+
     private suspend fun setRules(new: Rules) {
         if (new == rules) return
         val erpnext = listOfNotNull("items".takeIf { new.items }, "stock".takeIf { new.stock }).joinToString(",")
@@ -133,12 +159,18 @@ class Till(private val device: Device, private val screen: Screen) {
 
     // Users
 
-    suspend fun addUser(name: String, pin: String, admin: Boolean = false): User {
-        if (users.isNotEmpty()) adminOnly()
+    /** Fails when nobody could be added with this [name] and [pin]. */
+    fun checkUser(name: String, pin: String) {
         val clean = name.trim()
         require(clean.isNotEmpty()) { "Enter a name" }
         require(users.none { it.name.equals(clean, ignoreCase = true) }) { "$clean is already a user" }
         requirePin(pin)
+    }
+
+    suspend fun addUser(name: String, pin: String, admin: Boolean = false): User {
+        if (users.isNotEmpty()) adminOnly()
+        checkUser(name, pin)
+        val clean = name.trim()
         val id = device.newId()
         // Without an admin nobody could ever add one.
         val new = User(id, clean, id, device.hashPin(pin, id), admin || users.none { it.admin })
@@ -178,7 +210,12 @@ class Till(private val device: Device, private val screen: Screen) {
     }
 
     /** Adds the first user of this phone, who can start at once. */
-    suspend fun addFirstUser(name: String, pin: String) { user = addUser(name, pin, admin = true) }
+    suspend fun addFirstUser(name: String, pin: String) {
+        user = addUser(name, pin, admin = true)
+        // So that the others in the shop see whose device it is. It works without, as with a server that can't do this yet.
+        val team = team ?: return
+        if (!setup.isOld) device.start({}) { server.namePhone(team, "${name.trim()}'s ${device.name ?: "computer"}") }
+    }
 
     /** Signs [who] in if the PIN is right. */
     suspend fun signIn(who: User, pin: String): Boolean {
@@ -410,7 +447,13 @@ class Till(private val device: Device, private val screen: Screen) {
             }
             if (answer.forgetUsers != null && answer.forgetUsers != forgot) forgetUsers(answer.forgetUsers)
         }
-        return answer.more || (out.isNotEmpty() && waiting(shop, sync).isNotEmpty())
+        val more = answer.more || (out.isNotEmpty() && waiting(shop, sync).isNotEmpty())
+        // Everything is here and there, so from now on this device can sell without a connection.
+        if (!more && setup.needsSync) device.inTurn {
+            if (this.team == team) setSetup(setup.copy(needsSync = false, isDone = true))
+            screen.changed()
+        }
+        return more
     }
 
     /** Someone removed the users in Mii Settings on the server. Items and sales stay, and the next person adds themselves. */
@@ -424,27 +467,45 @@ class Till(private val device: Device, private val screen: Screen) {
 
     /** The shop's currency stays: its amounts do not change by sharing them. */
     private val clearSharing = listOf("sync_pending", "sync_rev").map { Sql(it, "DELETE FROM $it") } + Sql("mail", "DELETE FROM mail") +
-        Sql("setting", "DELETE FROM setting WHERE name NOT IN ('currency', 'receipts')")
+        Sql("setting", "DELETE FROM setting WHERE name NOT IN ('currency', 'receipts', 'setup')")
 
     /** Starts sharing this shop under [name]. */
-    suspend fun startSharing(name: String, phone: String) = enterTeam(server.startTeam(name, phone, currency))
+    suspend fun startSharing(name: String, phone: String) = enterTeam(server.startTeam(name, phone, currency), made = true)
+
+    /** Registers a new shop from this device, with its first person. What is already on the device becomes part of it. */
+    suspend fun register(name: String, retail: Boolean, currency: String, who: String, pin: String) {
+        // Before the server makes a shop that nobody could get into.
+        if (users.isEmpty()) checkUser(who, pin)
+        if (shop.sales.isEmpty() && team == null) setRules(Rules(currency))
+        if (receipts.retail != retail) receipts.forRetail(retail).let { device.sql(listOf(setting("receipts", it.text()))); receipts = it }
+        startSharing(name, device.name ?: "Computer")
+        if (users.isEmpty()) addFirstUser(who, pin)
+    }
+
+    /** The recovery code of the shop was written down. */
+    suspend fun codeKept() = setSetup(setup.copy(needsCode = false))
 
     /** Joins a shop with a code from another phone or a recovery code. What this phone already has is added to it. */
     suspend fun joinSharing(code: String, phone: String) = enterTeam(server.joinTeam(code, phone, currency.takeIf { shop.sales.isNotEmpty() }))
 
-    private suspend fun enterTeam(new: Team) {
+    private suspend fun enterTeam(new: Team, made: Boolean = false) {
+        // Who could sell already just goes on, while the rest arrives.
+        val next = if (setup.isOld || door == Door.OPEN) setup else setup.copy(needsCode = made, needsSync = true)
         device.sql(clearSharing)
         forgot = null
         sync = SyncState()
         mails = emptyList()
-        store(shop, SyncState().noting(Shop(), shop), listOf(setting("shop", new.shop), setting("phone", new.phone), setting("token", new.token)))
+        store(shop, SyncState().noting(Shop(), shop), listOf(setting("shop", new.shop), setting("phone", new.phone), setting("token", new.token), setupSetting(next)))
+        setup = next
         team = new
         sharer.soon(0)
     }
 
     suspend fun leaveTeam() {
         sharer.stop()
-        device.sql(clearSharing)
+        val next = setup.copy(needsCode = false, needsSync = false)
+        device.sql(clearSharing + setupSetting(next))
+        setup = next
         rules = Rules(rules.currency)
         forgot = null
         sync = SyncState()
@@ -480,6 +541,8 @@ class Till(private val device: Device, private val screen: Screen) {
     suspend fun restore(backup: Backup) {
         save(backup.shop)
         setRules(Rules(backup.currency))
+        // A phone may go on with it alone. Where a shop has to be shared, it is registered next.
+        if (team == null && !setup.isOld && !device.mustShare) setSetup(setup.copy(isDone = true))
     }
 }
 

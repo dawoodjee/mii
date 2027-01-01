@@ -62,6 +62,20 @@ class TestApi(IntegrationTestCase):
 		self.assertEqual(api.join(code=self.code, phone="Again")["error"], "code")
 		self.assertEqual(api.join(code="", phone="Again")["error"], "code")
 
+	def test_of_two_phones_that_scan_a_code_at_once_one_gets_in(self):
+		code = as_phone(self.a, api.invite)["code"]
+		team = frappe.cache.get_value(f"mii-invite:{code}", expires=True)
+		self.assertTrue(team)
+		# The second one has read the code already when the first one uses it up.
+		with patch.object(type(frappe.cache), "get_value", lambda *args, **kwargs: team):
+			self.assertEqual([api._use_invite(code), api._use_invite(code)], [team, None])
+
+	def test_a_phone_names_itself_once_it_is_known_who_uses_it(self):
+		self.assertEqual(as_phone(self.b, api.name_phone, name=" Mary's Android "), {})
+		self.assertEqual([p["name"] for p in as_phone(self.a, api.phones)["phones"]], ["Till", "Mary's Android"])
+		self.assertEqual(as_phone(self.b, api.name_phone, name="")["error"], "name")
+		self.assertEqual(as_phone("made-up", api.name_phone, name="Mine")["error"], "removed")
+
 	def test_a_removed_or_unknown_phone_gets_nothing(self):
 		waiter = next(p["id"] for p in as_phone(self.a, api.phones)["phones"] if not p["me"])
 		as_phone(self.a, api.remove_phone, phone=waiter)

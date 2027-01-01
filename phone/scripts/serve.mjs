@@ -1,21 +1,23 @@
 // Serves dist/ at http://localhost:4173 the way the Frappe server does: site/index.html is the page at
 // the top, site/opener.html is the page at /pos, and .html addresses do not work.
 // With MII_SERVER=http://localhost:8000 it passes /api on to a Frappe site there called test.localhost (see README.md at the top).
-// With MII_SERVER=stand-in it answers /api itself, from memory.
+// Without it, it answers /api itself, from memory (stand-in.mjs).
 import { createServer, request } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { standIn } from './stand-in.mjs';
 
+const server = process.env.MII_SERVER ?? 'stand-in';
 const types = { '.js': 'application/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png' };
 createServer(async (req, res) => {
-  if (req.url.startsWith('/api/') && process.env.MII_SERVER === 'stand-in') return standIn(req, res);
-  if (req.url.startsWith('/api/') && process.env.MII_SERVER) {
+  if (req.url.startsWith('/api/') && server === 'stand-in') return standIn(req, res);
+  if (req.url.startsWith('/api/') && server) {
     const headers = { ...req.headers, host: 'test.localhost' };
-    const onward = request(process.env.MII_SERVER + req.url, { method: req.method, headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    const onward = request(server + req.url, { method: req.method, headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
     onward.on('error', () => res.writeHead(502).end());
     return req.pipe(onward);
   }
+  if (req.url === '/files/mii-pos.apk' && server === 'stand-in') return res.writeHead(200, { 'content-type': 'application/vnd.android.package-archive' }).end('not an app');
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
   const file = path === '/' ? 'site/index.html' : path === '/pos' ? 'site/opener.html' : path === '/privacy' || path === '/support' || path === '/terms' ? `site${path}.html` : /^\/r\/[a-z0-9]+$/.test(path) ? 'dist/pos/report.txt' : /^\/b\/[a-z0-9]+$/.test(path) ? 'dist/pos/bill.txt' : path.startsWith('/r/files/') ? join('dist/pos', path.slice(9)) : path.endsWith('.html') ? '' : join('dist', path);
   try {

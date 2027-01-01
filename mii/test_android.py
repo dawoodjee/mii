@@ -104,3 +104,17 @@ class TestAndroid(IntegrationTestCase):
 		self.offer(test_apk=None)
 		self.offer(test_apk=self.upload(apk(code=9, key=b"other")))
 		self.assertEqual(self.ask()["code"], 9)
+
+	def test_the_website_gets_the_live_app_and_never_the_test_one(self):
+		def download():
+			frappe.local.response = frappe._dict()
+			api.android_app()
+			return frappe.local.response["type"], frappe.local.response["location"]
+
+		self.offer(test_apk=self.upload(apk()))
+		self.assertEqual(api.android_offer(), {})
+		self.assertEqual(download(), ("redirect", "/?android=later"))
+		content = apk(LIVE, 10, "0.15.0", b"real")
+		url = self.offer(live_apk=self.upload(content, name="mii.apk")).live_apk
+		self.assertEqual(api.android_offer(), {"name": "0.15.0", "size": len(content)})
+		self.assertEqual(download(), ("redirect", url))

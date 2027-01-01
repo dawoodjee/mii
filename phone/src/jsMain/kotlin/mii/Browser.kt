@@ -8,7 +8,8 @@ import kotlin.js.Promise
 object Browser : Device {
     private val db = Db()
 
-    override val name get() = listOf("iPhone", "iPad", "Android").firstOrNull { it in window.navigator.userAgent }
+    override val name get() = if (isIpad) "iPad" else listOf("iPhone", "Android").firstOrNull { it in window.navigator.userAgent }
+    override val mustShare get() = place == Place.COMPUTER
     override val zone get() = js("Intl.DateTimeFormat().resolvedOptions().timeZone") as String
     override val visible get() = window.document.asDynamic().visibilityState == "visible"
 

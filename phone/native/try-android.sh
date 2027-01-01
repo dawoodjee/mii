@@ -17,4 +17,4 @@ sleep 15
 adb exec-out screencap -p > pictures/android.png
 adb shell pidof com.adawoodjee.mii || { adb logcat -d | grep -A30 AndroidRuntime; exit 1; }
 adb shell uiautomator dump /sdcard/screen.xml
-adb shell cat /sdcard/screen.xml | grep -q "Add yourself to start selling"
+adb shell cat /sdcard/screen.xml | grep -q "Which shop is this for"

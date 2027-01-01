@@ -63,7 +63,8 @@ fun MiiApp(app: App) {
                     Pill("Try again", strong = true) { app.start() }
                 }
                 !app.open -> Unit
-                app.user == null -> if (app.users.isEmpty()) FirstUser(app) else Lock(app)
+                app.door == Door.LOCKED -> Lock(app)
+                app.door != Door.OPEN || app.setup.justDone -> SetupPages(app)
                 else -> {
                     // A panel that is open shows what there is to say itself.
                     val said = app.toast.takeIf { sheet == null }
@@ -87,7 +88,7 @@ fun MiiApp(app: App) {
             }
         }
         if (sheet != null) key(sheet) { Panel(app, sheet) }
-        LaunchedEffect(app.rules.plan.ask, app.user, sheet == null) { app.askForPlan() }
+        LaunchedEffect(app.rules.plan.ask, app.door, app.setup.justDone, sheet == null) { app.askForPlan() }
     }
 }
 
@@ -103,20 +104,6 @@ private fun Logo() {
     // Smaller on a short screen, so that the keys fit below it.
     val short = LocalWindowInfo.current.containerSize.height < with(LocalDensity.current) { 640.dp.roundToPx() }
     Image(remember { Base64.decode(LOGO).decodeToImageBitmap() }, "Mii POS", Modifier.width(if (short) 80.dp else 180.dp).semantics { heading() })
-}
-
-@Composable
-private fun FirstUser(app: App) = Middle {
-    val name = rememberTextFieldState()
-    var pin by remember { mutableStateOf("") }
-    Logo()
-    Prompt(app, if (app.shop.items.isEmpty()) "Add yourself to start selling." else "Your items and sales are here. Add yourself.")
-    Field("Name", name, last = true)
-    Note("4-digit PIN", Modifier.fillMaxWidth())
-    Keypad("4-digit PIN", pin, small = true) { pin = it }
-    Submit("Start", app) { app.till.addFirstUser(name.value, pin) }
-    val choose = filePicker(app::restore)
-    Link("Restore backup", action = choose)
 }
 
 /** One person's name and the keys. Whoever signed in last on this phone comes first. */
@@ -144,11 +131,12 @@ private fun Tabs(app: App) = Column(Modifier.background(Moss.side)) {
         for (tab in Tab.entries) {
             val on = tab == app.tab
             // A dot says that there is something new, and nothing more.
-            val news = tab == Tab.More && app.update != null
+            val late = tab == Tab.More && app.unsynced > 0 && app.problem != null
+            val news = tab == Tab.More && app.update != null || late
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(if (on) Moss.on else Color.Transparent)
                     .selectable(on, role = Role.Tab) { app.open(tab) }.heightIn(min = 44.dp)
-                    .then(if (news) Modifier.semantics { stateDescription = "Update available" } else Modifier),
+                    .then(if (news) Modifier.semantics { stateDescription = if (late) "Sales not synced" else "Update available" } else Modifier),
                 Alignment.Center,
             ) {
                 Say(tab.name, size = 14.sp, color = if (on) Moss.ink else Moss.quiet, bold = on, lines = 1)
@@ -416,7 +404,7 @@ private fun Panel(app: App, sheet: Sheet) {
 
 /** What just happened. It has a place of its own on the page, so that it never lies over anything. */
 @Composable
-private fun Message(app: App, said: Toast?, modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+internal fun Message(app: App, said: Toast?, modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
     if (said != null) Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Moss.ink).heightIn(min = 44.dp).padding(horizontal = 16.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },

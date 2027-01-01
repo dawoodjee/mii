@@ -4,7 +4,7 @@ Mii POS for Android 8 and later, and for iPhones and iPads with iOS 15 and later
 own, from `../src/commonMain`. Only the screens are written again, once for both, with Compose Multiplatform. This is a
 Gradle build of its own, so that building the web app doesn't need Android's tools.
 
-- `ui/src/commonMain`: `Phone.kt` is the phone as the till needs it, `App.kt` is what happens on a touch, `Screens.kt`,
+- `ui/src/commonMain`: `Phone.kt` is the phone as the till needs it, `App.kt` is what happens on a touch, `Welcome.kt`, `Screens.kt`,
   `Paying.kt`, `Sending.kt`, `Updating.kt`, `Stocking.kt`, `Items.kt`, `Report.kt`, `More.kt`, `Sharing.kt`, `Scan.kt`, `Panels.kt` and `Look.kt` are what is on the screen.
 - `ui/src/androidMain`, `ui/src/iosMain`: what each does in its own way: the PIN's hash, the connection, where the file is, photos, files, the camera, printing, WhatsApp.
 - `ui/src/jvmTest`: whole sales on the screens, on real SQLite. It leaves pictures in `ui/build/pictures`.
@@ -20,6 +20,11 @@ also a roll; on an iPhone it is A4, and the printer makes it fit. On Android the
     ./gradlew :android:assembleTrial     # the same, small and fast, to try on a phone
     sh try-android.sh                    # on a phone or emulator
     sh try-iphone.sh                     # on a simulated iPhone, on a Mac with Xcode
+
+## Links that open the Android app
+
+`mii://open` opens it, and `mii://join/12345678` also fills in the code of an invitation. It joins nothing until the person taps Continue. The website uses them for
+"Open Mii". Versions before 0.15 don't know them, and then Chrome goes to the landing page.
 
 ## A new version for Android
 

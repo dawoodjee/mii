@@ -57,6 +57,14 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
 
     var open by mutableStateOf(false)
         private set
+    /** What has to happen before this phone can sell. */
+    var door by mutableStateOf(Door.LOCKED)
+        private set
+    /** Sales that only this phone has. */
+    var unsynced by mutableStateOf(0)
+        private set
+    /** Where someone is on the pages before the till. */
+    internal val setup = SetupState()
     /** Why the app can't open at all. */
     var broken by mutableStateOf<String?>(null)
         private set
@@ -133,6 +141,7 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
                 till.sharer.onStatus = ::refresh
                 refresh()
                 open = true
+                answerInvitation()
                 if (till.team != null) till.sharer.soon(0)
                 lookForUpdate()
             } catch (e: CancellationException) {
@@ -157,6 +166,8 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
         rules = till.rules
         receipts = till.receipts
         problem = till.sharer.problem
+        door = till.door
+        unsynced = if (till.team == null) 0 else unsyncedSales(till.shop, till.sync)
         waiting = if (till.team == null) 0 else waiting(till.shop, till.sync).size
         sharedAt = till.sharer.lastDone
         if (customerId !in shop.customers) customerId = WALK_IN
@@ -295,6 +306,9 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
     fun signIn(who: User, pin: String, wrong: () -> Unit) = act {
         if (!till.signIn(who, pin)) { say("Wrong PIN"); wrong(); return@act }
         phone.remember("user", who.id)
+        refresh()
+        if (setup.invitation != null) { answerInvitation(); return@act }
+        if (door != Door.OPEN) return@act
         if (till.team == null && till.shop.sales.values.any { !it.isOpen } && onceADay("safety")) {
             // Before selling starts, as long as a lost phone would take the sales with it.
             startSharing("Keep your sales safe", "If this phone is lost or the app removed, your sales are gone.")
@@ -314,7 +328,7 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
 
     /** Asks at most once a day, and never while someone is in the middle of something. */
     suspend fun askForPlan() {
-        if (!rules.plan.ask || user == null || team == null || sharedAt == 0L || sheet != null || shop.openSale(customerId) != null) return
+        if (!rules.plan.ask || door != Door.OPEN || setup.justDone || team == null || sharedAt == 0L || sheet != null || shop.openSale(customerId) != null) return
         if (onceADay("plan")) choosePlan()
     }
 
@@ -435,11 +449,31 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
     /** What the next new item most likely belongs to. */
     internal var lastCategory = ""
 
-    fun joinShop() = show("Join a shop") { close ->
-        JoinShop(this@App) { code, name ->
+    fun joinShop(invited: String = "") = show("Join a shop") { close ->
+        JoinShop(this@App, invited) { code, name ->
             till.joinSharing(code, name.ifBlank { "Phone" })
             close()
             say("Joined ${till.team!!.shop}")
+        }
+    }
+
+    /** A link that opened the app, from the page that someone's camera found in a QR code. It joins nothing by itself. */
+    fun openLink(link: String) {
+        val code = link.removePrefix("mii://join/").takeIf { it != link } ?: return
+        setup.invitation = runCatching { inviteIn(code.trimEnd('/'), SERVER) }.getOrNull() ?: return
+        if (open) answerInvitation()
+    }
+
+    private fun answerInvitation() {
+        val code = setup.invitation ?: return
+        when (door) {
+            Door.WELCOME -> setup.step = Step.CODE
+            Door.LOCKED -> Unit // after the PIN
+            else -> {
+                setup.invitation = null
+                val now = team
+                if (now != null) say("This phone is already in ${now.shop}") else if (door == Door.OPEN) joinShop(code)
+            }
         }
     }
 
