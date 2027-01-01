@@ -18,6 +18,7 @@ import java.util.concurrent.Executors
 import javax.imageio.ImageIO
 import kotlin.test.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 
 /** The screens as someone at the till uses them, on real SQLite and with the small server of the till's own tests. */
 class ScreensTest {
@@ -29,6 +30,10 @@ class ScreensTest {
     private val chats = mutableListOf<Pair<Chat, Parcel>>()
     private val opened = mutableListOf<String>()
     private val printed = mutableListOf<Pair<String, (Paper) -> ByteArray>>()
+    /** How this app replaces itself, if it can, and what the server says about a newer one. */
+    private var updates: Updates? = null
+    private var news: Doc = emptyMap()
+    private var asked = 0
     /** How much later it is than the clock says. */
     private var later = 0L
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
@@ -46,9 +51,11 @@ class ScreensTest {
             override fun send(parcel: Parcel, app: Chat) { chats += app to parcel }
             override fun open(url: String): Boolean { opened += url; return true }
             override fun print(name: String, make: (Paper) -> ByteArray): Boolean { printed += name to make; return true }
+            override val updates get() = this@ScreensTest.updates
             override suspend fun post(url: String, headers: Map<String, String>, body: String): Reply? {
                 assertTrue(url.startsWith("$SERVER/api/method/mii.api."))
                 if (!online) return null
+                if (url.endsWith(".android_update")) { asked++; return Reply(200, phone.toJson(mapOf("message" to news))) }
                 return Reply(200, phone.toJson(mapOf("message" to world.answer(url.substringAfterLast('.'), headers["X-Mii-Phone"], phone.fromJson(body)))))
             }
         }
@@ -957,6 +964,96 @@ class ScreensTest {
             picture("$name-report")
             runOnUiThread { app.open(Tab.Sell) }
             waitForIdle()
+        }
+    }
+
+    private class FakeUpdates : Updates {
+        override val app = "com.adawoodjee.mii.test"
+        override val version = 8L
+        val steps = Channel<Float>(Channel.UNLIMITED)
+        val installed = mutableListOf<Long>()
+        override suspend fun fetch(update: Update, progress: (Float) -> Unit) {
+            for (step in steps) {
+                if (step < 0) throw NoUpdate("The download stopped halfway. Try again.")
+                progress(step)
+                if (step == 1f) return
+            }
+        }
+        override fun install(update: Update) = installed.add(update.code)
+    }
+
+    private val newer = mapOf("code" to 9, "name" to "9.9.9", "notes" to "Faster reports.", "path" to "/files/mii%20test.apk", "size" to 7_600_000, "sha256" to "ab".repeat(32))
+
+    @Test
+    fun `a newer app is offered quietly, and selling goes on while it comes`() {
+        val mine = FakeUpdates().also { updates = it }
+        news = newer
+        val (_, app) = phone()
+        screen(app) {
+            start()
+            menu(app)
+            waitUntil { app.update != null }
+            // Only a dot on the page where things are sold.
+            onNodeWithText("↑ 9.9.9").assertDoesNotExist()
+            onNode(hasText("More") and hasClickAction()).assert(hasStateDescription("Update available"))
+            picture("update-dot")
+            tap("More")
+            press("Update to 9.9.9")
+            see("$APP_VERSION → 9.9.9")
+            see("Faster reports.")
+            see("8 MB")
+            picture("update")
+            tap("Update")
+            mine.steps.trySend(.43f)
+            see("43%. You can go on selling.")
+            onNode(hasText("Downloading…")).assertIsNotEnabled()
+            picture("update-coming")
+            mine.steps.trySend(-1f)
+            see("The download stopped halfway. Try again.")
+            tap("Update")
+            tap("Hide")
+            tap("Sell")
+            tap("Coke 500ml")
+            see("Pay")
+            // It is here while someone is being served, so nothing jumps up.
+            mine.steps.trySend(1f)
+            waitUntil { app.updateHere && app.updating == null }
+            assertEquals(emptyList(), mine.installed)
+            tap("More")
+            press("Update to 9.9.9")
+            mine.steps.trySend(1f)
+            tap("Install")
+            waitUntil { mine.installed.isNotEmpty() }
+            gone("Update Mii")
+            assertEquals(listOf(9L), mine.installed)
+        }
+    }
+
+    @Test
+    fun `without a connection or anything newer nobody hears of updates`() {
+        updates = FakeUpdates()
+        online = false
+        val (_, app) = phone()
+        screen(app) {
+            start()
+            tap("More")
+            see("Mii POS $APP_VERSION")
+            assertNull(app.toast)
+            assertNull(app.problem)
+            assertEquals(0, asked)
+            // Opened again with a connection. After that it asks a few times a day, not each time.
+            online = true
+            runOnIdle { app.cameBack() }
+            waitUntil { asked == 1 }
+            runOnIdle { app.cameBack(); app.cameBack() }
+            waitForIdle()
+            assertNull(app.update)
+            news = newer
+            later = 7 * 3_600_000L
+            runOnIdle { app.cameBack() }
+            waitUntil { app.update != null }
+            assertEquals(2, asked)
+            assertNull(app.sheet)
         }
     }
 }

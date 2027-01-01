@@ -12,6 +12,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
 import java.io.File
 import mii.Android
+import mii.AndroidUpdates
 import mii.BarcodeReader
 import mii.Chat
 import mii.PHOTO_SIDE
@@ -49,6 +50,17 @@ class AndroidTest {
         assertEquals("6001234567899", BarcodeReader().read(bright(::black, 480, 280), 480, 280))
         assertEquals("6001234567899", BarcodeReader().read(bright({ x, y -> black(y, x) }, 280, 480), 280, 480))
         assertNull(BarcodeReader().read(ByteArray(480 * 280), 480, 280))
+    }
+
+    @Test
+    fun onlyANewerVersionOfThisAppMayReplaceIt() {
+        val updates = AndroidUpdates(context)
+        val mine = File(context.packageCodePath)
+        assertEquals("The download is not a newer version.", updates.problemWith(mine, updates.version))
+        assertEquals("The download is not a newer version.", updates.problemWith(mine, updates.version + 1))
+        // The tests are an app of their own.
+        assertEquals("The download is not this app.", updates.problemWith(File(InstrumentationRegistry.getInstrumentation().context.packageCodePath), 9))
+        assertEquals("The download is not this app.", updates.problemWith(File(context.cacheDir, "nothing.apk"), 9))
     }
 
     @Test

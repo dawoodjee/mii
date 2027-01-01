@@ -25,6 +25,8 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
 internal fun MorePage(app: App) = Column(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Heading("More", Modifier.weight(1f), 22.sp)
+        UpdatePill(app)
+        if (app.update != null) Spacer(Modifier.width(8.dp))
         Pill("Lock") { app.lock() }
     }
     val shop = app.shop

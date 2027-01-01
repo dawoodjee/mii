@@ -2,7 +2,7 @@
 
 Phones are not Frappe users. Each one gets its own token when it starts or joins a team, and sends it with every
 request. Only a hash of the token is kept here. That is why these methods are open to guests: each one asks `_me()` first, except
-`start`, which only makes something new, `join`, which needs a code, and those for reports sent as a link. All of them are limited
+`start`, which only makes something new, `join`, which needs a code, `android_update`, and those for reports sent as a link. All of them are limited
 in how often they answer.
 """
 
@@ -19,9 +19,9 @@ from zoneinfo import available_timezones
 
 import frappe
 from frappe.rate_limiter import rate_limit
-from frappe.utils import add_days, add_to_date, cint, convert_utc_to_system_timezone, escape_html, now_datetime
+from frappe.utils import add_days, cint, convert_utc_to_system_timezone, now_datetime
 
-from mii import erpnext, plans, tax
+from mii import android, erpnext, mail, plans, tax
 
 KINDS = {"customer", "item", "sale", "opening", "move", "method", "tax", "shift", "purchase", "expense"}
 MAX_CHANGES = 200
@@ -36,7 +36,6 @@ MAX_REPORT = 300_000  # characters; a month with 500 different items is about 60
 LINK_LETTERS = "23456789abcdefghjkmnpqrstuvwxyz"
 MAX_BILLS = 50  # in one request
 MAX_PDF = 300_000  # bytes; a bill with 100 different items is about 20,000
-MAX_EMAILS = 200  # from one shop in a day
 DELIVERY_DAYS = 90
 
 
@@ -608,16 +607,13 @@ def delete_old_reports():
 	frappe.db.delete("Mii Delivery", {"creation": ("<", add_days(now_datetime(), -DELIVERY_DAYS))})
 
 
-# Bills by e-mail. This server's address could be misused to send anything to anyone. So whoever runs it has to allow it for
-# a shop first, each bill only goes to the address that the shop has for that customer, and the words around it are fixed.
-
-
-def _can_send():
-	return bool(frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}) or frappe.conf.get("mail_server"))
+# Bills by e-mail, set up once for all shops on Mii Settings (mii/mail.py). This server's address could be misused to send
+# anything to anyone. So each bill only goes to the address that the shop has for that customer, the words around it are not
+# the phone's to choose, there is a limit for each shop and for all of them together, and a shop that misuses it can be stopped.
 
 
 def may_email(team):
-	return bool(frappe.db.get_value("Mii Team", team, "may_email")) and _can_send()
+	return mail.can_send() and not frappe.db.get_value("Mii Team", team, "email_stopped")
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -630,7 +626,7 @@ def email_bills(bills: list | str | None = None, **_):
 	"""
 	team = _me().team
 	if not may_email(team):
-		raise Refused("email", "This server does not send e-mail for your shop yet. Ask whoever runs it, or send the bill from your own mail app.")
+		raise Refused("email", "This server does not send e-mail for your shop now. Send the bill from your own mail app.")
 	try:
 		bills = json.loads(bills) if isinstance(bills, str) else bills
 	except ValueError:
@@ -640,7 +636,7 @@ def email_bills(bills: list | str | None = None, **_):
 	# One request of the shop at a time, so that two phones together can't go over the limit.
 	frappe.db.get_value("Mii Team", team, "name", for_update=True)
 	shop = frappe.db.get_value("Mii Team", team, "team_name")
-	left = MAX_EMAILS - frappe.db.count("Mii Delivery", {"team": team, "creation": (">", add_to_date(now_datetime(), days=-1))})
+	left, why_no_more = mail.left(team)
 	results = []
 	for b in bills:
 		key = b.get("key")
@@ -651,7 +647,7 @@ def email_bills(bills: list | str | None = None, **_):
 			name = _hash(json.dumps([team, key]))[:40]
 			if not frappe.db.exists("Mii Delivery", name):
 				if left <= 0:
-					raise Refused("full", f"{MAX_EMAILS} e-mails went out in one day, which is the most. Send the rest tomorrow.")
+					raise Refused("full", why_no_more)
 				_email_bill(team, shop, name, b)
 				left -= 1
 			results.append({"key": key, "sent": True})
@@ -693,13 +689,10 @@ def _email_bill(team, shop, name, b):
 	what = "receipt" if paid else "bill" if len(sales) == 1 else "bills"
 	# The record comes first: if another request has just made the same one, nothing is sent twice.
 	frappe.get_doc({"doctype": "Mii Delivery", "team": team, "customer": customer, "bills": len(sales)}).insert(ignore_permissions=True, set_name=name)
-	said = "<br>".join(escape_html(line) for line in text.strip().splitlines())
-	amount = f"{'Paid' if paid else 'To pay'}: {frappe.db.get_value('Mii Team', team, 'currency')} {total / 100:,.2f}"
-	frappe.sendmail(
-		recipients=[to], subject=" ".join(f"Your {what} from {shop}".split()),
-		message=f"<p>Hello {escape_html(str(who.get('name') or ''))},</p><p>{said}</p><p>{amount}</p><p>The PDF with your {what} is attached.</p><p>{escape_html(shop)}</p>",
-		attachments=[{"fname": f"{what}.pdf", "fcontent": pdf}], delayed=True, add_unsubscribe_link=0,
-	)  # fmt: skip
+	mail.send(to, paid, {
+		"customer": who.get("name") or "", "shop": shop, "message": text, "what": what,
+		"total": f"{frappe.db.get_value('Mii Team', team, 'currency')} {total / 100:,.2f}",
+	}, pdf)  # fmt: skip
 
 
 def _record_now(team, kind, id):
@@ -707,3 +700,11 @@ def _record_now(team, kind, id):
 	data = frappe.db.get_value("Mii Record", _record_name(team, kind, id), "data")
 	doc = json.loads(data) if data else {}
 	return None if not data or doc.get("deleted") else doc
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=2400, seconds=3600)
+@answers
+def android_update(app: str | None = None, version: int | str | None = None, **_):
+	"""The Android app that is offered on Mii Settings, if it is newer than [version]. It says nothing about the shop."""
+	return android.newer(app, cint(version))

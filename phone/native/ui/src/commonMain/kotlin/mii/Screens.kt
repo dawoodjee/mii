@@ -143,11 +143,17 @@ private fun Tabs(app: App) = Column(Modifier.background(Moss.side)) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
         for (tab in Tab.entries) {
             val on = tab == app.tab
+            // A dot says that there is something new, and nothing more.
+            val news = tab == Tab.More && app.update != null
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(if (on) Moss.on else Color.Transparent)
-                    .selectable(on, role = Role.Tab) { app.open(tab) }.heightIn(min = 44.dp),
+                    .selectable(on, role = Role.Tab) { app.open(tab) }.heightIn(min = 44.dp)
+                    .then(if (news) Modifier.semantics { stateDescription = "Update available" } else Modifier),
                 Alignment.Center,
-            ) { Say(tab.name, size = 14.sp, color = if (on) Moss.ink else Moss.quiet, bold = on, lines = 1) }
+            ) {
+                Say(tab.name, size = 14.sp, color = if (on) Moss.ink else Moss.quiet, bold = on, lines = 1)
+                if (news) Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 10.dp).size(7.dp).clip(RoundedCornerShape(4.dp)).background(Moss.strong))
+            }
         }
     }
 }

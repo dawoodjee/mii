@@ -4,6 +4,42 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "email_tab",
+  "email_section",
+  "email_state",
+  "email_account",
+  "email_paused",
+  "email_limits",
+  "shop_limit",
+  "total_limit",
+  "bill_section",
+  "bill_subject",
+  "bill_message",
+  "bill_preview",
+  "receipt_section",
+  "receipt_subject",
+  "receipt_message",
+  "receipt_preview",
+  "android_tab",
+  "live_section",
+  "live_apk",
+  "live_notes",
+  "live_read",
+  "live_name",
+  "live_code",
+  "live_size",
+  "live_sha256",
+  "live_signer",
+  "test_section",
+  "test_apk",
+  "test_notes",
+  "test_read",
+  "test_name",
+  "test_code",
+  "test_size",
+  "test_sha256",
+  "test_signer",
+  "delete_tab",
   "delete_section",
   "team",
   "note",
@@ -25,13 +61,241 @@
   "taxes",
   "users",
   "phones_section",
-  "phones"
+  "phones",
+  "next_section",
+  "next_step"
  ],
  "fields": [
   {
-   "fieldname": "delete_section",
+   "fieldname": "email_tab",
+   "fieldtype": "Tab Break",
+   "label": "E-mail"
+  },
+  {
+   "fieldname": "email_section",
    "fieldtype": "Section Break",
+   "label": "Bills and receipts by e-mail",
+   "description": "Set up once, for all shops. Each e-mail goes only to the address that a shop saved for that customer."
+  },
+  {
+   "fieldname": "email_state",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "email_account",
+   "fieldtype": "Link",
+   "label": "Send from",
+   "options": "Email Account",
+   "description": "Empty: the default outgoing Email Account of this site."
+  },
+  {
+   "fieldname": "email_paused",
+   "fieldtype": "Check",
+   "label": "Send nothing for now",
+   "default": "0",
+   "description": "The phones then open their own mail app."
+  },
+  {
+   "fieldname": "email_limits",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "shop_limit",
+   "fieldtype": "Int",
+   "label": "E-mails a day for one shop",
+   "default": "200",
+   "description": "At most 1000. A new shop can send 20 on its first day."
+  },
+  {
+   "fieldname": "total_limit",
+   "fieldtype": "Int",
+   "label": "E-mails a day for all shops together",
+   "default": "2000",
+   "description": "Stay below what your mail service allows."
+  },
+  {
+   "fieldname": "bill_section",
+   "fieldtype": "Section Break",
+   "label": "Bill to pay",
+   "description": "You can use {customer}, {shop}, {message} (what the shop wrote), {total} and {what} (bill, bills or receipt). Empty it to get the usual words back."
+  },
+  {
+   "fieldname": "bill_subject",
+   "fieldtype": "Data",
+   "label": "Subject",
+   "length": 200
+  },
+  {
+   "fieldname": "bill_message",
+   "fieldtype": "HTML Editor",
+   "label": "Message",
+   "description": "Every e-mail ends with a line that it was sent with Mii POS."
+  },
+  {
+   "fieldname": "bill_preview",
+   "fieldtype": "Button",
+   "label": "Preview the whole e-mail"
+  },
+  {
+   "fieldname": "receipt_section",
+   "fieldtype": "Section Break",
+   "label": "Receipt",
+   "description": "You can use {customer}, {shop}, {message} (what the shop wrote), {total} and {what} (bill, bills or receipt). Empty it to get the usual words back."
+  },
+  {
+   "fieldname": "receipt_subject",
+   "fieldtype": "Data",
+   "label": "Subject",
+   "length": 200
+  },
+  {
+   "fieldname": "receipt_message",
+   "fieldtype": "HTML Editor",
+   "label": "Message",
+   "description": "Every e-mail ends with a line that it was sent with Mii POS."
+  },
+  {
+   "fieldname": "receipt_preview",
+   "fieldtype": "Button",
+   "label": "Preview the whole e-mail"
+  },
+  {
+   "fieldname": "android_tab",
+   "fieldtype": "Tab Break",
+   "label": "Android app"
+  },
+  {
+   "fieldname": "live_section",
+   "fieldtype": "Section Break",
+   "label": "Mii POS",
+   "description": "Phones with an older com.adawoodjee.mii are offered this one. Remove the file to stop that."
+  },
+  {
+   "fieldname": "live_apk",
+   "fieldtype": "Attach",
+   "label": "APK",
+   "make_attachment_public": 1
+  },
+  {
+   "fieldname": "live_notes",
+   "fieldtype": "Small Text",
+   "label": "What is new",
+   "description": "One or two sentences for the people in the shop."
+  },
+  {
+   "fieldname": "live_read",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "live_name",
+   "fieldtype": "Data",
+   "label": "Version",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "live_apk"
+  },
+  {
+   "fieldname": "live_code",
+   "fieldtype": "Int",
+   "label": "Version code",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "live_apk"
+  },
+  {
+   "fieldname": "live_size",
+   "fieldtype": "Int",
+   "label": "Size in bytes",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "live_apk"
+  },
+  {
+   "fieldname": "live_sha256",
+   "fieldtype": "Data",
+   "label": "SHA-256 of the file",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "live_apk"
+  },
+  {
+   "fieldname": "live_signer",
+   "fieldtype": "Data",
+   "label": "SHA-256 of the signer's certificate",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "live_apk"
+  },
+  {
+   "fieldname": "test_section",
+   "fieldtype": "Section Break",
+   "label": "Mii test",
+   "description": "Phones with an older com.adawoodjee.mii.test are offered this one. Remove the file to stop that."
+  },
+  {
+   "fieldname": "test_apk",
+   "fieldtype": "Attach",
+   "label": "APK",
+   "make_attachment_public": 1
+  },
+  {
+   "fieldname": "test_notes",
+   "fieldtype": "Small Text",
+   "label": "What is new",
+   "description": "One or two sentences for the people in the shop."
+  },
+  {
+   "fieldname": "test_read",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "test_name",
+   "fieldtype": "Data",
+   "label": "Version",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "test_apk"
+  },
+  {
+   "fieldname": "test_code",
+   "fieldtype": "Int",
+   "label": "Version code",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "test_apk"
+  },
+  {
+   "fieldname": "test_size",
+   "fieldtype": "Int",
+   "label": "Size in bytes",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "test_apk"
+  },
+  {
+   "fieldname": "test_sha256",
+   "fieldtype": "Data",
+   "label": "SHA-256 of the file",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "test_apk"
+  },
+  {
+   "fieldname": "test_signer",
+   "fieldtype": "Data",
+   "label": "SHA-256 of the signer's certificate",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "test_apk"
+  },
+  {
+   "fieldname": "delete_tab",
+   "fieldtype": "Tab Break",
    "label": "Delete data"
+  },
+  {
+   "fieldname": "delete_section",
+   "fieldtype": "Section Break"
   },
   {
    "fieldname": "team",
@@ -142,12 +406,22 @@
   {
    "fieldname": "phones",
    "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "next_section",
+   "fieldtype": "Section Break",
+   "depends_on": "team"
+  },
+  {
+   "fieldname": "next_step",
+   "fieldtype": "Button",
+   "label": "Next"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-31 12:00:00.000000",
+ "modified": "2027-01-01 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Settings",
@@ -161,5 +435,6 @@
  ],
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "track_changes": 1
 }

@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from mii import api, erpnext, tax
+from mii import api, erpnext, mail, tax
 
 WALK_IN = "walk-in"
 # The kinds that sales point to, and the field of a sale that does.
@@ -251,11 +251,23 @@ def delete_shop(team: str, confirm: str | None = None):
 
 
 @frappe.whitelist(methods=["POST"])
-def allow_email(team: str, on: int | str = 0):
-	"""Lets this server e-mail bills to the customers of a shop, or no longer."""
+def stop_email(team: str, on: int | str = 1):
+	"""Stops this server from e-mailing the bills of a shop that misuses it, or lets it again."""
 	_allowed()
-	frappe.db.set_value("Mii Team", team, "may_email", int(bool(cint(on))))
-	return {"on": bool(cint(on)), "can_send": api._can_send()}
+	frappe.db.set_value("Mii Team", team, "email_stopped", int(bool(cint(on))))
+
+
+@frappe.whitelist(methods=["POST"])
+def email_state():
+	"""The address that e-mails come from, or nothing if none are sent."""
+	_allowed()
+	return {"from": mail.sender() if mail.can_send() else None}
+
+
+@frappe.whitelist(methods=["POST"])
+def preview_email(kind: str, subject: str | None = None, message: str | None = None):
+	_allowed()
+	return mail.sample(kind, subject, message)
 
 
 def _note(team, what, **more):

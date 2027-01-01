@@ -51,6 +51,7 @@ import java.util.concurrent.Executors
 
 class Android(private val context: Context) : JavaPlatform() {
     override val name = "Android"
+    override val updates = AndroidUpdates(context)
     override val database: String = context.getDatabasePath("mii.db").apply { parentFile?.mkdirs() }.path
 
     override fun thumbnail(photo: ByteArray): ByteArray? {

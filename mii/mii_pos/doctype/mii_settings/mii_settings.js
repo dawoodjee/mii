@@ -1,6 +1,6 @@
-// Connect a shop to the ERPNext on this site, or delete data of a shop: choose the shop, tick what goes, look at what
-// that means, and type the shop's name.
-// Nothing on this page is saved. The braces keep these names apart from those of other pages.
+// E-mail and the Android app, for all shops together. And for one shop: connect it to the ERPNext on this site, or delete data
+// of it: choose the shop, tick what goes, look at what that means, and type the shop's name.
+// What is chosen to delete is never saved. The braces keep these names apart from those of other pages.
 {
 	const LISTS = { item: "items", customer: "customers", method: "methods", phone: "phones" };
 	const CHOICES = ["all_sales", "with_sales", "stock", "shifts", "expenses", "taxes", "users"];
@@ -10,26 +10,40 @@
 	const area = (frm, field) => frm.fields_dict[field].$wrapper;
 	const ticked = (frm, field) => area(frm, field).find("input[data-id]:checked").toArray().map((e) => e.dataset.id);
 
-	const on = { refresh, team: load };
+	const SAVED = ["email_account", "email_paused", "shop_limit", "total_limit", "bill_subject", "bill_message", "receipt_subject", "receipt_message", "live_apk", "live_notes", "test_apk", "test_notes"];
+
+	const on = {
+		refresh, team: load, next_step: next,
+		onload_post_render: (frm) => { frm.mii_changed = false; },
+		after_save: (frm) => { frm.mii_changed = false; },
+		bill_preview: (frm) => preview(frm, "bill"),
+		receipt_preview: (frm) => preview(frm, "receipt"),
+	};
 	for (const field of CHOICES) on[field] = clean;
+	for (const field of SAVED) on[field] = (frm) => { frm.mii_changed = true; };
 	frappe.ui.form.on("Mii Settings", on);
 
-	/** This page has nothing to save, so it should not say that something isn't. */
+	/** What to delete is nothing to save, so the page should not say that it isn't, unless a setting was changed too. */
 	function clean(frm) {
+		if (frm.mii_changed) return;
 		frm.doc.__unsaved = 0;
 		frm.page.clear_indicator();
 	}
 
 	async function refresh(frm) {
-		frm.disable_save();
 		frm.set_query("team", () => ({ filters: { removed: 0 } }));
-		frm.page.set_primary_action(__("Next"), () => next(frm));
-		frm.add_custom_button(__("Tick everything"), () => everything(frm));
-		frm.add_custom_button(__("Deleted data"), () => frappe.set_route("List", "Mii Deletion", frm.doc.team ? { team: frm.doc.team } : {}));
-		frm.add_custom_button(__("ERPNext"), () => erpnext(frm));
-		frm.add_custom_button(__("Delete the whole shop"), () => whole_shop(frm));
+		frm.set_query("email_account", () => ({ filters: { enable_outgoing: 1 } }));
+		const shop = __("A shop");
+		frm.add_custom_button(__("Connect ERPNext"), () => erpnext(frm), shop);
+		frm.add_custom_button(__("Tick everything to delete"), () => everything(frm), shop);
+		frm.add_custom_button(__("Deleted data"), () => frappe.set_route("List", "Mii Deletion", frm.doc.team ? { team: frm.doc.team } : {}), shop);
+		frm.add_custom_button(__("Delete the whole shop"), () => whole_shop(frm), shop);
 		const asked = frappe.route_options?.team;
 		frappe.route_options = null;
+		if (asked) frm.get_field("team").tab?.set_active();
+		call("email_state", {}).then(({ from }) => area(frm, "email_state").html(from
+			? `<p class="text-muted">${__("E-mails go out from {0}.", [text(from)])}</p>`
+			: `<div class="alert alert-warning">${frm.doc.email_paused ? __("Nothing is sent now.") : __("There is no outgoing Email Account yet. Add one with a tick at Default Outgoing. Until then the phones use their own mail app.")} <a href="/app/email-account">${__("Email Accounts")}</a></div>`));
 		const shops = asked ? [] : await frappe.db.get_list("Mii Team", { filters: { removed: 0 }, limit: 2 });
 		const team = asked || frm.doc.team || (shops.length === 1 ? shops[0].name : null);
 		if (team && team !== frm.doc.team) await frm.set_value("team", team);
@@ -75,6 +89,7 @@
 	}
 
 	function everything(frm) {
+		frm.get_field("team").tab?.set_active();
 		if (!frm.mii) return frappe.msgprint(__("Choose a shop first."));
 		for (const field of ["all_sales", "stock", "shifts", "expenses", "taxes", "users"]) frm.doc[field] = 1;
 		frm.refresh_fields();
@@ -107,8 +122,21 @@
 		});
 	}
 
+	/** How an e-mail looks with the templates as they are on the page. It is sent to nobody. */
+	async function preview(frm, kind) {
+		const mail = await call("preview_email", { kind, subject: frm.doc[`${kind}_subject`], message: frm.doc[`${kind}_message`] });
+		const dialog = new frappe.ui.Dialog({ title: text(mail.subject), fields: [{ fieldtype: "HTML", fieldname: "mail" }] });
+		const page = document.createElement("iframe");
+		page.setAttribute("sandbox", ""); // nothing in a template can reach this page
+		page.style.cssText = "width: 100%; height: 50vh; border: 0; background: #fff";
+		page.srcdoc = `<body style="font: 15px sans-serif; margin: 16px">${mail.message}</body>`;
+		dialog.fields_dict.mail.$wrapper.append(page);
+		dialog.show();
+	}
+
 	/** Connects the shop to the ERPNext on this site, with the rights of the user who does it. */
 	async function erpnext(frm) {
+		if (!frm.mii) frm.get_field("team").tab?.set_active();
 		if (!frm.mii) return frappe.msgprint(__("Choose a shop first."));
 		const team = frm.doc.team;
 		const { here, link, companies } = await call("erpnext_here", { team });
@@ -150,6 +178,7 @@
 	}
 
 	function whole_shop(frm) {
+		frm.get_field("team").tab?.set_active();
 		if (!frm.mii) return frappe.msgprint(__("Choose a shop first."));
 		confirm_with_name(frm, __("Delete the whole shop?"), [
 			__("All its phones stop sharing at once. They keep the sales they already have, but nothing new is saved here."),

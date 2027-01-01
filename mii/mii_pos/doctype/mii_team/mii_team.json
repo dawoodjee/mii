@@ -11,7 +11,7 @@
   "analysed",
   "paid_until",
   "founder",
-  "may_email",
+  "email_stopped",
   "seq",
   "size",
   "recovery_hash",
@@ -59,10 +59,10 @@
    "read_only": 1
   },
   {
-   "fieldname": "may_email",
+   "fieldname": "email_stopped",
    "fieldtype": "Check",
-   "label": "May e-mail bills from this server",
-   "description": "Each bill only goes to the address that the shop has for that customer.",
+   "label": "May not e-mail bills from this server",
+   "description": "Every shop may, as set up on Mii Settings, unless it misuses it.",
    "default": "0",
    "read_only": 1
   },
@@ -107,7 +107,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-31 12:00:00.000000",
+ "modified": "2027-01-01 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Team",

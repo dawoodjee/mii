@@ -19,6 +19,8 @@ class Toast(val text: String, val action: String?, val run: () -> Unit)
 class SentLink(val id: String, val stop: String, val at: Long)
 
 private const val AWAY = 5 * 60_000L
+/** How long until the server is asked again for a newer app. */
+private const val LOOK_AGAIN = 6 * 3_600_000L
 
 /** What is on the screens, and what happens when someone touches them. There is one for as long as the app runs. */
 class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen {
@@ -90,6 +92,20 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
     var toast by mutableStateOf<Toast?>(null)
         private set
 
+    /** A newer app that the server offers. */
+    var update by mutableStateOf<Update?>(null)
+        private set
+    /** How much of it is here while it is downloaded, from 0 to 1. */
+    var updating by mutableStateOf<Float?>(null)
+        private set
+    /** Whether it only has to be installed. */
+    var updateHere by mutableStateOf(false)
+        private set
+    var updateProblem by mutableStateOf<String?>(null)
+        private set
+    private var looking = false
+    private var lookedAt = 0L
+
     /** Who the PIN screen asks for. */
     private var expected by mutableStateOf<String?>(null)
     val atTheDoor: User? get() = users.firstOrNull { it.id == expected } ?: users.firstOrNull()
@@ -118,6 +134,7 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
                 refresh()
                 open = true
                 if (till.team != null) till.sharer.soon(0)
+                lookForUpdate()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -204,11 +221,62 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
         if (user != null && leftAt > 0 && phone.now() - leftAt > AWAY) lock()
         if (open) till.wake()
         if (open && till.team != null) till.sharer.soon(0)
+        if (open) lookForUpdate()
     }
 
     fun wentAway() {
         phone.visible = false
         leftAt = phone.now()
+    }
+
+    // A newer app
+
+    /** At the start and a few times a day. Without a connection nobody hears of it, and the next time is when the app is opened again. */
+    private fun lookForUpdate() {
+        val mine = phone.updates ?: return
+        if (looking || updating != null || (lookedAt > 0 && phone.now() - lookedAt in 0 until LOOK_AGAIN)) return
+        looking = true
+        scope.launch {
+            try {
+                val found = phone.findUpdate(mine)
+                lookedAt = phone.now()
+                if (found?.sha256 != update?.sha256) { updateHere = false; updateProblem = null }
+                update = found
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // It is not worth a word.
+            } finally {
+                looking = false
+            }
+        }
+    }
+
+    /** Downloads the update, and then lets Android ask whether to install it. Selling goes on meanwhile. */
+    internal fun getUpdate() {
+        val mine = phone.updates ?: return
+        val next = update ?: return
+        if (updating != null) return
+        updating = 0f
+        updateProblem = null
+        val panel = sheet
+        scope.launch {
+            try {
+                mine.fetch(next) { updating = it }
+                updateHere = true
+                // Nothing may jump up over another app, or over a sale that was begun since.
+                if (phone.visible && sheet === panel) {
+                    if (mine.install(next)) close(panel) else throw NoUpdate("This phone can't open the update.")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateHere = false
+                updateProblem = (e as? NoUpdate)?.message ?: "That did not work. Try again."
+            } finally {
+                updating = null
+            }
+        }
     }
 
     private fun lockScreens() {

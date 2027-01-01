@@ -12840,7 +12840,7 @@ function use($this) {
   if ($this.a18_1.k())
     return null;
   var tmp0_elvis_lhs = $this.k17_1.dk();
-  return mapOf([to('device', tmp0_elvis_lhs == null ? 'Other' : tmp0_elvis_lhs), to('version', '0.13.0'), to('counts', $this.a18_1)]);
+  return mapOf([to('device', tmp0_elvis_lhs == null ? 'Other' : tmp0_elvis_lhs), to('version', '0.14.0'), to('counts', $this.a18_1)]);
 }
 function share($this, $completion) {
   var tmp = new $shareCOROUTINE$($this, $completion);
@@ -24331,7 +24331,7 @@ function more$lambda_0($this$page) {
   if (get_inIphoneBrowser()) {
     el($this$page, 'p', 'note', 'The Home Screen app starts empty. To move there, save a backup here and restore it there.');
   }
-  el($this$page, 'p', 'note version', 'Mii POS 0.13.0');
+  el($this$page, 'p', 'note version', 'Mii POS 0.14.0');
   if (!get_updateReady() && get_worker() != null) {
     button($this$page, 'Check for updates', 'link updates', VOID, more$lambda$lambda_9);
   }

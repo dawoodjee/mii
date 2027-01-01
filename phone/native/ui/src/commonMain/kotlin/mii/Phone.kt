@@ -51,6 +51,9 @@ interface Platform {
 
     /** Opens the phone's print window. [make] writes the PDF for the paper that is chosen there. False when this phone can't print. */
     fun print(name: String, make: (Paper) -> ByteArray): Boolean
+
+    /** How this app replaces itself, or null where only a store may do that. */
+    val updates: Updates? get() = null
 }
 
 enum class Chat { WHATSAPP, EMAIL }
@@ -140,6 +143,8 @@ class Phone(
     fun open(url: String) = platform.open(url)
 
     fun print(name: String, make: (Paper) -> ByteArray) = platform.print(name, make)
+
+    val updates get() = platform.updates
 
     override fun toJson(value: Any?) = element(value).toString()
 

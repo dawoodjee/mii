@@ -23,16 +23,38 @@ Mii needs Frappe 16 and a site with HTTPS, because browsers only let an app work
     bench --site <site> install-app mii
 
 Then open `/pos` of that site on a phone, add it to the Home Screen, and start selling. More > Share this shop lets other
-phones join. Mii Settings in the Desk is for connecting ERPNext and for deleting test data.
+phones join. Mii Settings in the Desk is for e-mail, the Android app, connecting ERPNext and deleting test data.
 `/manage` is an app for a System Manager, on a phone or a computer: the shops and their phones, plans and payments, and how
 shops that agreed to it use Mii.
 
 ## E-mail
 
-Mii can send bills and receipts by e-mail for a shop, without anyone tapping Send. The site needs an outgoing Email Account
-that is the default, and a System Manager has to allow it for each shop, with the button on its `Mii Team`. Until then the
-phones open their own mail app. A bill only goes to the address that the shop saved for that customer, each bill only once, and
-a shop can send 200 in a day.
+Mii can send bills and receipts by e-mail, without anyone tapping Send. It is set up once, for all shops: add an Email Account in
+the Desk with a tick at Default Outgoing. Until then the phones open their own mail app. Mii Settings, E-mail has the rest:
+
+- **Send from**: another outgoing account than the default one. **Send nothing for now** stops all of it.
+- **Templates**: the subject and the message, apart for a bill to pay and a receipt, in HTML, with places like `{customer}` and
+  `{total}`. What shops and customers typed is always put in as plain text. Preview shows the whole e-mail without sending it.
+  Every e-mail ends with a line that it was sent with Mii POS.
+- **Limits**: 200 e-mails a day for one shop, 20 on the first day of a new one, and 2000 for all shops together.
+
+A bill only goes to the address that the shop saved for that customer, and only once. Anyone can start a shop, so if one
+misuses this, press "Stop its e-mail" on its `Mii Team`. ERPNext adds "Sent via ERPNext" below every e-mail of a site, unless
+"Disable Standard Email Footer" is ticked in System Settings.
+
+## Updates for Android
+
+The Android app asks this server for a newer version when it opens, at most every six hours. If there is one, More gets a dot and a
+button. The person decides when to download it, and Android asks before it installs. Without a connection nothing is said.
+
+To offer a version, build and sign it (see [phone/native](phone/native/README.md)), then in the Desk: Mii Settings, Android app, attach
+the APK at `Mii POS` or `Mii test`, write what is new, and save. The version and the checksum are read from the file. It is
+refused if it is the other app, not signed, signed with another key than the one before, or not a higher version code. To take
+it back, clear the file and save. Phones that have it keep it: Android never goes back to an older version, so fix a mistake with
+a higher version code.
+
+The app only asks https://mii.bantoo.app and only installs what comes from there. The upload limits of the site and of its web
+server have to allow the APK, which is about 8 MB.
 
 ## With ERPNext
 
@@ -74,6 +96,7 @@ that a bench can install Mii without Java. The rest is the Frappe app:
 
 - `mii/api.py`: everything a phone can ask for. A phone proves itself with its own token, so one lost phone can be cut off.
 - `mii/mii_pos/doctype`: `Mii Team` (a shop), `Mii Phone` and `Mii Record` (the latest version of each sale, item and so on).
+- `mii/mail.py` and `mii/android.py`: the e-mails that go out, and the Android app that is offered to phones.
 - `mii/pages.py`: serves the phone app at `/pos`.
 - `mii/office.py` and `mii/insight.py`: what the management app at `/manage` asks for. Its screens are in `phone/manage`.
 - `mii/manage.py`: for a System Manager, let a new phone in (on the page of a `Mii Team`), and delete data (on `Mii Settings`, or a

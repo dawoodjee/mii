@@ -4,7 +4,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from mii import api, manage, tax
+from mii import api, mail, manage, tax
 
 
 def as_phone(token, method, **kwargs):
@@ -185,10 +185,11 @@ class TestEmail(IntegrationTestCase):
 			change("S5", kind="sale", **sale("john", method="cash")),
 		])  # fmt: skip
 		self.sent = []
-		for target in (patch.object(api, "_can_send", lambda: True), patch.object(frappe, "sendmail", lambda **mail: self.sent.append(mail))):
+		self.set_up(**mail.TEMPLATES, **mail.LIMITS, email_account=None, email_paused=0)
+		self.can_send = patch.object(mail, "can_send", lambda: True)
+		for target in (self.can_send, patch.object(frappe, "sendmail", lambda **mail: self.sent.append(mail))):
 			target.start()
 			self.addCleanup(target.stop)
-		frappe.db.set_value("Mii Team", self.team, "may_email", 1)
 
 	def bill(self, key="k1", customer="john", sales=("S1",), pdf=PDF, message="Here is\nyour <bill>."):
 		return {"key": key, "customer": customer, "sales": list(sales), "message": message, "pdf": pdf}
@@ -231,21 +232,76 @@ class TestEmail(IntegrationTestCase):
 		for pdf in ("", None, "no base64!", base64.b64encode(b"<html>").decode(), base64.b64encode(b"%PDF-" + b"x" * 300_000).decode()):
 			self.assertFalse(self.email(self.bill(pdf=pdf))["results"][0]["sent"])
 		other = api.start(shop="Other", phone="Till")["token"]
-		frappe.db.set_value("Mii Team", frappe.db.get_value("Mii Phone", {"token_hash": api._hash(other)}, "team"), "may_email", 1)
 		self.assertFalse(as_phone(other, api.email_bills, bills=[self.bill()])["results"][0]["sent"])
 		self.assertEqual(self.sent, [])
 
-	def test_only_a_shop_that_may_and_not_without_end(self):
-		with patch.object(api, "MAX_EMAILS", 2):
-			results = self.email(*[self.bill(f"k{i}") for i in range(3)])["results"]
-		self.assertEqual([r["sent"] for r in results], [True, True, False])
+	def set_up(self, **values):
+		doc = frappe.get_doc("Mii Settings")
+		doc.update(values)
+		doc.save()
+		return doc
+
+	def test_every_shop_may_but_not_without_end(self):
 		self.assertTrue(as_phone(self.token, api.sync)["settings"]["email"])
+		self.set_up(shop_limit=2)
+		results = self.email(*[self.bill(f"k{i}") for i in range(3)])["results"]
+		self.assertEqual([r["sent"] for r in results], [True, True, False])
 		for bills in (None, [], "x", ["x"], [self.bill()] * 51):
 			self.assertEqual(as_phone(self.token, api.email_bills, bills=bills)["error"], "email")
-		manage.allow_email(self.team, 0)
+		self.assertEqual(as_phone("made-up", api.email_bills, bills=[self.bill()])["error"], "removed")
+		# A shop that misuses it can be stopped, and only that one.
+		manage.stop_email(self.team)
 		self.assertEqual(self.email(self.bill("k9"))["error"], "email")
 		self.assertFalse(as_phone(self.token, api.sync)["settings"]["email"])
-		self.assertEqual(as_phone("made-up", api.email_bills, bills=[self.bill()])["error"], "removed")
+		other = api.start(shop="Other", phone="Till")["token"]
+		self.assertTrue(as_phone(other, api.sync)["settings"]["email"])
+
+	def test_a_new_shop_and_all_shops_together_have_a_limit_too(self):
+		self.set_up(shop_limit=200, total_limit=2000)
+		self.assertEqual(mail.left(self.team)[0], mail.FIRST_DAY)
+		frappe.db.set_value("Mii Team", self.team, "creation", "2026-01-01")
+		self.assertEqual(mail.left(self.team)[0], 200)
+		self.set_up(total_limit=frappe.db.count("Mii Delivery") + 1)
+		results = self.email(self.bill("k1"), self.bill("k2"))["results"]
+		self.assertEqual([r["sent"] for r in results], [True, False])
+		self.assertIn("This server", results[1]["message"])
+		for field in mail.MOST:
+			for wrong in (-1, mail.MOST[field] + 1):
+				self.assertRaises(frappe.ValidationError, self.set_up, **{field: wrong})
+
+	def test_the_server_decides_once_for_all_whether_it_sends(self):
+		self.can_send.stop()
+		try:
+			frappe.db.set_value("Email Account", {"enable_outgoing": 1}, {"enable_outgoing": 0, "default_outgoing": 0})
+			with patch.dict(frappe.local.conf, {"mail_server": None}):
+				self.assertFalse(mail.can_send())
+			with patch.dict(frappe.local.conf, {"mail_server": "localhost"}):
+				self.assertTrue(mail.can_send())
+				self.set_up(email_paused=1)
+				self.assertEqual(self.email(self.bill())["error"], "email")
+				self.assertIsNone(manage.email_state()["from"])
+		finally:
+			self.can_send.start()
+
+	def test_the_templates_are_used_and_always_end_with_mii(self):
+		self.set_up(bill_subject="{shop}: {total}", bill_message="<h1>{customer}</h1><script>alert(1)</script><p onclick='x()'>{message} {what}</p>", receipt_message=" ")
+		self.assertTrue(self.email(self.bill(message="{shop} <b>"))["results"][0]["sent"])
+		(sent,) = self.sent
+		self.assertEqual(sent["subject"], "Mary & Sons: ZMW 1,500.00")
+		self.assertIn("<h1>John &lt;b&gt;</h1><p>{shop} &lt;b&gt; bill</p>", sent["message"])
+		self.assertIn('Mary &amp; Sons sent this with <a href="https://mii.bantoo.app"', sent["message"])
+		self.assertEqual(frappe.db.get_single_value("Mii Settings", "receipt_message"), mail.TEMPLATES["receipt_message"])
+		for wrong in ("<p>{secret}</p>", '<a href="https://example.com/{customer}">x</a>'):
+			self.assertRaises(frappe.ValidationError, self.set_up, bill_message=wrong)
+			self.assertRaises(frappe.ValidationError, manage.preview_email, "bill", "", wrong)
+		seen = manage.preview_email("receipt", "Thanks, {customer}", "")
+		self.assertEqual(seen["subject"], "Thanks, Mary Banda")
+		self.assertIn("Paid: ZMW 1,250.00", seen["message"])
+		self.assertIn("Mii POS</a>", seen["message"])
+		self.assertEqual(len(self.sent), 1)
+		with self.set_user("test@example.com"):
+			for method, args in ((manage.preview_email, ("bill",)), (manage.stop_email, (self.team,)), (manage.email_state, ())):
+				self.assertRaises(frappe.PermissionError, method, *args)
 
 	def test_a_real_queue_takes_it(self):
 		patch.stopall()
@@ -259,6 +315,15 @@ class TestEmail(IntegrationTestCase):
 		doc.insert(ignore_permissions=True)
 		self.assertTrue(self.email(self.bill("queue"))["results"][0]["sent"])
 		queued = frappe.get_last_doc("Email Queue")
+		self.assertIn("Mii POS", queued.message)
 		self.assertEqual([r.recipient for r in queued.recipients], ["john@example.com"])
 		self.assertEqual(queued.status, "Not Sent")
 		self.assertIn("bill.pdf", queued.message)
+		# Another account than the default one can be chosen for Mii alone.
+		other = frappe.get_doc(account | {"email_account_name": "Mii bills", "email_id": "bills@example.com", "default_outgoing": 0})
+		other.flags.ignore_validate = True
+		other.insert(ignore_permissions=True)
+		self.set_up(email_account="Mii bills")
+		self.assertEqual(manage.email_state()["from"], "bills@example.com")
+		self.assertTrue(self.email(self.bill("other"))["results"][0]["sent"])
+		self.assertEqual(frappe.get_last_doc("Email Queue").email_account, "Mii bills")

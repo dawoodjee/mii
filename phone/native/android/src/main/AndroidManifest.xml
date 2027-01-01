@@ -3,6 +3,8 @@
     <!-- Only for scanning barcodes, and only asked for then. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- For a newer version of this app from the shop's server. Android still asks the person, each time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Bills go straight to WhatsApp, if it is there. The second one is WhatsApp Business. -->
     <queries>
         <package android:name="com.whatsapp" />
@@ -29,7 +31,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Lets the app that a receipt or report is sent to read that one file. -->
+        <!-- Lets the app that a receipt or report is sent to read that one file, and Android the update that it installs. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.sent"
