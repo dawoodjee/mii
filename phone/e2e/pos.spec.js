@@ -174,6 +174,7 @@ test('a sale can be closed unpaid, and settled later', async ({ page }) => {
   await expect(page.locator('.cards')).toHaveText('PaidK00 salesUnpaidK45.501 saleTotalK45.501 sale');
   await part(page, 'Sales').click();
   await page.getByRole('button', { name: /^Mary/ }).click();
+  await button(page, 'Take payment').click();
   await expect(page.getByRole('dialog').getByRole('button', { name: /^Unpaid/ })).toHaveCount(0);
   await button(page, 'Add payment method').click();
   await button(page, 'Save').click();
@@ -293,9 +294,12 @@ test('a paid sale can be corrected, sent as a receipt and opened again', async (
   await row.click();
   await page.screenshot({ path: 'test-results/sale.png' });
   await page.evaluate(() => { navigator.canShare = undefined; });
-  const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Send receipt').click()]);
+  await button(page, 'Send receipt').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog').getByRole('button', { name: /^PDF/ }).click()]);
   expect(download.suggestedFilename()).toMatch(/^receipt-.*\.pdf$/);
   expect(await readFile(await download.path(), 'latin1')).toContain('(Paid by Cash)');
+  await button(page, 'Close').click();
+  await row.click();
   await button(page, 'Change payment method').click();
   await page.getByRole('dialog').getByRole('button', { name: /MTN/ }).click();
   await expect(row).toContainText('MTN 0966000111');
@@ -337,6 +341,9 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await unlock(page, '1111');
   await button(page, 'Save').click();
   await button(page, 'Mary').click();
+  await page.getByLabel('Admin').check();
+  await expect(page.locator('.toast')).toContainText('Mary is an admin');
+  await button(page, 'Mary Admin').click();
   await unlock(page, '2222');
   await button(page, 'Save').click();
   await expect(page.locator('.toast')).toContainText('New PIN saved for Mary');
@@ -346,10 +353,10 @@ test('a forgotten PIN is replaced by another user, who can also be removed', asy
   await expect(page.getByRole('status')).toContainText('Wrong PIN');
   await unlock(page, '2222');
   await button(page, 'More').click();
-  await button(page, 'Mary').click();
+  await button(page, 'Mary Admin').click();
   await expect(button(page, 'Remove Mary')).toHaveCount(0); // nobody can remove themselves, so one user always remains
   await button(page, 'Close').click();
-  await button(page, 'Adam').click();
+  await button(page, 'Adam Admin').click();
   await button(page, 'Remove Adam').click();
   await button(page, 'Remove').click();
   await expect(button(page, 'Adam')).toHaveCount(0);

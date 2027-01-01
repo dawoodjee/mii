@@ -6,6 +6,7 @@
  "field_order": [
   "expires",
   "stop_hash",
+  "version",
   "sealed"
  ],
  "fields": [
@@ -23,6 +24,12 @@
    "hidden": 1
   },
   {
+   "fieldname": "version",
+   "fieldtype": "Int",
+   "label": "How often it changed",
+   "default": "0"
+  },
+  {
    "fieldname": "sealed",
    "fieldtype": "Long Text",
    "label": "Locked report",
@@ -31,7 +38,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-27 09:50:00.000000",
+ "modified": "2026-12-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Report",

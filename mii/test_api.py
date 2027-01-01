@@ -1,9 +1,10 @@
+import base64
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from mii import api, tax
+from mii import api, manage, tax
 
 
 def as_phone(token, method, **kwargs):
@@ -92,6 +93,29 @@ class TestApi(IntegrationTestCase):
 		self.sync(self.a, 4, change("Coke", rev=3, tax="", barcode=""), change("s", rev=4, kind="sale", lines=[line], tax=0, closedAt=None))
 		self.assertNotIn("tax", self.sync(self.b, 4)["records"][1]["doc"]["lines"][0])
 
+	def test_an_older_version_of_the_app_keeps_contacts_and_split_payments(self):
+		self.sync(self.a, 0, change("john", kind="customer", name="John", phone="0977", email="j@example.com"))
+		self.sync(self.b, 0, change("john", kind="customer", rev=1, change="b", name="Johnny"))
+		self.assertEqual(self.sync(self.a, 1)["records"][0]["doc"], {"name": "Johnny", "phone": "0977", "email": "j@example.com"})
+		parts = [{"method": "cash", "amount": 1000}, {"method": "airtel", "amount": 500}]
+		line = {"code": "Coke", "name": "Coke", "uom": "Nos", "rate": 1500, "qty": 1}
+		sale = {"customer": "john", "lines": [line], "closedAt": 5, "settledAt": None, "method": "cash", "tax": 0}
+		self.sync(self.a, 2, change("S", kind="sale", **sale, payments=parts))
+		self.sync(self.b, 2, change("S", kind="sale", rev=3, change="b", **sale, owner="Mary"))
+		self.assertEqual(self.sync(self.a, 3)["records"][0]["doc"]["payments"], parts)
+		# Paid in another way on the old phone: what was split before is no longer true.
+		self.sync(self.b, 4, change("S", kind="sale", rev=4, change="c", **sale | {"method": "airtel"}))
+		self.assertNotIn("payments", self.sync(self.a, 4)["records"][0]["doc"])
+
+	def test_purchases_and_expenses_are_shared_and_described(self):
+		buy = {"supplier": "Shoprite", "reference": "7", "at": 5000, "owner": "Mary", "method": "cash", "cancelled": False, "lines": [{"code": "Coke", "name": "Coke", "uom": "Nos", "qty": 24, "cost": 900}]}
+		spent = {"category": "Transport", "note": "Taxi", "amount": 5000, "at": 6000, "owner": "Mary", "method": "cash", "cancelled": True}
+		self.assertEqual(len(self.sync(self.a, 0, change("p", kind="purchase", **buy), change("e", kind="expense", **spent))["accepted"]), 2)
+		self.assertEqual([r["doc"] for r in self.sync(self.b)["records"]], [buy, spent])
+		team = frappe.db.get_value("Mii Phone", {"token_hash": api._hash(self.a)}, "team")
+		what = frappe.get_all("Mii Record", {"team": team}, pluck="what", order_by="rev")
+		self.assertEqual(what, ["216.00, Mary: Shoprite 24 Coke", "50.00, Cancelled, Mary: Transport Taxi"])
+
 	def test_a_bad_request_changes_nothing(self):
 		good = change("Coke")
 		for bad in (change("x", kind="user"), change("x" * 200), change("x", name="y" * api.MAX_RECORD), {"kind": "item"}, "text"):
@@ -111,7 +135,7 @@ class TestApi(IntegrationTestCase):
 	def test_a_report_can_be_read_until_it_is_stopped_or_too_old(self):
 		kept = api.keep_report(sealed="AAAA/+8=")
 		self.assertRegex(kept["id"], r"^[a-z0-9]{12}$")
-		self.assertEqual(api.read_report(id=kept["id"]), {"sealed": "AAAA/+8="})
+		self.assertEqual(api.read_report(id=kept["id"]), {"sealed": "AAAA/+8=", "version": 0})
 		api.stop_report(id=kept["id"], stop="something else")
 		self.assertIn("sealed", api.read_report(id=kept["id"]))
 		api.stop_report(id=kept["id"], stop=kept["stop"])
@@ -125,3 +149,116 @@ class TestApi(IntegrationTestCase):
 			self.assertEqual(api.keep_report(sealed=wrong)["error"], "report")
 		for wrong in (None, "", "%"):
 			self.assertEqual(api.read_report(id=wrong)["error"], "gone")
+
+
+	def test_a_live_bill_changes_behind_its_link(self):
+		kept = api.keep_report(sealed="AAAA")
+		id, stop = kept["id"], kept["stop"]
+		frappe.db.set_value("Mii Report", id, "expires", frappe.utils.add_days(frappe.utils.now_datetime(), 1))
+		self.assertEqual(api.change_report(id=id, stop=stop, sealed="BBBB"), {"version": 1})
+		self.assertEqual(api.read_report(id=id), {"sealed": "BBBB", "version": 1})
+		self.assertEqual(api.read_report(id=id, have=1), {"same": True, "version": 1})
+		self.assertEqual(api.read_report(id=id, have="0")["sealed"], "BBBB")
+		self.assertGreater(frappe.db.get_value("Mii Report", id, "expires"), frappe.utils.add_days(frappe.utils.now_datetime(), 29))
+		for wrong in ({"stop": "other"}, {"stop": None}, {"id": None}, {"id": "nothere"}):
+			self.assertEqual(api.change_report(**{"id": id, "stop": stop, "sealed": "CCCC"} | wrong)["error"], "gone")
+		self.assertEqual(api.change_report(id=id, stop=stop, sealed="<b>")["error"], "report")
+		api.stop_report(id=id, stop=stop)
+		self.assertEqual(api.change_report(id=id, stop=stop, sealed="CCCC")["error"], "gone")
+
+
+PDF = base64.b64encode(b"%PDF-1.4 test").decode()
+
+
+class TestEmail(IntegrationTestCase):
+	"""Nothing leaves here: what would go to the mail server is caught."""
+
+	def setUp(self):
+		self.token = api.start(shop="Mary & Sons", phone="Till", currency="ZMW")["token"]
+		self.team = frappe.db.get_value("Mii Phone", {"token_hash": api._hash(self.token)}, "team")
+		line = {"code": "Coke", "name": "Coke", "uom": "Nos", "rate": 150000, "qty": 1}
+		sale = lambda who, **more: {"customer": who, "lines": [line], "openedAt": 1, "closedAt": 1, "method": "unpaid", "settledAt": None, "tax": 0, **more}  # noqa: E731
+		as_phone(self.token, api.sync, changes=[
+			change("john", kind="customer", name="John <b>", email="john@example.com"), change("jane", kind="customer", name="Jane", email=""),
+			change("bad", kind="customer", name="Bad", email="a@example.com, b@example.com"),
+			change("S1", kind="sale", **sale("john")), change("S2", kind="sale", **sale("john")), change("S3", kind="sale", **sale("jane")), change("S4", kind="sale", **sale("bad")),
+			change("S5", kind="sale", **sale("john", method="cash")),
+		])  # fmt: skip
+		self.sent = []
+		for target in (patch.object(api, "_can_send", lambda: True), patch.object(frappe, "sendmail", lambda **mail: self.sent.append(mail))):
+			target.start()
+			self.addCleanup(target.stop)
+		frappe.db.set_value("Mii Team", self.team, "may_email", 1)
+
+	def bill(self, key="k1", customer="john", sales=("S1",), pdf=PDF, message="Here is\nyour <bill>."):
+		return {"key": key, "customer": customer, "sales": list(sales), "message": message, "pdf": pdf}
+
+	def email(self, *bills):
+		return as_phone(self.token, api.email_bills, bills=list(bills))
+
+	def test_each_customer_gets_their_own(self):
+		answer = self.email(self.bill(sales=("S1", "S2")), self.bill("k2", "jane", ("S3",)), self.bill("k3", "bad", ("S4",)), self.bill("k4", sales=("S5",)))
+		self.assertEqual([r["sent"] for r in answer["results"]], [True, False, False, True])
+		self.assertIn("no e-mail address", answer["results"][1]["message"])
+		self.assertEqual([m["recipients"] for m in self.sent], [["john@example.com"], ["john@example.com"]])
+		self.assertEqual([m["subject"] for m in self.sent], ["Your bills from Mary & Sons", "Your receipt from Mary & Sons"])
+		text = self.sent[0]["message"]
+		self.assertIn("Hello John &lt;b&gt;,", text)
+		self.assertIn("Here is<br>your &lt;bill&gt;.", text)
+		self.assertIn("To pay: ZMW 3,000.00", text)
+		self.assertIn("Paid: ZMW 1,500.00", self.sent[1]["message"])
+		self.assertEqual(self.sent[0]["attachments"], [{"fname": "bills.pdf", "fcontent": b"%PDF-1.4 test"}])
+
+	def test_a_lost_answer_does_not_send_twice(self):
+		for _ in range(2):
+			self.assertTrue(self.email(self.bill())["results"][0]["sent"])
+		self.assertEqual(len(self.sent), 1)
+		# The key only counts within the shop that gave it.
+		self.assertEqual(frappe.db.count("Mii Delivery", {"team": self.team}), 1)
+
+	def test_one_that_fails_can_go_later_and_does_not_hold_up_the_others(self):
+		real = frappe.sendmail
+		with patch.object(frappe, "sendmail", side_effect=[ValueError("down"), None]):
+			results = self.email(self.bill("k1"), self.bill("k2"))["results"]
+		self.assertEqual([(r["sent"], r.get("wait")) for r in results], [(False, True), (True, None)])
+		self.assertIs(frappe.sendmail, real)
+		self.assertTrue(self.email(self.bill("k1"))["results"][0]["sent"])
+		self.assertEqual(len(self.sent), 1)
+
+	def test_nobody_gets_the_bill_of_someone_else(self):
+		for wrong in (self.bill(customer="jane"), self.bill(sales=("S1", "S3")), self.bill(sales=("S9",)), self.bill(customer="nobody"), self.bill(sales=()), self.bill(sales=(None,))):
+			self.assertFalse(self.email(wrong)["results"][0]["sent"])
+		for pdf in ("", None, "no base64!", base64.b64encode(b"<html>").decode(), base64.b64encode(b"%PDF-" + b"x" * 300_000).decode()):
+			self.assertFalse(self.email(self.bill(pdf=pdf))["results"][0]["sent"])
+		other = api.start(shop="Other", phone="Till")["token"]
+		frappe.db.set_value("Mii Team", frappe.db.get_value("Mii Phone", {"token_hash": api._hash(other)}, "team"), "may_email", 1)
+		self.assertFalse(as_phone(other, api.email_bills, bills=[self.bill()])["results"][0]["sent"])
+		self.assertEqual(self.sent, [])
+
+	def test_only_a_shop_that_may_and_not_without_end(self):
+		with patch.object(api, "MAX_EMAILS", 2):
+			results = self.email(*[self.bill(f"k{i}") for i in range(3)])["results"]
+		self.assertEqual([r["sent"] for r in results], [True, True, False])
+		self.assertTrue(as_phone(self.token, api.sync)["settings"]["email"])
+		for bills in (None, [], "x", ["x"], [self.bill()] * 51):
+			self.assertEqual(as_phone(self.token, api.email_bills, bills=bills)["error"], "email")
+		manage.allow_email(self.team, 0)
+		self.assertEqual(self.email(self.bill("k9"))["error"], "email")
+		self.assertFalse(as_phone(self.token, api.sync)["settings"]["email"])
+		self.assertEqual(as_phone("made-up", api.email_bills, bills=[self.bill()])["error"], "removed")
+
+	def test_a_real_queue_takes_it(self):
+		patch.stopall()
+		looks = patch("frappe.email.email_body.inline_style_in_html", lambda html, **_: html)  # needs built files, which a test site has not
+		looks.start()
+		self.addCleanup(looks.stop)
+		account = {"doctype": "Email Account", "email_account_name": "Mii test", "email_id": "till@example.com", "enable_outgoing": 1, "default_outgoing": 1, "smtp_server": "localhost", "awaiting_password": 1}
+		frappe.db.set_value("Email Account", {"default_outgoing": 1}, "default_outgoing", 0)
+		doc = frappe.get_doc(account)
+		doc.flags.ignore_validate = True
+		doc.insert(ignore_permissions=True)
+		self.assertTrue(self.email(self.bill("queue"))["results"][0]["sent"])
+		queued = frappe.get_last_doc("Email Queue")
+		self.assertEqual([r.recipient for r in queued.recipients], ["john@example.com"])
+		self.assertEqual(queued.status, "Not Sent")
+		self.assertIn("bill.pdf", queued.message)

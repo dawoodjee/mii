@@ -21,6 +21,7 @@
   "more_section",
   "stock",
   "shifts",
+  "expenses",
   "taxes",
   "users",
   "phones_section",
@@ -101,19 +102,24 @@
   {
    "fieldname": "more_section",
    "fieldtype": "Section Break",
-   "label": "Stock, shifts, taxes and users",
+   "label": "Stock, shifts, petty cash, taxes and users",
    "depends_on": "team"
   },
   {
    "fieldname": "stock",
    "fieldtype": "Check",
-   "label": "All stock counts and movements",
+   "label": "All stock counts, movements and purchases",
    "description": "Stock starts again from zero."
   },
   {
    "fieldname": "shifts",
    "fieldtype": "Check",
    "label": "All shifts and their cash counts"
+  },
+  {
+   "fieldname": "expenses",
+   "fieldtype": "Check",
+   "label": "All petty cash expenses"
   },
   {
    "fieldname": "taxes",
@@ -141,7 +147,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-26 07:00:00.000000",
+ "modified": "2026-12-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Settings",

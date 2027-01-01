@@ -30,9 +30,27 @@ fun Shop.startShift(float: Money, stamp: Stamp): Shop {
 /** What this person was paid during the shift, by any method. */
 fun Shop.salesOf(shift: Shift): List<Sale> = paidSince(shift.openedAt, shift.closedAt ?: Long.MAX_VALUE).filter { it.takenBy == shift.owner }
 
-/** What should be in the drawer: the cash at the start and the cash that came in. */
-fun Shop.expectedCash(shift: Shift): Money =
-    shift.float + salesOf(shift).filter { methods[it.methodId]?.type == PayType.CASH }.sumOf { it.total }
+private fun Shop.isCash(methodId: String) = methods[methodId]?.type == PayType.CASH
+
+/** The cash that came in, also as a part of a sale that was paid in several ways. */
+fun Shop.cashIn(shift: Shift): Money = salesOf(shift).flatMap { it.parts }.filter { isCash(it.methodId) }.sumOf { it.amount }
+
+/** The cash that this person took out of the drawer for petty cash and purchases. */
+fun Shop.cashOut(shift: Shift): Money {
+    fun during(at: Long) = at >= shift.openedAt && at < (shift.closedAt ?: Long.MAX_VALUE)
+    return expenses.values.filter { !it.cancelled && it.owner == shift.owner && during(it.at) && isCash(it.methodId) }.sumOf { it.amount } +
+        purchases.values.filter { !it.cancelled && it.owner == shift.owner && during(it.at) && isCash(it.methodId) }.sumOf { it.total }
+}
+
+/** What should be in the drawer: the cash at the start and the cash that came in, less what was paid out of it. */
+fun Shop.expectedCash(shift: Shift): Money = shift.float + cashIn(shift) - cashOut(shift)
+
+/** How [expectedCash] was worked out, in words. */
+fun Shop.expectedText(shift: Shift): String {
+    val out = cashOut(shift)
+    return "Started with ${formatMoney(shift.float)}, cash sales ${formatMoney(cashIn(shift))}" +
+        (if (out == 0L) "" else ", cash paid out ${formatMoney(out)}") + ", so ${formatMoney(expectedCash(shift))}."
+}
 
 fun Shop.closeShift(id: String, counted: Money, note: String, at: Long): Shop {
     val shift = shifts.getValue(id)

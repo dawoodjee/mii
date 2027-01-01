@@ -25,6 +25,10 @@ class ScreensTest {
     private val world = TestServer()
     private var online = true
     private val sent = mutableListOf<Pair<String, ByteArray>>()
+    /** What was handed to WhatsApp or the mail app, opened in the browser, and printed. */
+    private val chats = mutableListOf<Pair<Chat, Parcel>>()
+    private val opened = mutableListOf<String>()
+    private val printed = mutableListOf<Pair<String, (Paper) -> ByteArray>>()
     /** How much later it is than the clock says. */
     private var later = 0L
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
@@ -39,6 +43,9 @@ class ScreensTest {
             override fun thumbnail(photo: ByteArray) = photo.takeIf { it.isNotEmpty() }
             override fun share(name: String, type: String, content: ByteArray, done: () -> Unit) { sent += name to content; done() }
             override fun shareText(text: String, done: () -> Unit) { sent += "text" to text.encodeToByteArray(); done() }
+            override fun send(parcel: Parcel, app: Chat) { chats += app to parcel }
+            override fun open(url: String): Boolean { opened += url; return true }
+            override fun print(name: String, make: (Paper) -> ByteArray): Boolean { printed += name to make; return true }
             override suspend fun post(url: String, headers: Map<String, String>, body: String): Reply? {
                 assertTrue(url.startsWith("$SERVER/api/method/mii.api."))
                 if (!online) return null
@@ -380,7 +387,7 @@ class ScreensTest {
             app.say("Another line of news", "Undo")
             see("Another line of news")
             standsFree("Another line of news")
-            tap("Unpaid")
+            onNode(hasText("Unpaid") and hasClickAction()).performScrollTo().performClick()
             tap("Table 4")
             see("Unpaid: K90")
             standsFree("Unpaid: K90")
@@ -431,6 +438,7 @@ class ScreensTest {
             pin("4321")
             picture("23-new-user")
             tap("Save")
+            gone("New user")
             see("Joseph")
             picture("24-more")
             press2("Save backup")
@@ -586,7 +594,10 @@ class ScreensTest {
             see("Send receipt")
             picture("19-sale")
             tap("Send receipt")
+            tap("PDF")
             waitUntil { sent.isNotEmpty() }
+            tap("Close")
+            onNode(hasText("Beef Burger", substring = true) and hasClickAction()).performClick()
             tap("Change payment method")
             see("What should it be?")
             tap("Airtel")
@@ -599,6 +610,8 @@ class ScreensTest {
             assertTrue("*Who owes now, K50*\n• Table 4  K50" in sent.removeLast().second.decodeToString())
             onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Mosi Lager", substring = true) and hasClickAction())
             onNode(hasText("Mosi Lager", substring = true) and hasClickAction()).performClick()
+            see("Share bill")
+            tap("Take payment")
             see("How was K50 paid?")
             tap("Cash")
             see("Paid K50, Cash")
@@ -660,6 +673,261 @@ class ScreensTest {
         for ((name, content) in sent.take(2)) assertTrue(name.endsWith(".pdf") && content.decodeToString().startsWith("%PDF"))
         assertTrue(sent[2].first.endsWith(".xlsx") && sent[2].second.decodeToString().startsWith("PK"))
         for ((name, at) in listOf("report.pdf" to 1, "report.xlsx" to 2, "report.txt" to 3)) File(System.getProperty("pictures"), name).writeBytes(sent[at].second)
+    }
+
+    private fun App.now(change: Shop.() -> Shop) = runBlocking { act { till.save(till.shop.change()) }.join() }
+
+    /** Two customers who owe, one of whom can be reached. */
+    private fun owing(app: App) = app.now {
+        val shop = addCustomer("Joseph", Stamp("c2", 6, "Mary")).saveContact("c1", "0977 123456", "table4@example.com")
+        listOf("c1" to "Beef Burger", "c1" to "Coke 500ml", "c2" to "Mosi Lager").fold(shop) { now, (who, what) ->
+            now.change(who, what, 2, app.till.stamp()).let { it.pay(it.openSale(who)!!.id, UNPAID, app.phone.now(), "Mary") }
+        }
+    }
+
+    @Test
+    fun `the count is on the corner of an item, and a bill is paid in two ways`() {
+        val (_, app) = phone()
+        screen(app) {
+            start()
+            menu(app)
+            val before = onNode(hasText("Beef Burger") and hasClickAction()).getBoundsInRoot()
+            repeat(2) { tap("Beef Burger") }
+            see("K180")
+            val tile = onAllNodes(hasText("Beef Burger") and hasClickAction()).onFirst()
+            assertEquals(before, tile.getBoundsInRoot()) // the count takes no room
+            val count = onAllNodes(hasText("2"), useUnmergedTree = true).onFirst().getBoundsInRoot()
+            assertTrue(count.right > before.right - androidx.compose.ui.unit.Dp(12f) && count.top < before.top + androidx.compose.ui.unit.Dp(6f), "$count is on the corner of $before")
+            tap("Pay")
+            tap("Split")
+            see("K180 left to pay")
+            type("Amount", "80")
+            tap("Airtel")
+            see("K100 left to pay")
+            type("Amount", "150")
+            tap("Airtel")
+            see("Only K100 is left to pay")
+            picture("34-split")
+            press("Remove Airtel 0977000000 K80")
+            see("K180 left to pay")
+            type("Amount", "80")
+            tap("Airtel")
+            see("K100 left to pay")
+            type("Amount", "150")
+            tap("Cash")
+            see("Change K50")
+            val sale = app.till.shop.sales.values.single()
+            assertEquals(listOf("airtel" to 8000L, "cash" to 10000L), sale.parts.map { it.methodId to it.amount })
+            tap("Undo")
+            see("Total")
+            assertTrue(app.till.shop.sales.values.single().isOpen)
+        }
+    }
+
+    @Test
+    fun `an open bill goes out with a link that follows it, and is printed`() {
+        val (_, app) = phone()
+        screen(app, 390, 844) {
+            start()
+            menu(app)
+            app.now { saveContact("c1", "0977 123456", "") }
+            tap("Table 4")
+            tap("Beef Burger")
+            see("K90")
+            press("Share this bill")
+            see("Table 4 · K90")
+            picture("35-share-bill")
+            type("Message", "So far so good")
+            tap("WhatsApp")
+            waitUntil(timeoutMillis = 10_000) { chats.isNotEmpty() }
+            val (to, parcel) = chats.single()
+            assertEquals(Chat.WHATSAPP, to)
+            assertTrue(parcel.pdf.decodeToString().startsWith("%PDF"))
+            assertTrue("Hello Table 4,\nSo far so good\n\nSo far: K90" in parcel.text, parcel.text)
+            assertTrue("$SERVER/b/report-0#" in parcel.text)
+            tap("Message to Table 4")
+            waitUntil(timeoutMillis = 10_000) { opened.isNotEmpty() }
+            assertTrue(opened.single().startsWith("https://wa.me/260977123456?text=Hello%20Table%204%2C%0ASo%20far"), opened.single())
+            tap("Printable view")
+            waitUntil(timeoutMillis = 10_000) { opened.size == 2 }
+            assertTrue(opened[1].startsWith("$SERVER/b/report-0#"))
+            tap("Print")
+            waitUntil(timeoutMillis = 10_000) { printed.isNotEmpty() }
+            for ((paper, box) in listOf(Paper(595, 842) to "[0 0 595 842]", Paper(227, 842) to "[0 0 227 842]")) assertTrue(box in printed.single().second(paper).decodeToString())
+            File(System.getProperty("pictures"), "roll.pdf").writeBytes(printed.single().second(Paper(227, 842)))
+            tap("Close")
+            val first = world.reports.getValue("report-0")
+            tap("Coke 500ml")
+            waitUntil(timeoutMillis = 10_000) { world.reports["report-0"] != first }
+            press("Share this bill")
+            tap("Stop the live link")
+            see("The link no longer opens")
+            assertTrue(world.reports.isEmpty())
+            online = false
+            press("Share this bill")
+            tap("WhatsApp")
+            waitUntil(timeoutMillis = 10_000) { chats.size == 2 }
+            see("Without the link")
+            assertFalse("/b/" in chats[1].second.text)
+        }
+    }
+
+    @Test
+    fun `an admin edits unpaid bills and sends each customer only their own`() {
+        val (_, app) = phone()
+        screen(app, 390, 844) {
+            start()
+            menu(app)
+            owing(app)
+            tap("Report")
+            see("2 customers owe K260.")
+            picture("36-owing")
+            tap("Unpaid bills")
+            see("+260977123456 · table4@example.com")
+            picture("37-unpaid-bills")
+            press("Open the bill of K50 of Joseph")
+            tap("Edit bill")
+            press("One more Mosi Lager")
+            type("Add an item", "water")
+            press("Add Water 750ml")
+            see("K85")
+            picture("38-edit-bill")
+            tap("Save changes")
+            see("The bill is now K85")
+            tap("Close")
+            tap("Unpaid bills")
+            type("Message", "Please pay by Friday")
+            onNode(hasText("WhatsApp, one by one") and hasClickAction()).performScrollTo().performClick()
+            see("1 of 2 · 2 bills · K210")
+            press("Open WhatsApp for Table 4")
+            see("WhatsApp was opened.")
+            picture("39-one-by-one")
+            chats.single().second.let {
+                assertTrue("Please pay by Friday" in it.text && "To pay: K210 for 2 bills" in it.text)
+                assertFalse("Joseph" in it.text || "Joseph" in it.pdf.decodeToString())
+            }
+            tap("Next customer")
+            see("2 of 2")
+            press("Skip Joseph")
+            see("WhatsApp was opened for Table 4.")
+            tap("OK")
+            // With a server, the e-mails go out by themselves.
+            runBlocking { app.act { app.till.startSharing("Test shop", "Till") }.join() }
+            waitUntil(timeoutMillis = 10_000) { app.rules.email && app.waiting == 0 }
+            tap("Unpaid bills")
+            onNode(hasText("E-mail all") and hasClickAction()).performScrollTo().performClick()
+            see("On the way.")
+            assertEquals("c1", world.emails.values.single()["customer"])
+            tap("Done")
+        }
+    }
+
+    @Test
+    fun `a shop prints and sends receipts by itself, and a restaurant does not`() {
+        val (_, app) = phone()
+        screen(app, 390, 844) {
+            start()
+            menu(app)
+            app.now { saveContact("c1", "0977 123456", "") }
+            fun sell() { tap("Sell"); tap("Table 4"); tap("Beef Burger"); tap("Pay"); tap("Cash"); see("Paid K90, Cash") }
+            sell()
+            assertTrue(printed.isEmpty() && app.sheet == null)
+            tap("More")
+            picture("40-more")
+            tap("Restaurant")
+            tap("Retail")
+            picture("41-receipts")
+            tap("Save")
+            see("When a sale is paid: Print, WhatsApp, E-mail")
+            sell()
+            see("Receipt for Table 4")
+            picture("42-receipt")
+            assertEquals(1, printed.size)
+            tap("Send on WhatsApp")
+            waitUntil(timeoutMillis = 10_000) { chats.size == 1 }
+            assertTrue("Paid: K90" in chats.single().second.text)
+            sell()
+            see("Receipt for Table 4")
+            tap("Undo")
+            gone("Receipt for Table 4") // it is not paid after all
+            assertEquals(1, app.till.shop.openSales.size)
+        }
+        assertTrue(runBlocking { phone().second.also { while (!it.open) delay(10) } }.receipts.prints)
+    }
+
+    @Test
+    fun `stock is bought, petty cash goes out, and an item is copied`() {
+        val (_, app) = phone()
+        fun ComposeUiTest.press2(text: String) = onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+        screen(app, 390, 844) {
+            start()
+            menu(app)
+            tap("Stock")
+            tap("Purchases")
+            tap("New purchase")
+            type("Supplier (optional)", "Shoprite")
+            press("Add Coke 500ml")
+            type("How many (Nos)", "24")
+            type("Cost of one", "9")
+            see("K216")
+            picture("43-purchase")
+            press2("Add to stock")
+            see("Choose how it was paid")
+            press2("Not paid yet")
+            press2("Add to stock")
+            see("1 item added to the stock")
+            assertEquals(24, app.till.shop.stock().single { it.item.code == "Coke 500ml" }.balance)
+            tap("Purchases")
+            tap("Shoprite")
+            picture("44-bought")
+            tap("Cash")
+            tap("Mark as paid")
+            see("Paid K216")
+            tap("More")
+            tap("Record an expense")
+            type("Amount", "25")
+            tap("Transport")
+            type("Note (optional)", "Taxi to the market")
+            tap("Cash")
+            picture("45-expense")
+            press2("Save")
+            see("K25 recorded")
+            see("Spent today: K25")
+            tap("Report")
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Money out"))
+            picture("46-money-out")
+            tap("Items")
+            onAllNodes(hasText("Items") and hasClickAction()).onLast().performClick()
+            tap("Coke 500ml")
+            onNodeWithContentDescription("Make a new item like Coke 500ml").performScrollTo().performClick()
+            see("New item")
+            press2("Save")
+            see("already")
+            onNodeWithContentDescription("Item name").performScrollTo()
+            type("Item name", "Coke 300ml")
+            press2("Save")
+            gone("New item")
+            app.till.shop.items.getValue("Coke 300ml").let { assertEquals("Drinks" to 1500L, it.group to it.price) }
+            // Someone who is no admin sells, and spends, but sees none of the rest.
+            runBlocking { app.act { app.till.addUser("Joseph", "4321") }.join() }
+            app.lock()
+            tap("Switch user")
+            tap("Joseph")
+            gone("Who is selling?")
+            pin("4321")
+            tap("Stock")
+            see("Opening stock")
+            assertTrue(onAllNodesWithText("Purchases").fetchSemanticsNodes().isEmpty())
+            tap("More")
+            tap("See all")
+            tap("Transport")
+            see("An admin can cancel it.")
+            tap("Close")
+            tap("Restaurant")
+            see("Only an admin can change this")
+            press2("Mary")
+            see("Only an admin can change another user.")
+        }
     }
 
     @Test

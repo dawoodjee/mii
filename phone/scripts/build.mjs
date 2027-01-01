@@ -26,7 +26,7 @@ for (const f of walk('dist').filter((f) => f.endsWith('.mjs'))) {
   renameSync(f, f.replace(/\.mjs$/, '.js'));
 }
 
-const files = walk('dist').filter((f) => !f.endsWith('sw.js') && !f.includes('/start-') && !f.includes('/scan/') && !f.endsWith('/report.txt')).sort(); // iPhones keep their own copy of the start pictures
+const files = walk('dist').filter((f) => !f.endsWith('sw.js') && !f.includes('/start-') && !f.includes('/scan/') && !f.endsWith('/report.txt') && !f.endsWith('/bill.txt')).sort(); // iPhones keep their own copy of the start pictures
 const hash = createHash('sha256');
 for (const f of files) hash.update(f).update(readFileSync(f));
 hash.update(readFileSync('dist/sw.js'));

@@ -84,15 +84,39 @@ internal object Ios : Platform {
     }
 
     override fun share(name: String, type: String, content: ByteArray, done: () -> Unit) {
-        val url = NSURL.fileURLWithPath(NSTemporaryDirectory() + name)
-        content.toData().writeToURL(url, true)
-        send(url, done)
+        send(listOf(file(name, content)), "", done)
     }
 
-    override fun shareText(text: String, done: () -> Unit) = send(text, done)
+    private fun file(name: String, content: ByteArray) = NSURL.fileURLWithPath(NSTemporaryDirectory() + name).also { content.toData().writeToURL(it, true) }
 
-    private fun send(what: Any, done: () -> Unit) {
-        val panel = UIActivityViewController(listOf(what), null)
+    override fun shareText(text: String, done: () -> Unit) = send(listOf(text), "", done)
+
+    /** An iPhone lets no app hand a file to one that it names, so the person taps WhatsApp or Mail in the panel. */
+    override fun send(parcel: Parcel, app: Chat) = send(listOf(file(parcel.name, parcel.pdf), parcel.text), parcel.subject) {}
+
+    override fun open(url: String): Boolean {
+        val address = NSURL.URLWithString(url) ?: return false
+        UIApplication.sharedApplication.openURL(address, emptyMap<Any?, Any>(), null)
+        return true
+    }
+
+    override fun print(name: String, make: (Paper) -> ByteArray): Boolean {
+        if (!UIPrintInteractionController.isPrintingAvailable()) return false
+        val panel = UIPrintInteractionController.sharedPrintController()
+        panel.printInfo = UIPrintInfo.printInfo().apply { jobName = name; outputType = UIPrintInfoOutputType.UIPrintInfoOutputGrayscale }
+        // The paper is only known once it prints, and the printer makes this fit.
+        panel.printingItem = make(Paper(595, 842)).toData()
+        val top = topController() ?: return false
+        if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+            val middle = top.view.bounds.useContents { CGRectMake(size.width / 2, size.height / 2, 1.0, 1.0) }
+            return panel.presentFromRect(middle, top.view, true, null)
+        }
+        return panel.presentAnimated(true, null)
+    }
+
+    private fun send(what: List<Any>, subject: String, done: () -> Unit) {
+        val panel = UIActivityViewController(what, null)
+        if (subject.isNotEmpty()) panel.setValue(subject, forKey = "subject")
         panel.completionWithItemsHandler = { _, completed, _, _ -> if (completed) done() }
         val top = topController() ?: return
         // An iPad shows it as a balloon, which needs a place to point at.

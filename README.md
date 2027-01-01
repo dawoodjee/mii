@@ -3,7 +3,11 @@
 A till on your phone for shops and restaurants. It opens from an icon on the Home Screen, keeps selling with no internet,
 and shares sales between phones through your own Frappe site. ERPNext is welcome, but not needed.
 
-- Tap items, take cash, mobile money or card, or let a customer pay later.
+- Tap items, take cash, mobile money or card, several of them for one bill, or let a customer pay later.
+- Share a bill while it is open: as a PDF on WhatsApp, by e-mail, on paper, or as a link to a printable page that follows what is added.
+- See who owes, correct their bills, and send each customer their own, by e-mail all at once or on WhatsApp one by one.
+- Print or send the receipt by itself after a payment. On from the start in a retail shop, off in a restaurant.
+- Record purchases, which add to the stock, and petty cash, which comes off the cash that should be in the drawer.
 - Add your sales tax, in the price or on top, and leave out what is exempt.
 - Scan barcodes with the camera, or with a scanner that types.
 - Open and close a shift to see whether the cash is right.
@@ -22,6 +26,13 @@ Then open `/pos` of that site on a phone, add it to the Home Screen, and start s
 phones join. Mii Settings in the Desk is for connecting ERPNext and for deleting test data.
 `/manage` is an app for a System Manager, on a phone or a computer: the shops and their phones, plans and payments, and how
 shops that agreed to it use Mii.
+
+## E-mail
+
+Mii can send bills and receipts by e-mail for a shop, without anyone tapping Send. The site needs an outgoing Email Account
+that is the default, and a System Manager has to allow it for each shop, with the button on its `Mii Team`. Until then the
+phones open their own mail app. A bill only goes to the address that the shop saved for that customer, each bill only once, and
+a shop can send 200 in a day.
 
 ## With ERPNext
 
@@ -45,6 +56,12 @@ are sent to the company's tax account.
 
 - One tax on each item; ERPNext's split of it, such as CGST and SGST, shows as one. If ERPNext still makes another total
   of a sale, that sale is held back and the phone says so.
+- A bill is paid in full, in one or several ways. Part of it can't stay owed.
+- No phone or browser lets an app print, or send on WhatsApp, without a tap from a person. An iPhone may leave out the message when
+  a PDF goes to WhatsApp. The message on its own always works, and can have the link in it.
+- A link to a bill is kept up to date by the phone that made it, as long as the app is open there and online.
+- An admin is an admin on their own phone. The server does not know users, so this keeps honest people out, not a thief.
+- Purchases and petty cash stay in Mii, and a shop that takes its stock from ERPNext receives goods there.
 - Shifts stay in Mii. They do not become POS Opening and Closing Entries in ERPNext.
 - Amounts have two decimals, and quantities are whole numbers.
 - On an iPhone the camera needs a barcode reader of 1 MB, which is loaded the first time it is used.

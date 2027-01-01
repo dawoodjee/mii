@@ -135,6 +135,37 @@ class TestSending(unittest.TestCase):
 		self.assertEqual(self.send()["waiting"], 0)
 		self.assertEqual([i[0] for i in self.invoices("paid")], [2, 2])
 
+	def test_a_sale_paid_in_several_ways(self):
+		parts = [{"method": "c", "amount": 5000}, {"method": "a", "amount": 2550}]
+		self.sale("split", payments=parts)
+		self.sale("late", customer="m", method="unpaid")
+		self.connect()
+		self.assertEqual(self.send()["failed"], [])
+		invoice = lambda: frappe.get_doc("Sales Invoice", {"remarks": ("like", f"Mii POS split{self.tag} %"), "docstatus": 1})  # noqa: E731
+		self.assertEqual([(p.mode_of_payment, p.amount) for p in invoice().payments], [("Cash", 50), (f"Airtel {self.tag}", 25.5)])
+		self.assertEqual(self.invoices("split"), [(1, 75.5, 0, "Walk-in")])
+
+		self.sale("late", customer="m", settledAt=AT + DAY, payments=parts)
+		later = lambda: sorted(frappe.get_all("Payment Entry", {"reference_no": ("like", f"Mii POS late{self.tag} %"), "docstatus": 1}, pluck="paid_amount"))  # noqa: E731
+		for _ in range(2):
+			self.assertEqual(self.send()["failed"], [])
+			self.assertEqual(self.invoices("late"), [(1, 75.5, 0, "Mary & Co")])
+			self.assertEqual(later(), [25.5, 50])
+			frappe.db.set_value("Mii Posting", {"team": self.team}, "status", "Waiting")
+
+		# One half was lost on the way, and the other is not made again.
+		lost = frappe.get_doc("Payment Entry", {"reference_no": ("like", f"Mii POS late{self.tag} %"), "docstatus": 1, "paid_amount": 50})
+		lost.cancel()
+		self.assertEqual(self.send()["failed"], [])
+		self.assertEqual(later(), [25.5, 50])
+
+		# Corrected to a single payment.
+		self.sale("late", customer="m", settledAt=AT + DAY, payments=[])
+		self.sale("split", payments=[], method="a")
+		self.assertEqual(self.send()["failed"], [])
+		self.assertEqual(later(), [75.5])
+		self.assertEqual([(p.mode_of_payment, p.amount) for p in invoice().payments], [(f"Airtel {self.tag}", 75.5)])
+
 	def test_what_failed_is_told_and_goes_once_it_is_fixed(self):
 		self.set_bank(None)
 		self.sale("bank", method="a")
@@ -214,6 +245,7 @@ class TestSharing(TestSending):
 	"""A shop with its own item, price list and warehouse, so that the other tests do not disturb it."""
 
 	test_sales_arrive_once_and_corrections_replace_them = None
+	test_a_sale_paid_in_several_ways = None
 	test_what_failed_is_told_and_goes_once_it_is_fixed = None
 	test_a_tax_that_would_change_the_total_is_noticed = None
 	test_a_wrong_key_is_refused_and_a_lost_one_is_told = None
@@ -303,6 +335,13 @@ class TestSharing(TestSending):
 		self.assertFalse([i for i in items if i.startswith("Flour")])  # has no price
 		self.assertIn({"name": "Bwalya " + self.tag}, self.shown("customer").values())
 		self.assertEqual([c["name"] for c in self.shown("customer").values()].count("Mary & Co"), 1)
+		# A name that changed there keeps the phone number and address that a phone added.
+		there = next(id for id, c in self.shown("customer").items() if c["name"] == "Bwalya " + self.tag)
+		self.revs["customer", there] = self.records["customer", there]["rev"]
+		self.put("customer", there, name="Bwalya " + self.tag, phone="0977", email="b@example.com")
+		frappe.db.set_value("Customer", "Bwalya " + self.tag, "customer_name", "Chola " + self.tag)
+		self.look()
+		self.assertEqual(self.shown("customer")[there], {"name": "Chola " + self.tag, "phone": "0977", "email": "b@example.com"})
 		self.assertIn("Till " + self.tag, [m["network"] for m in self.shown("method").values()])
 		self.assertEqual([m["type"] for m in self.shown("method").values()].count("CASH"), 1)
 		self.assertTrue(self.phone(api.sync)["settings"]["items"])
@@ -516,4 +555,13 @@ def make_company():
 		)
 	)  # fmt: skip
 	frappe.db.set_single_value("System Settings", {"time_zone": "Africa/Lusaka", "language": "en", "country": "Zambia", "setup_complete": 1})
+	add_year()
 	frappe.db.commit()
+
+
+def add_year():
+	"""The sales of these tests have a fixed day, so its year has to be there too."""
+	year = time.gmtime(AT / 1000).tm_year
+	if not frappe.db.exists("Fiscal Year", {"year_start_date": f"{year}-01-01"}):
+		frappe.get_doc({"doctype": "Fiscal Year", "year": str(year), "year_start_date": f"{year}-01-01", "year_end_date": f"{year}-12-31"}).insert(ignore_permissions=True)
+		frappe.db.commit()

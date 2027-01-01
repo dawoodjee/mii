@@ -212,7 +212,7 @@ def _put_customers(records, customers):
 		if (r and (r.doc.get("deleted") or r.doc["name"] == name)) or name.casefold() in names:
 			continue  # it is here already, maybe added on a phone
 		names.add(name.casefold())
-		records.put("customer", _id(c["name"]), {"name": name}, r, c["name"])
+		records.put("customer", _id(c["name"]), (r.doc if r else {}) | {"name": name}, r, c["name"])
 
 
 def _methods(books):

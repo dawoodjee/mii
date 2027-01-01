@@ -209,6 +209,23 @@ class TestManage(IntegrationTestCase):
 		manage.delete_shop(self.team, "Test shop")
 		self.assertEqual(api.join(code=code, phone="New")["error"], "code")
 
+	def test_purchases_go_with_the_stock_and_petty_cash_by_itself(self):
+		buy = {"supplier": "", "at": 1, "owner": "Mary", "method": "airtel", "cancelled": False, "lines": [{"code": "Coke", "name": "Coke", "qty": 2, "cost": 5}]}
+		self.sync(
+			0, change("p1", kind="purchase", **buy), change("P-p1-0", kind="move", code="Coke", qty=2, at=1),
+			change("x1", kind="expense", category="Food", note="", amount=5, at=1, owner="Mary", method="cash", cancelled=False),
+			change("airtel", kind="method", type="MOBILE", network="Airtel", number="1"),
+			sale("split", owner="Mary", payments=[{"method": "cash", "amount": 1000}, {"method": "airtel", "amount": 2000}]),
+		)  # fmt: skip
+		self.assertEqual(self.preview({}, method=["airtel"])["kept"], ["Airtel 1"])  # the split sale needs it
+		self.assertEqual(self.preview({}, expense="all")["what"], "1 petty cash expense")
+		self.assertIn("1 purchase", self.preview({}, stock="all")["what"])
+		deletion = self.delete({}, stock="all", expense="all")
+		gone = {r["id"] for r in self.sync()["records"] if r["doc"].get("deleted")}
+		self.assertTrue({"p1", "P-p1-0", "x1"} <= gone)
+		manage.put_back(deletion)
+		self.assertFalse([r for r in self.sync()["records"] if r["doc"].get("deleted")])
+
 	def test_shifts_and_taxes_can_be_deleted(self):
 		self.sync(0, change("t", kind="tax", name="VAT", rate=1600), change("s", kind="shift", owner="Adam"))
 		self.assertEqual(self.preview(shift="all")["what"], "1 shift")

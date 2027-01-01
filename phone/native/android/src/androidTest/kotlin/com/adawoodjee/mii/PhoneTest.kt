@@ -13,7 +13,9 @@ import com.google.zxing.MultiFormatWriter
 import java.io.File
 import mii.Android
 import mii.BarcodeReader
+import mii.Chat
 import mii.PHOTO_SIDE
+import mii.Parcel
 import mii.formatMoney
 import org.junit.Assert.*
 import org.junit.Rule
@@ -47,6 +49,23 @@ class AndroidTest {
         assertEquals("6001234567899", BarcodeReader().read(bright(::black, 480, 280), 480, 280))
         assertEquals("6001234567899", BarcodeReader().read(bright({ x, y -> black(y, x) }, 280, 480), 280, 480))
         assertNull(BarcodeReader().read(ByteArray(480 * 280), 480, 280))
+    }
+
+    @Test
+    fun aBillCarriesItsWordsAndStaysReadableAfterTheNext() {
+        val went = mutableListOf<Intent>()
+        val android = Android(object : ContextWrapper(context) {
+            override fun startActivity(intent: Intent) { went += intent }
+        })
+        for (n in 1..2) android.send(Parcel("bill-$n.pdf", "%PDF$n".toByteArray(), "Hello $n", "Bill $n", "mary@example.com"), Chat.EMAIL)
+        went.forEachIndexed { i, mail ->
+            assertEquals("Hello ${i + 1}", mail.getStringExtra(Intent.EXTRA_TEXT))
+            assertEquals("Bill ${i + 1}", mail.getStringExtra(Intent.EXTRA_SUBJECT))
+            assertArrayEquals(arrayOf("mary@example.com"), mail.getStringArrayExtra(Intent.EXTRA_EMAIL))
+            assertEquals("mailto", mail.selector!!.data!!.scheme)
+            assertEquals("%PDF${i + 1}", context.contentResolver.openInputStream(mail.clipData!!.getItemAt(0).uri)!!.use { it.readBytes().decodeToString() })
+        }
+        assertEquals(2, went.size)
     }
 
     @Test

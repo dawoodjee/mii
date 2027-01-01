@@ -12,22 +12,23 @@ import kotlin.math.hypot
 enum class Tab(val label: String) { Sell("Sell"), Items("Items"), Stock("Stock"), Report("Report"), More("More") }
 
 private val root get() = document.getElementById("app") as HTMLElement
-private val till = Till(Browser, object : Screen {
+internal val till = Till(Browser, object : Screen {
     override fun changed() = refresh()
     override fun cutOff(name: String) { render(); toast("No longer sharing $name. Sales stay here.") }
     override fun usersForgotten() { clearToast(); render() }
     override fun paidTwice(text: String) = toast(text, "OK")
+    override fun failed(text: String) = toast(text, "OK")
 })
-private val server get() = till.server
-private val shop get() = till.shop
-private val users get() = till.users
-private val user get() = till.user
-private val team get() = till.team
-private val rules get() = till.rules
-private val sync get() = till.sync
-private val sharer get() = till.sharer
-private var tab = Tab.Sell
-private var customerId = WALK_IN
+internal val server get() = till.server
+internal val shop get() = till.shop
+internal val users get() = till.users
+internal val user get() = till.user
+internal val team get() = till.team
+internal val rules get() = till.rules
+internal val sync get() = till.sync
+internal val sharer get() = till.sharer
+internal var tab = Tab.Sell
+internal var customerId = WALK_IN
 /** The category on the Sell page. Null is the Popular page. */
 private var group: String? = null
 private var asList = window.localStorage["list"] == "1"
@@ -104,22 +105,23 @@ fun openTill() = launch(::fatal) {
         if (offline.controller != null) offline.oncontrollerchange = { newVersion() }
     }
     till.open()
-    window.addEventListener("online", { if (team != null) sharer.soon(0) })
-    document.addEventListener("visibilitychange", { if (Browser.visible && team != null) sharer.soon(0) })
+    fun wake() { till.wake(); if (team != null) sharer.soon(0) }
+    window.addEventListener("online", { wake() })
+    document.addEventListener("visibilitychange", { if (Browser.visible) wake() })
     window.navigator.asDynamic().storage?.persist?.call(window.navigator.asDynamic().storage)
     if (updateReady && users.isNotEmpty()) return@launch window.location.reload() // it arrived while opening
     render()
     if (team != null) sharer.soon(0)
 }
 
-private fun stamp() = till.stamp()
+internal fun stamp() = till.stamp()
 
-private suspend fun save(next: Shop) = till.save(next)
+internal suspend fun save(next: Shop) = till.save(next)
 
-private fun note(what: String) = till.note(what)
+internal fun note(what: String) = till.note(what)
 
 /** Runs actions one after another, so quick taps never overwrite each other, and shows the result only once saved. */
-private fun act(block: suspend () -> Unit) =
+internal fun act(block: suspend () -> Unit) =
     launch({ e -> note("error"); toast(e.message ?: "That did not work") }) { Browser.inTurn(block) }
 
 private fun fatal(e: Throwable) {
@@ -143,7 +145,7 @@ private fun clearToast() {
     toast = null
 }
 
-private fun toast(text: String, action: String? = null, run: () -> Unit = {}) {
+internal fun toast(text: String, action: String? = null, run: () -> Unit = {}) {
     clearToast()
     toast = (document.createElement("div") as HTMLElement).apply {
         className = "toast"
@@ -176,7 +178,7 @@ private var lifted = 0
 private var scrolledAt = 0.0
 
 /** Shows what changed, here or on another phone, but never under a finger, during a scroll or behind a panel that is being filled in. */
-private fun refresh() {
+internal fun refresh() {
     stale = true
     if (user == null || pressing || document.querySelector(".sheet") != null) return
     val wait = if (own) 0.0 else 500 - (Date.now() - scrolledAt)
@@ -234,7 +236,7 @@ private fun lockNow() {
     if (updateReady) reload() else render()
 }
 
-private fun render() {
+internal fun render() {
     stale = false
     own = false
     if (customerId !in shop.customers) customerId = WALK_IN
@@ -267,12 +269,12 @@ private fun render() {
     if (rules.plan.ask) window.setTimeout({ askForPlan() }, 300) // whatever opens right after this comes first
 }
 
-private fun header(title: String, build: HTMLElement.() -> Unit = {}) = root.el("header") { el("h1", text = title); build() }
+internal fun header(title: String, build: HTMLElement.() -> Unit = {}) = root.el("header") { el("h1", text = title); build() }
 
-private fun page(name: String, build: HTMLElement.() -> Unit) = root.el("main", "page") { dataset["scroll"] = name; build() }
+internal fun page(name: String, build: HTMLElement.() -> Unit) = root.el("main", "page") { dataset["scroll"] = name; build() }
 
 /** A panel over the page. [build] gets a function that closes it. */
-private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit) {
+internal fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit) {
     document.querySelector(".sheet")?.remove()
     document.body!!.el("div", "sheet") {
         val shade = this
@@ -296,13 +298,31 @@ private fun sheet(title: String, build: HTMLElement.(close: () -> Unit) -> Unit)
     placeToast()
 }
 
-private fun Element.submit(text: String, action: suspend () -> Unit) =
+internal fun Element.submit(text: String, action: suspend () -> Unit) =
     el("button", "pill strong wide", text) { setAttribute("type", "submit"); onclick = { act(action) } }
 
+private const val ADMIN = "Can edit unpaid bills, buy stock, cancel expenses, and manage users."
+
 private fun editUser(who: User): Unit = sheet(who.name) { close ->
+    val me = who.id == user?.id
+    if (!me && !till.isAdmin) {
+        el("p", text = "Only an admin can change another user.")
+        submit("OK") { close() }
+        return@sheet
+    }
+    if (till.isAdmin) {
+        val admin = check("Admin", ADMIN, who.admin)
+        admin.onchange = {
+            launch({ e -> admin.checked = !admin.checked; toast(e.message ?: "That did not work") }) {
+                Browser.inTurn { till.setAdmin(who, admin.checked) }
+                render()
+                toast(if (admin.checked) "${who.name} is an admin" else "${who.name} is no longer an admin")
+            }
+        }
+    }
     val pin = newPin("New 4-digit PIN")
     submit("Save") { till.setPin(who, pin.value); close(); render(); toast("New PIN saved for ${who.name}") }
-    if (who.id != user?.id) button("Remove ${who.name}", "link wide") {
+    if (!me) button("Remove ${who.name}", "link wide") {
         sheet("Remove ${who.name}?") { done ->
             el("p", text = "Their sales stay.")
             submit("Remove") {
@@ -454,10 +474,8 @@ private fun sell() {
             button("", if (qty > 0) "tile on" else "tile") { if (Date.now() > quietUntil) tap(item.code, 1) }.apply {
                 if (item.image.isNotEmpty()) el("img") { setAttribute("src", item.image); setAttribute("alt", "") }
                 el("b", text = item.name)
-                el("span", "cost") {
-                    el("span", text = formatMoney(item.price))
-                    if (qty > 0) el("em", text = "$qty")
-                }
+                el("span", text = formatMoney(item.price))
+                if (qty > 0) el("em", text = "$qty")
                 if (!rules.stock || item.code in counted) el("small", text = left(balances.getValue(item.code)))
             }
         }
@@ -514,6 +532,7 @@ private fun sell() {
                 // After the taps before it are saved, so that the panel has the whole sale and nothing closes it again.
                 fun whole(then: (Sale) -> Unit) = act { shop.openSale(sale.customerId)?.let(then) }
                 button("Later", "pill wide") { whole(::later) }
+                button("Share", "pill wide", "Share this bill") { whole { shareBill(it) } }
                 button("Pay", "pill strong wide") { whole(::pay) }
             }
         }
@@ -610,67 +629,14 @@ private fun scannedOutside(code: String) {
     }
 }
 
-private fun Element.methodRow(m: PayMethod, action: () -> Unit) = button("", "item", action = action).apply {
+internal fun Element.methodRow(m: PayMethod, action: () -> Unit) = button("", "item", action = action).apply {
     el("span", "name") {
         el("b", text = if (m.type == PayType.CASH) m.type.label else m.network)
         if (m.type != PayType.CASH) el("small", text = listOf(m.title, m.number).filter { it.isNotEmpty() }.joinToString(" · "))
     }
 }
 
-/** Asks how it was paid. There is no default, so a sale is never recorded under the wrong method by accident. */
-private fun askMethod(
-    sale: Sale,
-    unpaid: (() -> Unit)?,
-    title: String = "How was ${formatMoney(sale.total)} paid?",
-    then: (PayMethod, change: Money) -> Unit,
-): Unit = sheet(title) { close ->
-    val cash = shop.activeMethods.any { it.type == PayType.CASH }
-    val received = if (cash) field("Cash received (optional)", mode = "decimal", hint = "To work out the change") else null
-    if (received != null) {
-        val change = el("p", "change") { setAttribute("role", "status"); hidden = true }
-        received.oninput = {
-            val back = parseMoney(received.value)?.minus(sale.total)
-            change.hidden = back == null
-            if (back != null) change.textContent = if (back < 0) "${formatMoney(-back)} short" else "Change ${formatMoney(back)}"
-            null
-        }
-    }
-    /** The change to give back, or null when the cash is not enough. */
-    fun changeFor(m: PayMethod): Money? {
-        if (m.type != PayType.CASH || received == null || received.value.isBlank()) return 0
-        val given = parseMoney(received.value)
-        if (given == null) toast("Enter the cash received, like 25.50") else if (given < sale.total) toast("${formatMoney(sale.total - given)} short")
-        return given?.minus(sale.total)?.takeIf { it >= 0 }
-    }
-    el("div", "list") {
-        for (m in shop.activeMethods) methodRow(m) { changeFor(m)?.let { close(); then(m, it) } }
-        if (unpaid != null) button("", "item") { close(); unpaid() }.el("span", "name") {
-            el("b", text = "Unpaid")
-            el("small", text = "Still owed")
-        }
-    }
-    button("Add payment method", "link wide") { editMethod(null) { askMethod(sale, unpaid, title, then) } }
-}
-
-private fun pay(sale: Sale) = askMethod(sale, { closeUnpaid(sale) }) { m, change -> finish(sale, m.id, change) }
-
-/** Someone has to owe it, so a walk-in needs a name first. */
-private fun closeUnpaid(sale: Sale) {
-    if (sale.customerId != WALK_IN) return finish(sale, UNPAID)
-    pickName("Who owes this?") { id -> act { save(shop.assign(sale.id, id)); shop.openSale(id)?.let { finish(it, UNPAID) } } }
-}
-
-private fun changeText(change: Money) = if (change > 0) ". Change ${formatMoney(change)}" else ""
-
-private fun settle(sale: Sale) = askMethod(sale, null) { m, change ->
-    act {
-        save(shop.settle(sale.id, m.id, Date.now().toLong(), user?.name ?: ""))
-        render()
-        toast("Paid ${formatMoney(sale.total)}, ${m.label}" + changeText(change), "Undo") { act { save(shop.unsettle(sale.id)); render() } }
-    }
-}
-
-private fun editMethod(method: PayMethod?, then: () -> Unit): Unit = sheet(if (method == null) "New payment method" else "Payment method") { close ->
+internal fun editMethod(method: PayMethod?, then: () -> Unit): Unit = sheet(if (method == null) "New payment method" else "Payment method") { close ->
     var type = method?.type ?: PayType.CASH
     val types = el("div", "pills wrap")
     val details = el("div", "stack")
@@ -734,22 +700,6 @@ private fun editTax(tax: Tax?): Unit = sheet(tax?.label ?: "New tax") { close ->
     if (tax == null) rate.focus()
 }
 
-private fun finish(shown: Sale, methodId: String, change: Money = 0) = act {
-    val current = till.pay(shown, methodId)
-    // Another phone may have added to the sale, or closed it, while the payment was being chosen.
-    if (current == null) {
-        render()
-        return@act toast("Another phone changed this sale. Check it.")
-    }
-    customerId = WALK_IN
-    render()
-    val what = if (methodId == UNPAID) "Unpaid: ${formatMoney(current.total)}, ${shop.customers.getValue(current.customerId).name}"
-    else "Paid ${formatMoney(current.total)}, ${shop.methods.getValue(methodId).label}" + changeText(change)
-    toast(what, "Undo") {
-        act { save(shop.reopen(current.id)); customerId = current.customerId; tab = Tab.Sell; render() }
-    }
-}
-
 /** Leaves the sale open. A walk-in needs a name first, or nobody could find the sale again. */
 private fun later(sale: Sale) {
     fun done(name: String) { customerId = WALK_IN; render(); toast("Kept open for $name") }
@@ -758,7 +708,7 @@ private fun later(sale: Sale) {
 }
 
 /** Asks for a customer: type a new name, or tap a suggestion. */
-private fun pickName(title: String, then: (String) -> Unit) = sheet(title) { close ->
+internal fun pickName(title: String, then: (String) -> Unit) = sheet(title) { close ->
     val name = field("Name")
     val found = el("div", "pills wrap")
     fun suggest() {
@@ -804,28 +754,30 @@ private fun items() {
     }
 }
 
-private fun priceText(m: Money) = formatMoney(m).removePrefix(moneySign)
+internal fun priceText(m: Money) = formatMoney(m).removePrefix(moneySign)
 
-private fun price(input: HTMLInputElement, what: String): Money =
+internal fun price(input: HTMLInputElement, what: String): Money =
     requireNotNull(parseMoney(input.value)) { "Enter the $what, like 25.50" }
 
 /** An order price is worth knowing, but nobody should have to look one up to count the stock. */
-private fun orderPrice(input: HTMLInputElement): Money = if (input.value.isBlank()) 0 else price(input, "order price")
+internal fun orderPrice(input: HTMLInputElement): Money = if (input.value.isBlank()) 0 else price(input, "order price")
 
-private fun count(text: String): Int =
+internal fun count(text: String): Int =
     requireNotNull(text.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter a whole number" }
 
-private fun editItem(item: Item?, scanned: String = ""): Unit = sheet(item?.name ?: "New item") { close ->
-    var image = item?.image ?: ""
+/** [like] is the item that a new one is a copy of. */
+private fun editItem(item: Item?, scanned: String = "", like: Item? = null): Unit = sheet(item?.name ?: "New item") { close ->
+    val from = item ?: like
+    var image = from?.image ?: ""
     val theirs = rules.items && item != null
     val theirTax = theirs && shop.activeTaxes.any { it.id.startsWith("E-") }
     if (theirs) el("p", "note", "Name, price, category, unit${if (theirTax) ", tax" else ""} and barcode come from ERPNext. Change them there.")
-    val name = field("Item name", item?.name ?: "", hint = "Coke 500ml, Chicken & Chips")
-    val price = field("Selling price", item?.let { priceText(it.price) } ?: "", "decimal")
+    val name = field("Item name", from?.name ?: "", hint = "Coke 500ml, Chicken & Chips")
+    val price = field("Selling price", from?.let { priceText(it.price) } ?: "", "decimal")
     // Next to each other, because an iPhone's Next arrow skipped Unit when the categories were between them.
     val both = el("div", "two")
-    val category = both.field("Category", item?.group ?: lastCategory, hint = "Drinks, Food")
-    val uom = both.field("Unit", item?.uom ?: "Nos")
+    val category = both.field("Category", from?.group ?: lastCategory, hint = "Drinks, Food")
+    val uom = both.field("Unit", from?.uom ?: "Nos")
     if (!theirs) el("div", "pills") {
         for (g in (shop.groups + listOf("Drinks", "Food")).distinct()) button(g) { category.value = g }
     }
@@ -839,7 +791,7 @@ private fun editItem(item: Item?, scanned: String = ""): Unit = sheet(item?.name
     // A scanner ends with Enter, which would save the item before it is finished.
     barcode.onkeydown = { if (it.key == "Enter") { it.preventDefault(); barcode.blur() } }
     if (!theirs) button("Scan the barcode") { scanOne { barcode.value = cleanBarcodes(barcode.value + " " + it) } }
-    var tax = item?.tax ?: ""
+    var tax = from?.tax ?: ""
     val taxes = shop.activeTaxes
     if (taxes.isNotEmpty()) {
         el("p", "note", "Tax")
@@ -856,7 +808,7 @@ private fun editItem(item: Item?, scanned: String = ""): Unit = sheet(item?.name
         }
         show()
     }
-    val code = field("Item code (same as the name)", item?.code ?: "")
+    val code = field("Item code (same as the name)", item?.code ?: from?.name ?: "")
     code.disabled = true
     if (item == null) name.oninput = { code.value = name.value.trim() }
     el("div", "field photo") {
@@ -879,14 +831,16 @@ private fun editItem(item: Item?, scanned: String = ""): Unit = sheet(item?.name
     submit("Save") { store(); close(); render() }
     if (item == null) button("Save and add another", "pill wide") { act { store(); render(); editItem(null) } }
     else button(if (item.disabled) "Show in menu" else "Hide from menu", "link wide") { act { store(!item.disabled); close(); render() } }
+    if (item != null && !rules.items) button("Duplicate", "link wide", "Make a new item like ${item.name}") { editItem(null, like = shop.copyOf(item)) }
     if (item == null) name.focus()
+    if (like != null) name.select() // only the name has to be another one
 }
 
 private fun left(balance: Int) = if (balance < 0) "$balance in stock" else "$balance left"
 
 private fun stock() {
     if (rules.stock) return erpStock()
-    header("Opening stock")
+    header("Opening stock") { if (till.isAdmin) button("Purchases") { purchases() } }
     page("stock") {
         if (shop.activeItems.isEmpty()) el("p", "empty", "Add items first, then count them here.")
         val lines = shop.stock().associateBy { it.item.code }
@@ -988,6 +942,7 @@ private fun report() {
             button("Close shift", "pill") { closeShift(mine) }
         }
         totals(report)
+        if (till.isAdmin && isNow) billsToSend()
         // The stock is what is left now, so an earlier period has none.
         val tabs = listOfNotNull("Summary", "Items", "Sales", if (isNow) "Stock" else null)
         val tab = reportTab.takeIf { it in tabs } ?: tabs.first()
@@ -1030,7 +985,7 @@ private fun Element.saleList(sold: Sold, earlier: List<Sale>, oneDay: Boolean) {
             }
         }
         if (!oneDay && people.any { it.second.all.size > FIRST_SALES }) button(if (allSales) "Show fewer" else "Show all ${sales(sold.all.size)}", "link more") { allSales = !allSales; render() }
-        el("p", "note", "Tap a sale to correct it, send a receipt or mark it paid.")
+        el("p", "note", "Tap a sale to correct it, send it or mark it paid.")
     }
     if (earlier.isNotEmpty()) {
         el("h2", text = "Owed from earlier days")
@@ -1044,10 +999,12 @@ private fun Element.saleList(sold: Sold, earlier: List<Sale>, oneDay: Boolean) {
 private fun Element.stockList() {
     el("table") {
         val counted = shop.counted
-        el("tr") { for (h in if (rules.stock) listOf("Item", "Left") else listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
-        for (line in shop.stock()) if (!rules.stock || line.item.code in counted) el("tr") {
+        val lines = shop.stock()
+        val bought = lines.any { it.bought != 0 }
+        el("tr") { for (h in if (rules.stock) listOf("Item", "Left") else if (bought) listOf("Item", "Opening", "Bought", "Sold", "Balance") else listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
+        for (line in lines) if (!rules.stock || line.item.code in counted) el("tr") {
             el("td", text = line.item.name)
-            for (n in if (rules.stock) listOf(line.balance) else listOf(line.opening, line.sold, line.balance)) el("td", text = "$n")
+            for (n in if (rules.stock) listOf(line.balance) else listOfNotNull(line.opening, line.bought.takeIf { bought }, line.sold, line.balance)) el("td", text = "$n")
         }
     }
     el("p", "note", if (rules.stock) "From ERPNext, less what was just sold." else "Sold since the last count, open sales included.")
@@ -1099,15 +1056,14 @@ private fun closeShift(shift: Shift) = sheet("Close shift") { close ->
         for (e in listOf(result, should)) e.hidden = counted == null
         first.hidden = counted != null
         if (counted != null) {
-            val expected = shop.expectedCash(shift)
-            result.textContent = differenceText(counted - expected)
-            should.textContent = "Started with ${formatMoney(shift.float)}, cash sales ${formatMoney(expected - shift.float)}, so ${formatMoney(expected)}."
+            result.textContent = differenceText(counted - shop.expectedCash(shift))
+            should.textContent = shop.expectedText(shift)
         }
         // The lines above can have grown.
         cash.asDynamic().scrollIntoView(js("({ block: 'start' })"))
         null
     }
-    val note = field("Note (optional)", hint = "K50 for charcoal")
+    val note = field("Note (optional)", hint = "Why it is more or less")
     submit("Close shift") {
         save(shop.closeShift(shift.id, price(cash, "cash you counted"), note.value, Date.now().toLong()))
         close()
@@ -1123,6 +1079,7 @@ private fun shiftDetails(s: Shift) = sheet(s.owner.ifEmpty { "Shift" }) { close 
     el("table") {
         amounts("Started with", s.float)
         for ((label, sum) in shop.paidByMethod(sold)) amounts(label, sum)
+        shop.cashOut(s).let { if (it > 0) amounts("Cash paid out", -it) }
         if (!s.isOpen) {
             amounts("Cash there should be", s.expected).className = "sum"
             amounts("Cash counted", s.counted).className = "sum"
@@ -1138,35 +1095,12 @@ private fun shiftDetails(s: Shift) = sheet(s.owner.ifEmpty { "Shift" }) { close 
 /** A sale with its amount under Paid or under Unpaid. */
 private fun Element.soldRow(s: Sale, time: String) = el("tr") {
     el("td") {
-        button("", "sale") { if (s.isUnpaid) settle(s) else saleDetails(s) }.apply {
+        button("", "sale") { saleDetails(s) }.apply {
             el("b", text = shop.customers[s.customerId]?.name ?: "")
             el("small", text = listOf(time, if (s.isUnpaid) "" else shop.methodLabel(s), s.lines.joinToString { "${it.qty} ${it.name}" }).filter { it.isNotEmpty() }.joinToString(" · "))
         }
     }
     for (here in listOf(!s.isUnpaid, s.isUnpaid)) el("td", text = if (here) formatMoney(s.total) else "")
-}
-
-private fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerId]?.name ?: "Sale") { close ->
-    val (date, time) = localDateTime(sale.paidAt!!)
-    el("p", "note", listOf("$date ${time.take(5)}", shop.methodLabel(sale), sale.owner).filter { it.isNotEmpty() }.joinToString(" · "))
-    el("div", "list") {
-        for (l in sale.lines) el("div", "item") {
-            el("span", "name", "${l.qty} × ${l.name}")
-            el("span", "amount", formatMoney(l.amount))
-        }
-    }
-    for ((tax, sum) in sale.taxes) if (!tax.included) el("div", "row") { el("span", text = tax.label); el("span", "amount", formatMoney(sum)) }
-    el("div", "row total") { el("span", text = "Total"); el("strong", text = formatMoney(sale.total)) }
-    for ((tax, sum) in sale.taxes) if (tax.included) el("p", "note", "${tax.label} in the total: ${formatMoney(sum)}")
-    button("Send receipt", "pill strong wide") {
-        act { note("receipt"); saveFile("receipt-$date-${time.take(5).replace(":", "h")}.pdf", "application/pdf", receipt(shop, sale, ::localDateTime)) }
-    }
-    button("Change payment method", "pill wide") {
-        askMethod(sale, null, "What should it be?") { m, _ -> act { save(shop.changeMethod(sale.id, m.id)); render(); toast("Changed to ${m.label}") } }
-    }
-    button("Open the sale again", "link wide") {
-        act { save(shop.reopen(sale.id)); close(); customerId = sale.customerId; tab = Tab.Sell; render() }
-    }
 }
 
 private fun more() {
@@ -1176,6 +1110,8 @@ private fun more() {
             el("span", text = "New version ready")
             button("Update now", "pill") { reload() }
         }
+        pettyCash()
+        receiptSettings()
         el("h2", text = "Payment methods")
         el("div", "list") {
             // Two phones that each had Cash before they shared keep both, because old sales point to them. One is enough to see.
@@ -1203,13 +1139,14 @@ private fun more() {
             el("p", "note", "Stays the same after your first sale.")
         }
         el("h2", text = "Users")
-        el("div", "list") { for (u in users) button("", "item") { editUser(u) }.apply { el("b", text = u.name) } }
-        el("p", "note", "Add a second user: only they can reset a forgotten PIN.")
-        button("Add user") {
+        el("div", "list") { for (u in users) button("", "item") { editUser(u) }.apply { el("b", "name", u.name); if (u.admin) el("span", "note", "Admin") } }
+        el("p", "note", "Have two admins: only an admin can reset a forgotten PIN.")
+        if (till.isAdmin) button("Add user") {
             sheet("New user") { close ->
                 val name = field("Name")
+                val admin = check("Admin", ADMIN, false)
                 val pin = newPin("4-digit PIN")
-                submit("Save") { till.addUser(name.value, pin.value); close(); render() }
+                submit("Save") { till.addUser(name.value, pin.value, admin.checked); close(); render() }
                 name.focus()
             }
         }
@@ -1576,16 +1513,17 @@ private var sentLinks: List<List<String>>
     get() = (window.localStorage["mii-links"] ?: "").lines().map { it.split(" ") }.filter { it.size == 3 && Date.now() - it[2].toDouble() < REPORT_DAYS * 86_400_000.0 }
     set(links) = window.localStorage.setItem("mii-links", links.joinToString("\n") { it.joinToString(" ") })
 
+internal fun Element.choice(title: String, about: String, action: suspend () -> Unit) = button("", "item") { act(action) }.apply {
+    el("span", "name") { el("b", text = title); el("small", text = about) }
+    el("span", "go", "›")
+}
+
 /** Shares what the page shows. All but the link works without internet. On a phone it opens the share sheet, where WhatsApp is one of the choices. */
 private fun shareReport(span: Span): Unit = sheet("Share report") { close ->
     val now = stamp()
     val report = shop.summary(span, team?.shop ?: "", now, ::localDateTime)
     el("p", "note", span.title)
     val link = check("Add a link to the full report", "Opens without Mii for $REPORT_DAYS days, for anyone who has it. The link shows no customers.", window.localStorage["mii-link"] != "0")
-    fun Element.choice(title: String, about: String, action: suspend () -> Unit) = button("", "item") { act(action) }.apply {
-        el("span", "name") { el("b", text = title); el("small", text = about) }
-        el("span", "go", "›")
-    }
     el("div", "list") {
         choice("WhatsApp message", "Totals, who owes and top items") {
             window.localStorage["mii-link"] = if (link.checked) "1" else "0"

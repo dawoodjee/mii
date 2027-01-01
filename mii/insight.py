@@ -106,7 +106,7 @@ def selling(shops, every):
 		at = datetime.fromtimestamp(sale["closedAt"] / 1000, zone)
 		hours[at.hour] += 1
 		days[at.weekday()] += 1
-		paid["Unpaid" if sale["method"] == UNPAID else types.get((shop.name, sale["method"]), "Cash")] += 1
+		paid["Unpaid" if sale["method"] == UNPAID else "Several ways" if sale.get("payments") else types.get((shop.name, sale["method"]), "Cash")] += 1
 		if sale.get("settledAt"):
 			waited.append((sale["settledAt"] - sale["closedAt"]) / DAY)
 		if shop.currency != currency:

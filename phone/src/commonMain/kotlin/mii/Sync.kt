@@ -69,7 +69,7 @@ private fun Any?.text() = this as? String ?: ""
 private fun Any?.long() = (this as Number).toLong()
 private fun Any?.int() = (this as Number).toInt()
 
-private fun Customer.doc(): Doc = mapOf("name" to name)
+private fun Customer.doc(): Doc = mapOf("name" to name, "phone" to phone, "email" to email)
 private fun Item.doc(): Doc = mapOf("name" to name, "group" to group, "uom" to uom, "price" to price, "image" to image, "disabled" to disabled, "tax" to tax, "barcode" to barcode)
 private fun Tax.doc(): Doc = mapOf("name" to name, "rate" to rate, "included" to included, "usual" to usual, "disabled" to disabled)
 private fun Shift.doc(): Doc = mapOf(
@@ -79,14 +79,24 @@ private fun PayMethod.doc(): Doc = mapOf("type" to type.name, "network" to netwo
 private fun Opening.doc(): Doc =
     mapOf("code" to code, "qty" to qty, "orderPrice" to orderPrice, "sellingPrice" to sellingPrice, "at" to at, "owner" to owner)
 private fun Move.doc(): Doc = mapOf("code" to code, "qty" to qty, "at" to at)
+private fun Purchase.doc(): Doc = mapOf(
+    "supplier" to supplier, "reference" to reference, "at" to at, "owner" to owner, "method" to methodId, "cancelled" to cancelled,
+    "lines" to lines.map { mapOf("code" to it.code, "name" to it.name, "uom" to it.uom, "qty" to it.qty, "cost" to it.cost) },
+)
+private fun Expense.doc(): Doc =
+    mapOf("category" to category, "note" to note, "amount" to amount, "at" to at, "owner" to owner, "method" to methodId, "cancelled" to cancelled)
 /** Only a line with tax says so: ERPNext's invoice of a sale is made again when the lines look different. */
 private fun Line.doc(): Doc = mapOf("code" to code, "name" to name, "uom" to uom, "rate" to rate, "qty" to qty) +
     if (tax == null) emptyMap() else mapOf("tax" to mapOf("name" to tax.name, "rate" to tax.rate, "included" to tax.included))
 
-/** [Sale.taxes] added up is "tax", also when it is 0. The server knows by it that the phone's version of Mii has taxes. */
+/**
+ * [Sale.taxes] added up is "tax", also when it is 0. The server knows by it that the phone's version of Mii has taxes, and
+ * by "payments", also when there are none, that it knows sales that were paid in several ways.
+ */
 private fun Sale.doc(): Doc = mapOf(
     "customer" to customerId, "openedAt" to openedAt, "owner" to owner, "closedAt" to closedAt, "method" to methodId,
     "settledAt" to settledAt, "lines" to lines.map { it.doc() }, "cashier" to cashier, "tax" to taxes.sumOf { it.second }, "total" to total,
+    "payments" to payments.map { mapOf("method" to it.methodId, "amount" to it.amount) },
 )
 
 private fun saleFrom(id: String, d: Doc) = Sale(
@@ -97,6 +107,7 @@ private fun saleFrom(id: String, d: Doc) = Sale(
         Line(l["code"].text(), l["name"].text(), l["uom"].text(), l["rate"].long(), l["qty"].int(), tax)
     },
     d["openedAt"].long(), d["owner"].text(), d["closedAt"]?.long(), d["method"] as String?, d["settledAt"]?.long(), d["cashier"].text(),
+    (d["payments"] as List<*>?).orEmpty().map { val p = it as Map<*, *>; Payment(p["method"].text(), p["amount"].long()) },
 )
 
 /** The record under [key], or null if this phone does not have it. */
@@ -109,6 +120,8 @@ fun Shop.doc(key: Key): Doc? = when (key.kind) {
     "method" -> methods[key.id]?.doc()
     "tax" -> taxes[key.id]?.doc()
     "shift" -> shifts[key.id]?.doc()
+    "purchase" -> purchases[key.id]?.doc()
+    "expense" -> expenses[key.id]?.doc()
     else -> null
 }
 
@@ -126,18 +139,20 @@ fun Shop.put(records: List<Pair<Key, Doc>>): Shop {
     val methods = methods.toMutableMap()
     val taxes = taxes.toMutableMap()
     val shifts = shifts.toMutableMap()
+    val purchases = purchases.toMutableMap()
+    val expenses = expenses.toMutableMap()
     for ((key, d) in records) {
         val id = key.id
         if (d.isDeleted) {
             when (key.kind) {
                 "customer" -> customers; "item" -> items; "sale" -> sales; "opening" -> openings; "move" -> moves; "method" -> methods
-                "tax" -> taxes; "shift" -> shifts
+                "tax" -> taxes; "shift" -> shifts; "purchase" -> purchases; "expense" -> expenses
                 else -> continue
             }.remove(id)
             continue
         }
         when (key.kind) {
-            "customer" -> customers[id] = Customer(id, d["name"].text(), customers[id]?.lastUsed ?: 0)
+            "customer" -> customers[id] = Customer(id, d["name"].text(), customers[id]?.lastUsed ?: 0, d["phone"].text(), d["email"].text())
             "item" -> items[id] =
                 Item(id, d["name"].text(), d["group"].text(), d["uom"].text(), d["price"].long(), d["image"].text(), d["disabled"] == true, d["tax"].text(), d["barcode"].text())
             "sale" -> saleFrom(id, d).let { if (it.lines.isEmpty()) sales.remove(id) else sales[id] = it }
@@ -150,9 +165,16 @@ fun Shop.put(records: List<Pair<Key, Doc>>): Shop {
             "shift" -> shifts[id] = Shift(
                 id, d["owner"].text(), d["openedAt"].long(), d["float"].long(), d["closedAt"]?.long(), d["expected"].long(), d["counted"].long(), d["note"].text(),
             )
+            "purchase" -> purchases[id] = Purchase(
+                id, d["supplier"].text(), d["reference"].text(),
+                (d["lines"] as List<*>).map { val l = it as Map<*, *>; PurchaseLine(l["code"].text(), l["name"].text(), l["uom"].text(), l["qty"].int(), l["cost"].long()) },
+                d["at"].long(), d["owner"].text(), d["method"].text(), d["cancelled"] == true,
+            )
+            "expense" -> expenses[id] =
+                Expense(id, d["category"].text(), d["note"].text(), d["amount"].long(), d["at"].long(), d["owner"].text(), d["method"].text(), d["cancelled"] == true)
         }
     }
-    return Shop(customers, items, sales, openings, moves, methods, taxes, shifts)
+    return Shop(customers, items, sales, openings, moves, methods, taxes, shifts, purchases, expenses)
 }
 
 /** The records that differ between two states of the shop, with how each was before. */
@@ -174,6 +196,8 @@ fun changedRecords(old: Shop, new: Shop): List<Pending> = buildList {
     compare("shift", old.shifts, new.shifts) { it.doc() }
     compare("opening", old.openings, new.openings) { it.doc() }
     compare("sale", old.sales, new.sales) { it.doc() }
+    compare("purchase", old.purchases, new.purchases) { it.doc() }
+    compare("expense", old.expenses, new.expenses) { it.doc() }
     compare("move", old.moves, new.moves) { it.doc() }
 }
 
@@ -220,7 +244,7 @@ private fun receive(shop: Shop, pending: Map<Key, Pending>, incoming: List<Remot
             "sale" -> base != null && !same(key, local, base) // sold or paid on this phone since: real money, so it comes back
             "customer" -> next.sales.values.any { it.customerId == key.id }
             "item" -> next.sales.values.any { sale -> sale.lines.any { it.code == key.id } }
-            "method" -> next.sales.values.any { it.methodId == key.id }
+            "method" -> next.sales.values.any { sale -> sale.methodId == key.id || sale.payments.any { it.methodId == key.id } }
             else -> false
         }
         if (stays) left[key] = Pending(key, remote.doc)
@@ -275,11 +299,12 @@ private fun difference(from: List<Line>, to: List<Line>): Map<LineKey, Int> {
 }
 
 /**
- * Joins two versions of one sale. While it is open, what each phone added or took off counts. Once a phone has closed it,
- * those lines are what the customer paid for and stay as they are; anything the other phone added becomes a sale of its own.
+ * Joins two versions of one sale. While it is open, what each phone added or took off counts, and also on a bill that is owed
+ * and that an admin changed on each. Once a phone has closed or settled it, those lines are what the customer paid for and
+ * stay as they are; anything the other phone added becomes a sale of its own.
  */
 private fun joinSale(id: String, base: Sale?, local: Sale, remote: Sale, newId: () -> String): Joined {
-    fun state(s: Sale) = Triple(s.closedAt, s.methodId, s.settledAt)
+    fun state(s: Sale) = listOf(s.closedAt, s.methodId, s.settledAt, s.payments)
     if (base == null) return joinUnrelated(local, remote)
     val start = base
     val localChangedState = state(local) != state(start)
@@ -292,7 +317,7 @@ private fun joinSale(id: String, base: Sale?, local: Sale, remote: Sale, newId: 
     val extra = mutableListOf<Pair<Key, Doc>>()
     val lines: List<Line>
     val leftOver: Map<LineKey, Int>
-    if (winner.isOpen) {
+    if (winner.isOpen || (winner.isUnpaid && !localChangedState && !remoteChangedState)) {
         val sum = quantities(winner.lines).toMutableMap()
         for ((line, qty) in change) sum[line] = (sum[line] ?: 0) + qty
         lines = sum.filterValues { it > 0 }.map { (line, qty) -> names.getValue(line).copy(qty = qty) }

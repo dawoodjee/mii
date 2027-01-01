@@ -210,6 +210,218 @@ class TillTest {
         for (bad in listOf("", "{}", "[1]", """{"tables":{"item":[[1]]}}""")) assertFailsWith<IllegalArgumentException> { b.till.readBackup(bad) }
     }
 
+    /** Mary, who can be reached, and a bill that she still owes. */
+    private fun TestPhone.owed(): Sale {
+        val mary = customer("Mary")
+        now { till.save(till.shop.saveContact(mary, "0977123456", "mary@example.com")) }
+        tap(mary)
+        now { till.pay(open(mary)!!, UNPAID) }
+        return till.shop.unpaidSales.last()
+    }
+
+    @Test fun a_split_payment_reaches_the_other_phone_and_survives_a_restart() {
+        val (a, b) = shared()
+        now { a.till.save(a.till.shop.saveMethod(PayMethod("m", PayType.MOBILE, "Airtel", "", "0977"))) }
+        a.tap()
+        val parts = listOf(Payment("cash", 500), Payment("m", 1000))
+        assertNotNull(now { a.till.pay(a.open()!!, parts) })
+        sync(a, b)
+        b.restart()
+        assertEquals(parts, b.till.shop.sales.values.single().parts)
+        assertEquals(a.till.shop.sales, b.till.shop.sales)
+    }
+
+    @Test fun only_an_admin_changes_bills_buys_and_decides() {
+        val p = phone()
+        p.menu()
+        val bill = p.owed()
+        val john = now { p.till.addUser("John", "1111") }
+        assertEquals(listOf("Mary" to true, "John" to false), p.till.users.map { it.name to it.admin })
+        now { p.till.spend("Food", "", 500, "cash") }
+        now { p.till.buy("", "", listOf(PurchaseLine("Coke", "Coke", "Nos", 2, 100)), "cash") }
+        now { p.till.signIn(john, "1111") }
+        val lines = bill.lines.map { it.copy(qty = 5) }
+        val before = p.till.shop
+        val mary = p.till.users.first()
+        for (act in listOf<suspend () -> Any?>(
+            { p.till.editBill(bill, lines) }, { p.till.buy("", "", listOf(PurchaseLine("Coke", "Coke", "Nos", 1, 1)), "cash") }, { p.till.cancelPurchase(before.purchases.keys.single()) },
+            { p.till.cancelExpense(before.expenses.keys.single()) }, { p.till.setReceipts(Receipts(true)) }, { p.till.addUser("Eve", "2222") }, { p.till.setPin(mary, "0000") },
+            { p.till.removeUser(mary) }, { p.till.setAdmin(john, true) },
+        )) assertEquals("Only an admin can do this", assertFailsWith<IllegalArgumentException> { now { act() } }.message)
+        assertEquals(before, p.till.shop)
+        // What everyone at the till does.
+        now { p.till.spend("Transport", "", 500, "cash") }
+        now { p.till.setPin(john, "3333") }
+        assertTrue(now { p.till.settle(bill, listOf(Payment("cash", bill.total))) })
+        p.restart()
+        assertEquals(listOf(true, false), p.till.users.map { it.admin })
+        now { p.till.signIn(p.till.users.first(), "1234") }
+        for (act in listOf<suspend () -> Any?>({ p.till.removeUser(mary) }, { p.till.setAdmin(mary, false) })) assertFailsWith<IllegalArgumentException> { now { act() } }
+        now { p.till.setAdmin(john, true); p.till.setAdmin(mary, false) }
+        assertFalse(p.till.isAdmin)
+    }
+
+    @Test fun who_used_the_phone_before_this_version_stays_an_admin() {
+        val p = TestPhone(folder.resolve("old.db"), world)
+        now {
+            p.sql(migrate(0).filter { s -> MIGRATIONS.last().none { it == s.text } && "user_version" !in s.text } + Sql("schema", "PRAGMA user_version = ${MIGRATIONS.size - 1}"))
+            p.sql(listOf(Sql("user", "INSERT INTO user VALUES ('u', 'Old', 'u', 'x')"), Sql("customer", "INSERT INTO customer VALUES ('m', 'Mary', 5), ('walk-in', 'Walk-in', 0)")))
+            p.till.open()
+        }
+        assertEquals(User("u", "Old", "u", "x", true), p.till.users.single())
+        assertEquals(Customer("m", "Mary", 5), p.till.shop.customers["m"])
+        assertFalse(p.till.receipts.retail)
+    }
+
+    @Test fun a_bill_that_two_phones_change_has_both_changes() {
+        val (a, b) = shared()
+        val bill = a.owed()
+        now { b.till.addFirstUser("Jane", "1111") }
+        now { a.till.save(a.till.shop.saveItem(Item("", "Pie", "Food", "Nos", 1000))) }
+        sync(a, b)
+        val pie = Line("Pie", "Pie", "Nos", 1000, 1)
+        assertTrue(now { a.till.editBill(bill, bill.lines + pie) })
+        assertTrue(now { b.till.editBill(b.till.shop.sales.getValue(bill.id), bill.lines.map { it.copy(qty = 3) }) })
+        sync(a, b)
+        sync(a, b)
+        assertEquals(a.till.shop.sales, b.till.shop.sales)
+        assertEquals(mapOf("Coke" to 3, "Pie" to 1), a.till.shop.sales.getValue(bill.id).lines.associate { it.code to it.qty })
+        assertEquals(a.till.shop.stock().map { it.balance }, b.till.shop.stock().map { it.balance })
+        assertFalse(now { a.till.editBill(bill, bill.lines) }, "It is not what this person was looking at any more")
+    }
+
+    @Test fun a_live_link_follows_its_bill_and_nobody_elses() {
+        val p = phone()
+        p.menu()
+        val mary = p.customer("Mary")
+        p.tap(mary)
+        val link = now { p.till.liveLink(p.open(mary)!!) }!!
+        assertTrue(Regex("/b/[^#]+#.+").matches(link.path))
+        fun shown() = billFrom(p.fromJson(world.reports.getValue(link.id).substringAfter("|")))
+        assertEquals(1500, shown().total)
+        p.run()
+        val made = world.changes
+        p.tap(mary)
+        p.run()
+        assertEquals(3000, shown().total)
+        assertEquals(made + 1, world.changes)
+        assertEquals(link.id, now { p.till.liveLink(p.open(mary)!!) }!!.id, "The link that the customer has stays the same")
+        // Offline it waits, also when the app was closed meanwhile.
+        p.online = false
+        p.tap(mary)
+        p.wait(2_000)
+        assertEquals(3000, shown().total)
+        p.restart()
+        p.online = true
+        p.till.wake()
+        p.run()
+        assertEquals(4500, shown().total)
+        p.pay(p.open(mary)!!)
+        p.run()
+        assertEquals(BillState.PAID, shown().state)
+        val sale = p.till.shop.sales.values.single()
+        now { p.till.stopLink(p.till.linkOf(sale)!!) }
+        assertTrue(world.reports.isEmpty())
+        assertNull(p.till.linkOf(sale))
+        p.restart()
+        assertTrue(p.till.links.isEmpty())
+    }
+
+    @Test fun a_link_stops_when_its_bill_goes_to_somebody_else() {
+        val p = phone()
+        p.menu()
+        val (mary, john) = listOf(p.customer("Mary"), p.customer("John"))
+        p.tap()
+        val walkIn = now { p.till.liveLink(p.open()!!) }!!
+        now { p.till.save(p.till.shop.assign(walkIn.saleId, mary)) }
+        p.run()
+        assertTrue(walkIn.id in world.reports, "The walk-in only got a name")
+        assertEquals(mary, p.till.links.getValue(walkIn.saleId).customerId)
+        now { p.till.save(p.till.shop.assign(walkIn.saleId, john)) }
+        assertNull(p.till.linkOf(p.open(john)!!))
+        p.run()
+        assertTrue(world.reports.isEmpty())
+        // A link that the server dropped is forgotten, and the next one is new.
+        val next = now { p.till.liveLink(p.open(john)!!) }!!
+        world.reports.clear()
+        p.tap(john)
+        p.run()
+        assertTrue(p.till.links.isEmpty())
+        assertNotEquals(next.secret, now { p.till.liveLink(p.open(john)!!) }!!.secret)
+    }
+
+    @Test fun a_receipt_goes_out_once_after_the_time_to_undo() {
+        val (a, _) = shared()
+        val bill = a.owed()
+        now { a.till.settle(bill, listOf(Payment("cash", bill.total))) }
+        a.online = false
+        now { a.till.mailReceipt(a.till.shop.sales.getValue(bill.id)) }
+        a.wait(11_000)
+        assertTrue(world.emails.isEmpty())
+        a.restart()
+        a.online = true
+        a.till.sharer.soon(0)
+        a.run()
+        // The answer is lost, so the phone asks again.
+        a.during = { error("The connection broke") }
+        a.till.wake()
+        a.run()
+        assertEquals(1, a.till.mails.size)
+        a.wait(60_000)
+        assertTrue(a.till.mails.isEmpty())
+        val mail = world.emails.values.single()
+        assertEquals(bill.customerId to listOf(bill.id), mail["customer"] to mail["sales"])
+        assertTrue(java.util.Base64.getDecoder().decode(mail["pdf"] as String).decodeToString().startsWith("%PDF-"))
+    }
+
+    @Test fun an_undone_payment_sends_no_receipt_and_a_refusal_is_told() {
+        val (a, _) = shared()
+        val bill = a.owed()
+        fun pay() = now { a.till.settle(a.till.shop.sales.getValue(bill.id), listOf(Payment("cash", bill.total))); a.till.mailReceipt(a.till.shop.sales.getValue(bill.id)) }
+        pay()
+        now { a.till.save(a.till.shop.unsettle(bill.id)) }
+        a.wait(11_000)
+        assertTrue(a.till.mails.isEmpty())
+        pay()
+        a.till.sharer.soon(0)
+        a.run()
+        world.refuseEmail = mapOf("message" to "This customer has no e-mail address.")
+        a.wait(11_000)
+        assertEquals("No receipt went to Mary. This customer has no e-mail address.", a.said.last())
+        assertTrue(a.till.mails.isEmpty() && world.emails.isEmpty())
+    }
+
+    @Test fun each_customer_hears_what_became_of_their_email() {
+        val (a, _) = shared()
+        val letters = (1..23).map { Letter("k$it", "c$it", listOf("s$it"), "", "%PDF-".encodeToByteArray()) }
+        assertEquals(23, now { a.till.email(letters) }.count { it.sent })
+        assertEquals(23, now { a.till.email(letters) }.count { it.sent })
+        assertEquals(23, world.emails.size)
+        a.online = false
+        assertTrue(now { a.till.email(letters) }.all { !it.sent && it.wait })
+        a.online = true
+        world.mayEmail = false
+        assertTrue(now { a.till.email(letters.take(1)) }.all { !it.sent && !it.wait && it.problem.startsWith("This server") })
+    }
+
+    @Test fun receipt_settings_and_links_stay_on_this_phone() {
+        val a = phone("Android")
+        a.menu()
+        now { a.till.setReceipts(Receipts(true, print = false)) }
+        a.tap()
+        now { a.till.liveLink(a.open()!!) }
+        now { a.till.startSharing("Test shop", "Till") }
+        a.restart()
+        assertEquals(Receipts(true, print = false), a.till.receipts)
+        assertEquals(1, a.till.links.size)
+        assertTrue(a.till.rules.let { a.till.sharer.soon(0); a.run(); a.till.rules.email })
+        val backup = now { a.till.backup() }
+        assertFalse(a.till.links.values.single().secret in backup)
+        now { a.till.leaveTeam() }
+        assertFalse(a.till.rules.email)
+        assertEquals(Receipts(true, print = false), a.till.receipts)
+    }
+
     private fun TestPhone.customer(name: String): String = now { till.stamp().also { till.save(till.shop.addCustomer(name, it)) }.id }
 
     /** Lets the phones exchange with the server in turn, until each has had the other's news. */

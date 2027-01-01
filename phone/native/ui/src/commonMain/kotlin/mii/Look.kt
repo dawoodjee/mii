@@ -10,8 +10,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -107,7 +109,7 @@ fun Field(
     label: String, value: TextFieldState, modifier: Modifier = Modifier, hint: String = "",
     keyboard: KeyboardType = KeyboardType.Text, last: Boolean = false, focus: Boolean = false,
     /** Typing replaces what is there. */
-    replace: Boolean = false, enabled: Boolean = true,
+    replace: Boolean = false, enabled: Boolean = true, most: Int? = null,
 ) = Column(modifier, Arrangement.spacedBy(4.dp)) {
     Note(label, Modifier.clearAndSetSemantics {})
     val here = remember { FocusRequester() }
@@ -116,7 +118,7 @@ fun Field(
     if (replace) LaunchedEffect(focused) { if (focused) { withFrameNanos {}; value.edit { selectAll() } } }
     BasicTextField(
         value, Modifier.fillMaxWidth().focusRequester(here).semantics { contentDescription = label },
-        enabled = enabled, interactionSource = touch, textStyle = TextStyle(if (enabled) Moss.ink else Moss.quiet, 16.sp), lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(Moss.strong),
+        enabled = enabled, inputTransformation = most?.let { InputTransformation.maxLength(it) }, interactionSource = touch, textStyle = TextStyle(if (enabled) Moss.ink else Moss.quiet, 16.sp), lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(Moss.strong),
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = if (last) ImeAction.Done else ImeAction.Next),
         decorator = { input ->
             Box(

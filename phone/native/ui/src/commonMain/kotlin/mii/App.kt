@@ -35,6 +35,10 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
         private set
     var rules by mutableStateOf(Rules())
         private set
+    val isAdmin: Boolean get() = user?.admin == true
+    /** What happens by itself after a payment on this phone. */
+    var receipts by mutableStateOf(Receipts())
+        private set
     /** Why sharing does not work at the moment. */
     var problem by mutableStateOf<String?>(null)
         private set
@@ -70,6 +74,11 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
     /** Whether a report was last sent with a link. */
     var withLink by mutableStateOf(true)
         private set
+    /** Whether a bill was last sent with a link. */
+    internal var withBillLink = true
+        private set
+    /** What the person wrote last with a bill, until the app is closed, so that it need not be typed for each one. */
+    internal val written = mutableMapOf<BillState, String>()
     var customerId by mutableStateOf(WALK_IN)
         private set
     /** The category that is shown, or null for the most popular items. */
@@ -103,6 +112,7 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
                 expected = phone.recall("user")
                 lastBackup = phone.recall("backup")?.toLongOrNull() ?: 0
                 withLink = phone.recall("link") != "0"
+                withBillLink = phone.recall("bill link") != "0"
                 sentLinks = phone.recall("links").orEmpty().lines().map { it.split(" ") }.filter { it.size == 3 }.map { (id, stop, at) -> SentLink(id, stop, at.toLong()) }
                 till.sharer.onStatus = ::refresh
                 refresh()
@@ -128,6 +138,7 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
         user = till.user
         team = till.team
         rules = till.rules
+        receipts = till.receipts
         problem = till.sharer.problem
         waiting = if (till.team == null) 0 else waiting(till.shop, till.sync).size
         sharedAt = till.sharer.lastDone
@@ -149,12 +160,16 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
         refresh()
     }
 
+    /** Starts something that waits for the server, without holding up the taps that come after it. */
+    internal fun go(block: suspend () -> Unit) = phone.start({ till.note("error"); say(it.message ?: "That did not work") }, block)
+
     internal suspend fun save(next: Shop) = till.save(next)
 
     override fun changed() = refresh()
     override fun cutOff(name: String) { refresh(); say("No longer sharing $name. Sales stay here.") }
     override fun usersForgotten() { lockScreens(); refresh() }
     override fun paidTwice(text: String) = say(text, "OK")
+    override fun failed(text: String) = say(text, "OK")
 
     // What is on top of the page
 
@@ -162,7 +177,13 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
         val new = Toast(text, action, run)
         toast = new
         toastTimer?.cancel()
-        toastTimer = scope.launch { delay(if (action != null) 8_000 else 3_500); if (toast === new) toast = null }
+        val time = if (action != null) 8_000L else 3_500L
+        toastTimer = scope.launch {
+            delay(time)
+            // A print window or WhatsApp lay over it, and Undo is still worth a look.
+            if (!phone.visible) { while (!phone.visible) delay(500); delay(time) }
+            if (toast === new) toast = null
+        }
     }
 
     fun clearToast() { toast = null }
@@ -181,6 +202,7 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
         phone.visible = true
         today = startOfDay(phone.now())
         if (user != null && leftAt > 0 && phone.now() - leftAt > AWAY) lock()
+        if (open) till.wake()
         if (open && till.team != null) till.sharer.soon(0)
     }
 
@@ -252,6 +274,8 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
 
     internal suspend fun wantLink(yes: Boolean) { withLink = yes; phone.remember("link", if (yes) "1" else "0") }
 
+    internal suspend fun wantBillLink(yes: Boolean) { withBillLink = yes; phone.remember("bill link", if (yes) "1" else "0") }
+
     internal suspend fun stopLinks() {
         for (one in workingLinks) { till.server.stopReport(one.id, one.stop); keepLinks(sentLinks - one) }
     }
@@ -300,39 +324,22 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
     /** After the taps before it are saved, so that the panel has the whole sale. */
     private fun whole(customer: String, then: (Sale) -> Unit) = act { till.shop.openSale(customer)?.let(then) }
 
-    fun pay(customer: String) = whole(customer, ::askPayment)
+    fun pay(customer: String) = whole(customer) { askPayment(it) }
 
-    private fun askPayment(sale: Sale): Unit = askMethod(sale, { closeUnpaid(sale) }) { m, change -> finish(sale, m.id, change) }
-
-    /** Asks how it was paid. There is no default, so a sale is never recorded under the wrong method by accident. */
-    internal fun askMethod(sale: Sale, unpaid: (() -> Unit)?, title: String = "How was ${formatMoney(sale.total)} paid?", then: (PayMethod, Money) -> Unit): Unit = show(title) { close ->
-        MethodChoice(this@App, sale, unpaid?.let { { close(); it() } }, { editMethod(null) { askMethod(sale, unpaid, title, then) } }) { m, change -> close(); then(m, change) }
-    }
-
-    /** Someone has to owe it, so a walk-in needs a name first. */
-    private fun closeUnpaid(sale: Sale) {
-        if (sale.customerId != WALK_IN) { finish(sale, UNPAID); return }
-        pickName("Who owes this?") { id -> act { save(till.shop.assign(sale.id, id)); till.shop.openSale(id)?.let { finish(it, UNPAID) } } }
-    }
-
-    private fun finish(shown: Sale, methodId: String, change: Money = 0) = act {
-        val paid = till.pay(shown, methodId)
-        // Another phone may have added to the sale, or closed it, while the payment was being chosen.
-        if (paid == null) {
-            say("Another phone changed this sale. Check it.")
-            return@act
-        }
-        customerId = WALK_IN
-        val shop = till.shop
-        val what = if (methodId == UNPAID) "Unpaid: ${formatMoney(paid.total)}, ${shop.customers.getValue(paid.customerId).name}"
-        else "Paid ${formatMoney(paid.total)}, ${shop.methods.getValue(methodId).label}" + changeText(change)
-        say(what, "Undo") { sellAgain(paid) }
-    }
+    fun share(customer: String) = whole(customer) { shareBill(it) }
 
     internal fun changeText(change: Money) = if (change > 0) ". Change ${formatMoney(change)}" else ""
 
+    /** Shows the page again after the sale was closed, unless someone else is being served already. */
+    internal fun closed(sale: Sale) { if (customerId == sale.customerId) customerId = WALK_IN }
+
     /** Takes a closed sale back to the till. */
-    internal fun sellAgain(sale: Sale) = act { save(till.shop.reopen(sale.id)); customerId = sale.customerId; tab = Tab.Sell }
+    internal fun sellAgain(sale: Sale) = act {
+        sheet = null // a receipt for it must not go out any more
+        save(till.shop.reopen(sale.id))
+        customerId = sale.customerId
+        tab = Tab.Sell
+    }
 
     /** Leaves the sale open. A walk-in needs a name first, or nobody could find the sale again. */
     fun later(customer: String) = whole(customer) { sale ->
@@ -344,7 +351,7 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
     fun newCustomer() = pickName("New customer") { customerId = it }
 
     /** Asks for a customer: type a new name, or tap a suggestion. */
-    private fun pickName(title: String, then: (String) -> Unit) = show(title) { close ->
+    internal fun pickName(title: String, then: (String) -> Unit) = show(title) { close ->
         NameChoice(this@App, { close(); then(it) }) { name ->
             val known = till.shop.findCustomer(name)
             val stamp = till.stamp()

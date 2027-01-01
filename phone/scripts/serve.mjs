@@ -17,12 +17,12 @@ createServer(async (req, res) => {
     return req.pipe(onward);
   }
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
-  const file = path === '/' ? 'site/index.html' : path === '/pos' ? 'site/opener.html' : path === '/privacy' || path === '/support' || path === '/terms' ? `site${path}.html` : /^\/r\/[a-z0-9]+$/.test(path) ? 'dist/pos/report.txt' : path.startsWith('/r/files/') ? join('dist/pos', path.slice(9)) : path.endsWith('.html') ? '' : join('dist', path);
+  const file = path === '/' ? 'site/index.html' : path === '/pos' ? 'site/opener.html' : path === '/privacy' || path === '/support' || path === '/terms' ? `site${path}.html` : /^\/r\/[a-z0-9]+$/.test(path) ? 'dist/pos/report.txt' : /^\/b\/[a-z0-9]+$/.test(path) ? 'dist/pos/bill.txt' : path.startsWith('/r/files/') ? join('dist/pos', path.slice(9)) : path.endsWith('.html') ? '' : join('dist', path);
   try {
     let body = await readFile(file);
     if (file.startsWith('site/') && path !== '/pos') body = '<!doctype html><meta name="viewport" content="width=device-width">' + body;
-    if (file.endsWith('report.txt')) res.setHeader('content-security-policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"); // as in mii/pages.py
-    res.writeHead(200, { 'content-type': file.startsWith('site/') ? 'text/html; charset=utf-8' : file.endsWith('report.txt') ? 'text/html' : types[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff' });
+    if (file.endsWith('.txt')) res.setHeader('content-security-policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"); // as in mii/pages.py
+    res.writeHead(200, { 'content-type': file.startsWith('site/') ? 'text/html; charset=utf-8' : file.endsWith('.txt') ? 'text/html' : types[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff' });
     res.end(body);
   } catch {
     res.writeHead(404).end();

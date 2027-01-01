@@ -1,5 +1,7 @@
 package mii
 
+import kotlin.io.encoding.Base64
+
 /** The shop this phone shares, and the token that proves it belongs to it. */
 data class Team(val shop: String, val phone: String, val token: String)
 
@@ -83,7 +85,20 @@ class Server(private val device: Device) {
     suspend fun keepReport(sealed: String, secret: String): ReportLink =
         ask("keep_report", body = mapOf("sealed" to sealed)).let { ReportLink(it.getValue("id") as String, secret, it.getValue("stop") as String) }
 
-    /** Makes the link to a report stop working. */
+    /** Puts a newer version behind a link that is there already, for another [REPORT_DAYS] days. */
+    suspend fun changeReport(id: String, stop: String, sealed: String) { ask("change_report", body = mapOf("id" to id, "stop" to stop, "sealed" to sealed)) }
+
+    /** Has the server e-mail bills, each to the address that the shop has for that customer and to nobody else. */
+    suspend fun emailBills(team: Team, letters: List<Letter>): List<Posted> {
+        val bills = letters.map { mapOf("key" to it.key, "customer" to it.customerId, "sales" to it.sales, "message" to it.message, "pdf" to Base64.encode(it.pdf)) }
+        val said = ask("email_bills", team.token, mapOf("bills" to bills)).docs("results").associateBy { it.text("key") }
+        return letters.map { l ->
+            val a = said[l.key]
+            Posted(l.key, a?.get("sent") == true, a?.text("message") ?: "The server did not say what became of it.", a?.get("wait") == true)
+        }
+    }
+
+    /** Makes the link to a report or bill stop working. */
     suspend fun stopReport(id: String, stop: String) { ask("stop_report", body = mapOf("id" to id, "stop" to stop)) }
 
     /** The locked report that a link leads to. */
@@ -140,6 +155,7 @@ private fun teamFrom(answer: Doc) = Team(answer.getValue("shop") as String, answ
 private fun rulesFrom(settings: Doc) = Rules(
     settings.getValue("currency") as String, settings["items"] == true, settings["stock"] == true,
     Plan(settings.text("plan"), settings["ask"] == true, settings["waiting"] == true, settings.text("paid_until"), (settings["analysed"] ?: "Nothing") != "Nothing"),
+    settings["email"] == true,
 )
 
 /** Shares changes in the background: soon after each sale, every few seconds while the app is on screen, and once back online. */
@@ -178,5 +194,30 @@ class Sharer(private val device: Device, private val round: suspend () -> Boolea
         // Something new to send, or the internet came back while this round was failing: don't wait long to try again.
         if (device.visible) soon(if (!again) wait else if (error == null) 0 else 1_000)
         onStatus()
+    }
+}
+
+/** Does what is left to do on the server for live bills and receipts, and tries again when there was no connection. */
+class Errands(private val device: Device, private val round: suspend () -> Int?) {
+    private var running = false
+    private var again = false
+    private var cancel: () -> Unit = {}
+
+    fun soon(wait: Int) {
+        if (running) { again = true; return }
+        cancel()
+        cancel = device.later(wait, ::run)
+    }
+
+    private fun run() {
+        running = true
+        again = false
+        device.start({ e -> finish(if (e is Refused && e.reason == "offline") 10_000 else 60_000) }) { finish(round()) }
+    }
+
+    /** [wait] is how long until there is more to do, or null when all is done. */
+    private fun finish(wait: Int?) {
+        running = false
+        if (again) soon(1_000) else if (wait != null && device.visible) soon(wait)
     }
 }

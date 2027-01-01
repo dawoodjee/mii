@@ -1,6 +1,7 @@
 package mii
 
-data class User(val id: String, val name: String, val salt: String, val pinHash: String)
+/** An [admin] may also change bills that are owed, buy stock, take back what was spent, and decide about users and settings. */
+data class User(val id: String, val name: String, val salt: String, val pinHash: String, val admin: Boolean = true)
 
 /** What the till tells the screens about things that nobody on this phone asked for. */
 interface Screen {
@@ -15,6 +16,9 @@ interface Screen {
 
     /** Another phone took money for the same sale. */
     fun paidTwice(text: String)
+
+    /** Something that was left to happen by itself did not work out. */
+    fun failed(text: String) = Unit
 }
 
 /** A backup file that was read in full, and has not replaced anything yet. */
@@ -42,6 +46,21 @@ class Till(private val device: Device, private val screen: Screen) {
         private set
     val sharer = Sharer(device) { share() }
 
+    /** What happens by itself after a payment on this phone, which is the one that knows its printer. */
+    var receipts = Receipts()
+        private set
+    /** The links to live bills that this phone made, by sale. */
+    var links = emptyMap<String, BillLink>()
+        private set
+    /** Receipts that still have to be e-mailed. */
+    var mails = emptyList<Mail>()
+        private set
+    private val errands = Errands(device) { errand() }
+
+    val isAdmin: Boolean get() = user?.admin == true
+
+    private fun adminOnly() = require(isAdmin) { "Only an admin can do this" }
+
     /** The last request from the server to remove this phone's users that was carried out. */
     private var forgot: String? = null
 
@@ -59,19 +78,24 @@ class Till(private val device: Device, private val screen: Screen) {
             setRules(Rules(usualCurrency(device.zone)))
             save(shop.copy(customers = mapOf(WALK_IN to Customer(WALK_IN, "Walk-in"))))
         }
+        wake()
     }
 
     private suspend fun load() {
         val rows = device.sql((SHOP_TABLES + "user").map { Sql(it, "SELECT * FROM $it") })
         shop = shopFrom(rows)
-        users = rows.last().map { User(it[0] as String, it[1] as String, it[2] as String, it[3] as String) }
+        users = rows.last().map { User(it[0] as String, it[1] as String, it[2] as String, it[3] as String, (it[4] as Number).toInt() == 1) }
         val (settings, pending, revs) = device.sql(listOf("setting", "sync_pending", "sync_rev").map { Sql(it, "SELECT * FROM $it") })
         val setting = settings.associate { it[0] as String to it[1] as String }
         team = setting["token"]?.let { Team(setting["shop"] ?: "", setting["phone"] ?: "", it) }
         forgot = setting["forgot"]
-        rules = Rules(setting["currency"] ?: HOME_CURRENCY, setting["erpnext"].orEmpty().contains("items"), setting["erpnext"].orEmpty().contains("stock"))
+        rules = Rules(setting["currency"] ?: HOME_CURRENCY, setting["erpnext"].orEmpty().contains("items"), setting["erpnext"].orEmpty().contains("stock"), email = setting["email"] == "1")
         currency = rules.currency
         sync = syncFrom(pending, revs, setting["cursor"], device::fromJson)
+        receipts = receiptsFrom(setting["receipts"])
+        val (made, waiting) = device.sql(listOf("bill_link", "mail").map { Sql(it, "SELECT * FROM $it") })
+        links = made.map { BillLink(it[0] as String, it[1] as String, it[2] as String, it[3] as String, it[4] as String, (it[5] as Number).toLong(), it[6] as String) }.associateBy { it.saleId }
+        mails = waiting.map { Mail(it[0] as String, it[1] as String, (it[2] as String).split(" "), it[3] as String, (it[4] as Number).toLong()) }
     }
 
     fun stamp() = Stamp(device.newId(), device.now(), user?.name ?: "")
@@ -85,6 +109,8 @@ class Till(private val device: Device, private val screen: Screen) {
     private suspend fun store(next: Shop, state: SyncState, more: List<Sql> = emptyList()) {
         val sql = changes(shop, next) + syncChanges(sync, state, device::toJson) + more
         if (sql.isNotEmpty()) device.sql(sql)
+        // Not at each tap: whoever looks at the bill need not see every one of them.
+        if (links.keys.any { shop.sales[it] != next.sales[it] }) errands.soon(1_500)
         shop = next
         sync = state
     }
@@ -94,7 +120,7 @@ class Till(private val device: Device, private val screen: Screen) {
     private suspend fun setRules(new: Rules) {
         if (new == rules) return
         val erpnext = listOfNotNull("items".takeIf { new.items }, "stock".takeIf { new.stock }).joinToString(",")
-        device.sql(listOf(setting("currency", new.currency), setting("erpnext", erpnext)))
+        device.sql(listOf(setting("currency", new.currency), setting("erpnext", erpnext), setting("email", if (new.email) "1" else "0")))
         rules = new
         currency = new.currency
     }
@@ -107,33 +133,52 @@ class Till(private val device: Device, private val screen: Screen) {
 
     // Users
 
-    suspend fun addUser(name: String, pin: String): User {
+    suspend fun addUser(name: String, pin: String, admin: Boolean = false): User {
+        if (users.isNotEmpty()) adminOnly()
         val clean = name.trim()
         require(clean.isNotEmpty()) { "Enter a name" }
         require(users.none { it.name.equals(clean, ignoreCase = true) }) { "$clean is already a user" }
         requirePin(pin)
         val id = device.newId()
-        val new = User(id, clean, id, device.hashPin(pin, id))
-        device.sql(listOf(Sql("user", "INSERT INTO user VALUES (?,?,?,?)", listOf(new.id, new.name, new.salt, new.pinHash))))
+        // Without an admin nobody could ever add one.
+        val new = User(id, clean, id, device.hashPin(pin, id), admin || users.none { it.admin })
+        device.sql(listOf(Sql("user", "INSERT INTO user VALUES (?,?,?,?,?)", listOf(new.id, new.name, new.salt, new.pinHash, if (new.admin) 1 else 0))))
         users = users + new
         return new
     }
 
+    private suspend fun change(new: User, sql: Sql) {
+        device.sql(listOf(sql))
+        users = users.map { if (it.id == new.id) new else it }
+        if (user?.id == new.id) user = new
+    }
+
+    /** Everyone may change their own PIN. Somebody else's would let them in as that person. */
     suspend fun setPin(old: User, pin: String) {
+        if (old.id != user?.id) adminOnly()
         requirePin(pin)
         val salt = device.newId()
-        val new = old.copy(salt = salt, pinHash = device.hashPin(pin, salt))
-        device.sql(listOf(Sql("user", "UPDATE user SET salt = ?, pin_hash = ? WHERE id = ?", listOf(new.salt, new.pinHash, new.id))))
-        users = users.map { if (it.id == new.id) new else it }
+        val new = users.first { it.id == old.id }.copy(salt = salt, pinHash = device.hashPin(pin, salt))
+        change(new, Sql("user", "UPDATE user SET salt = ?, pin_hash = ? WHERE id = ?", listOf(new.salt, new.pinHash, new.id)))
+    }
+
+    private fun keepsAdmin(without: User) = require(users.any { it.admin && it.id != without.id }) { "Make someone else an admin first" }
+
+    suspend fun setAdmin(who: User, yes: Boolean) {
+        adminOnly()
+        if (!yes) keepsAdmin(who)
+        change(users.first { it.id == who.id }.copy(admin = yes), Sql("user", "UPDATE user SET admin = ? WHERE id = ?", listOf(if (yes) 1 else 0, who.id)))
     }
 
     suspend fun removeUser(who: User) {
+        adminOnly()
+        keepsAdmin(who)
         device.sql(listOf(Sql("user", "DELETE FROM user WHERE id = ?", listOf(who.id))))
-        users = users - who
+        users = users.filter { it.id != who.id }
     }
 
     /** Adds the first user of this phone, who can start at once. */
-    suspend fun addFirstUser(name: String, pin: String) { user = addUser(name, pin) }
+    suspend fun addFirstUser(name: String, pin: String) { user = addUser(name, pin, admin = true) }
 
     /** Signs [who] in if the PIN is right. */
     suspend fun signIn(who: User, pin: String): Boolean {
@@ -150,11 +195,173 @@ class Till(private val device: Device, private val screen: Screen) {
      * Closes the sale as it was [shown] when the payment was chosen. Null when another phone has added to it or closed it
      * in the meantime, and then nothing is recorded.
      */
-    suspend fun pay(shown: Sale, methodId: String): Sale? {
+    suspend fun pay(shown: Sale, methodId: String): Sale? = close(shown) { pay(it, methodId, device.now(), user?.name ?: "") }
+
+    /** The same for a sale that was paid in one or several ways. */
+    suspend fun pay(shown: Sale, paid: List<Payment>): Sale? = close(shown) { pay(it, paid, device.now(), user?.name ?: "") }
+
+    private suspend fun close(shown: Sale, how: Shop.(String) -> Shop): Sale? {
         val current = shop.sales[shown.id]
         if (current == null || !current.isOpen || current.lines != shown.lines) return null
-        save(shop.pay(current.id, methodId, device.now(), user?.name ?: ""))
+        save(shop.how(current.id))
         return current
+    }
+
+    /** Records the money for a bill that was [shown] as owed. False when another phone changed or settled it in the meantime. */
+    suspend fun settle(shown: Sale, paid: List<Payment>): Boolean {
+        val current = shop.sales[shown.id]
+        if (current == null || !current.isUnpaid || current.lines != shown.lines) return false
+        save(shop.settle(shown.id, paid, device.now(), user?.name ?: ""))
+        return true
+    }
+
+    /** Changes a bill that is still owed. False when another phone changed or settled it in the meantime. */
+    suspend fun editBill(shown: Sale, lines: List<Line>): Boolean {
+        adminOnly()
+        val current = shop.sales[shown.id]
+        if (current == null || !current.isUnpaid || current.lines != shown.lines) return false
+        save(shop.editBill(shown.id, lines, stamp()))
+        return true
+    }
+
+    // Buying and spending
+
+    suspend fun buy(supplier: String, reference: String, lines: List<PurchaseLine>, methodId: String) {
+        adminOnly()
+        require(!rules.stock) { "ERPNext keeps the stock. Receive it there." }
+        save(shop.buy(supplier, reference, lines, methodId, stamp()))
+    }
+
+    suspend fun cancelPurchase(id: String) { adminOnly(); save(shop.cancelPurchase(id)) }
+
+    suspend fun payPurchase(id: String, methodId: String) { adminOnly(); save(shop.payPurchase(id, methodId)) }
+
+    /** Anyone at the till may take petty cash out, because they answer for the drawer. Only an admin can take it back. */
+    suspend fun spend(category: String, note: String, amount: Money, methodId: String) = save(shop.spend(category, note, amount, methodId, stamp()))
+
+    suspend fun cancelExpense(id: String) { adminOnly(); save(shop.cancelExpense(id)) }
+
+    // Bills that go out
+
+    suspend fun setReceipts(new: Receipts) {
+        adminOnly()
+        device.sql(listOf(setting("receipts", new.text())))
+        receipts = new
+    }
+
+    fun billOf(sale: Sale): Bill = shop.bill(sale, team?.shop ?: "", device::dateTime)
+
+    private fun shownOf(sale: Sale) = device.toJson(billOf(sale).toDoc())
+
+    /** The link that is there for this sale and still works. */
+    fun linkOf(sale: Sale): BillLink? = links[sale.id]?.takeIf { it.isFor(sale) && device.now() - it.at < LINK_TIME }
+
+    /**
+     * The link to this sale's bill, which this phone keeps up to date from now on. The server only gets the bill locked, as
+     * with a report. Null when this phone can't lock it.
+     */
+    suspend fun liveLink(sale: Sale): BillLink? {
+        linkOf(sale)?.let { errands.soon(0); return it }
+        val secret = device.newId().replace("-", "")
+        val shown = shownOf(sale)
+        val sealed = device.seal(shown, secret) ?: return null
+        val made = server.keepReport(sealed, secret)
+        val link = BillLink(sale.id, sale.customerId, made.id, secret, made.stop, device.now(), shown)
+        device.sql(listOf(Sql("bill_link", "INSERT OR REPLACE INTO bill_link VALUES (?,?,?,?,?,?,?)", link.row())))
+        links = links + (sale.id to link)
+        errands.soon(1_500) // the sale may have changed while the link was made
+        return link
+    }
+
+    suspend fun stopLink(link: BillLink) {
+        server.stopReport(link.id, link.stop)
+        drop(link)
+    }
+
+    private suspend fun drop(link: BillLink) {
+        device.sql(listOf(Sql("bill_link", "DELETE FROM bill_link WHERE sale = ? AND id = ?", listOf(link.saleId, link.id))))
+        if (links[link.saleId]?.id == link.id) links = links - link.saleId
+    }
+
+    /** Has the server e-mail these. What could not be sent for lack of a connection can be given again: nobody gets it twice. */
+    suspend fun email(letters: List<Letter>): List<Posted> {
+        val team = checkNotNull(team) { "Share this shop first" }
+        val done = mutableListOf<Posted>()
+        for (some in letters.chunked(10)) try {
+            done += server.emailBills(team, some)
+        } catch (e: Refused) {
+            done += some.map { Posted(it.key, false, e.message ?: "That did not work", e.reason in setOf("offline", "server", "busy")) }
+        }
+        return done
+    }
+
+    /** E-mails the receipt of a sale that was just paid, once there is a connection and nobody has undone it. */
+    suspend fun mailReceipt(sale: Sale) {
+        val mail = Mail("paid-${sale.id}-${sale.paidAt}", sale.customerId, listOf(sale.id), usualMessage(BillState.PAID), device.now())
+        device.sql(listOf(Sql("mail", "INSERT OR REPLACE INTO mail VALUES (?,?,?,?,?)", listOf(mail.key, mail.customerId, mail.sales.joinToString(" "), mail.message, mail.at))))
+        mails = mails.filter { it.key != mail.key } + mail
+        errands.soon(UNDO_TIME)
+    }
+
+    private suspend fun drop(mail: Mail) {
+        device.sql(listOf(Sql("mail", "DELETE FROM mail WHERE id = ?", listOf(mail.key))))
+        mails = mails.filter { it.key != mail.key }
+    }
+
+    /** The app is on the screen again, or the connection came back. */
+    fun wake() { if (links.isNotEmpty() || mails.isNotEmpty()) errands.soon(0) }
+
+    /** Does what is left for the server. One thing that fails does not keep the others from happening. */
+    private suspend fun errand(): Int? {
+        var problem: Refused? = null
+        for (link in links.values.toList()) try { bringUpToDate(link) } catch (e: Refused) { problem = e }
+        var next: Int? = null
+        for (mail in mails) try {
+            send(mail)?.let { next = minOf(it, next ?: it) }
+        } catch (e: Refused) {
+            problem = e
+        }
+        problem?.let { throw it }
+        return next
+    }
+
+    private suspend fun bringUpToDate(link: BillLink) {
+        val sale = shop.sales[link.saleId]
+        // Joined with another bill, or given to somebody else: whoever has the link must not see that one.
+        if (sale == null || !link.isFor(sale)) return stopLink(link)
+        if (device.now() - link.at > LINK_TIME) return drop(link)
+        val shown = shownOf(sale)
+        if (shown == link.shown && sale.customerId == link.customerId) return
+        if (shown != link.shown) try {
+            server.changeReport(link.id, link.stop, device.seal(shown, link.secret) ?: return)
+        } catch (e: Refused) {
+            if (e.reason == "gone") return drop(link)
+            throw e
+        }
+        val new = link.copy(customerId = sale.customerId, shown = shown, at = device.now())
+        if (links[link.saleId]?.id != link.id) return // stopped meanwhile
+        device.sql(listOf(Sql("bill_link", "INSERT OR REPLACE INTO bill_link VALUES (?,?,?,?,?,?,?)", new.row())))
+        links = links + (link.saleId to new)
+    }
+
+    /** Returns how long to wait before another try, or null when this one is over. */
+    private suspend fun send(mail: Mail): Int? {
+        val waited = device.now() - mail.at
+        val sales = mail.sales.mapNotNull { shop.sales[it] }
+        if (team == null || sales.size < mail.sales.size || sales.any { it.parts.isEmpty() || it.customerId != mail.customerId }) { drop(mail); return null }
+        if (waited < UNDO_TIME) return (UNDO_TIME - waited).toInt()
+        val name = shop.customers[mail.customerId]?.name ?: "the customer"
+        val problem = if (!sales.all { sync.hasSale(it.id) } || Key("customer", mail.customerId) in sync.pending) "It was not shared with the server." else {
+            val done = email(listOf(Letter(mail.key, mail.customerId, mail.sales, mail.message, billOf(sales.single()).asPdf(name)))).single()
+            if (done.sent) { drop(mail); return null }
+            if (!done.wait) { drop(mail); screen.failed("No receipt went to $name. ${done.problem}"); return null }
+            done.problem
+        }
+        // Soon at first, as a sale is shared within seconds, and then without hurry.
+        if (waited < MAIL_TIME) return if (waited < 60_000) 5_000 else 60_000
+        drop(mail)
+        screen.failed("No receipt went to $name. $problem")
+        return null
     }
 
     // Sharing
@@ -216,7 +423,8 @@ class Till(private val device: Device, private val screen: Screen) {
     }
 
     /** The shop's currency stays: its amounts do not change by sharing them. */
-    private val clearSharing = listOf("sync_pending", "sync_rev").map { Sql(it, "DELETE FROM $it") } + Sql("setting", "DELETE FROM setting WHERE name <> 'currency'")
+    private val clearSharing = listOf("sync_pending", "sync_rev").map { Sql(it, "DELETE FROM $it") } + Sql("mail", "DELETE FROM mail") +
+        Sql("setting", "DELETE FROM setting WHERE name NOT IN ('currency', 'receipts')")
 
     /** Starts sharing this shop under [name]. */
     suspend fun startSharing(name: String, phone: String) = enterTeam(server.startTeam(name, phone, currency))
@@ -228,6 +436,7 @@ class Till(private val device: Device, private val screen: Screen) {
         device.sql(clearSharing)
         forgot = null
         sync = SyncState()
+        mails = emptyList()
         store(shop, SyncState().noting(Shop(), shop), listOf(setting("shop", new.shop), setting("phone", new.phone), setting("token", new.token)))
         team = new
         sharer.soon(0)
@@ -239,6 +448,7 @@ class Till(private val device: Device, private val screen: Screen) {
         rules = Rules(rules.currency)
         forgot = null
         sync = SyncState()
+        mails = emptyList()
         team = null
     }
 
@@ -272,5 +482,21 @@ class Till(private val device: Device, private val screen: Screen) {
         setRules(Rules(backup.currency))
     }
 }
+
+private const val DAY = 86_400_000L
+
+/** The server drops a link after this much time without a change. */
+private const val LINK_TIME = REPORT_DAYS * DAY
+
+/** As long as a payment can be undone with one tap, its receipt does not leave. */
+private const val UNDO_TIME = 10_000
+
+/** A receipt that could not be e-mailed for this long is of no use any more. */
+private const val MAIL_TIME = 3 * DAY
+
+/** A walk-in who gets a name is still the same person. */
+private fun BillLink.isFor(sale: Sale) = customerId == sale.customerId || customerId == WALK_IN
+
+private fun BillLink.row() = listOf(saleId, customerId, id, secret, stop, at, shown)
 
 private fun requirePin(pin: String) = require(Regex("\\d{4}").matches(pin)) { "The PIN must be 4 digits" }

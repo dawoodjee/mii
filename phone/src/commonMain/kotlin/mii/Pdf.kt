@@ -1,13 +1,14 @@
 package mii
 
 /**
- * Writes a plain text PDF with pages the size of a phone screen, so it can be read in WhatsApp without zooming.
+ * Writes a plain text PDF with pages the size of a phone screen, so it can be read in WhatsApp without zooming, or of another
+ * [paper] to print on.
  * It uses the Helvetica every PDF reader has, which covers Western European letters; others print as "?".
  */
-class Pdf {
-    private val width = 340
-    private val height = 736
-    private val margin = 20
+class Pdf(paper: Paper = PHONE) {
+    private val width = paper.width
+    private val height = paper.height
+    private val margin = paper.margin
     private val pages = mutableListOf(StringBuilder())
     private var y = height - margin
 
@@ -124,35 +125,6 @@ class Pdf {
             if (bold && c.isLetter()) w * 1.1 else w.toDouble()
         } * size / 1000
     }
-}
-
-/** What one customer bought, to send to them. */
-fun receipt(shop: Shop, sale: Sale, dateTime: (Long) -> Pair<String, String>): ByteArray {
-    val pdf = Pdf()
-    val (date, time) = dateTime(sale.paidAt ?: sale.closedAt ?: sale.openedAt)
-    pdf.line("Receipt", size = 22, bold = true)
-    pdf.line("$date ${time.take(5)}", size = 13, quiet = true)
-    if (sale.customerId != WALK_IN) pdf.line(shop.customers[sale.customerId]?.name ?: "Customer")
-    pdf.gap(10)
-    pdf.rule()
-    pdf.gap(4)
-    for (l in sale.lines) {
-        pdf.keep(40)
-        pdf.line(l.name, formatMoney(l.amount))
-        pdf.line("${l.qty} x ${formatMoney(l.rate)}", size = 11, quiet = true)
-    }
-    pdf.gap(8)
-    pdf.rule()
-    pdf.gap(4)
-    val (inside, added) = sale.taxes.partition { (tax, _) -> tax.included }
-    if (added.isNotEmpty()) pdf.line("Before tax", formatMoney(sale.lines.sumOf { it.amount }))
-    for ((tax, sum) in added) pdf.line(tax.label, formatMoney(sum))
-    pdf.line("Total", formatMoney(sale.total), size = 17, bold = true)
-    for ((tax, sum) in inside) pdf.line("${tax.label} in the total", formatMoney(sum), size = 11, quiet = true)
-    pdf.line(if (sale.isUnpaid) "Not paid yet" else "Paid by ${shop.receiptLabel(sale)}")
-    pdf.gap(10)
-    pdf.paragraph("Made with Mii, the till on your phone. This is not a tax invoice.")
-    return pdf.bytes()
 }
 
 /** Every sale since [from] and before [until], for keeping or sending. [dateTime] gives a time as "2026-12-25" and "10:00:00". */

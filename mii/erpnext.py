@@ -359,16 +359,18 @@ class Books:
 		wanted = bool(s["lines"]) and s["closedAt"] is not None
 		later = wanted and s["settledAt"] is not None
 		method = s["method"] if wanted and not later and s["method"] != UNPAID else None
-		mark = _mark(id, [s["customer"], s["closedAt"], method, s["lines"]])
+		parts = _parts(s) if wanted and s["method"] != UNPAID else []
+		# A sale that was paid in one way keeps the mark that it always had, so nothing is sent again.
+		split = [[p, amount] for p, amount in parts] if len(parts) > 1 else None
+		mark = _mark(id, [s["customer"], s["closedAt"], split if split and method else method, s["lines"]])
 
 		found = self.site.find("Sales Invoice", [["remarks", "like", f"{_mark(id)}%"], ["docstatus", "<", 2]], ("name", "remarks", "docstatus", "update_stock"))
 		right = next((d["name"] for d in found if wanted and d["remarks"] == mark and d["docstatus"] == 1), None)
-		paid_mark = _mark(id, [right, s["method"], s["settledAt"]]) if later and right else None
 		payments = self.site.find("Payment Entry", [["reference_no", "like", f"{_mark(id)}%"], ["docstatus", "<", 2]], ("name", "reference_no", "docstatus"))
-		has_payment = False
+		missing = dict(self.later_marks(id, right, s, parts)) if later and right else {}
 		for p in payments:
-			if p["reference_no"] == paid_mark and p["docstatus"] == 1:
-				has_payment = True
+			if p["reference_no"] in missing and p["docstatus"] == 1:
+				del missing[p["reference_no"]]
 			else:
 				self.undo("Payment Entry", p)
 		for d in found:
@@ -379,10 +381,16 @@ class Books:
 		if not right:
 			# Older sales were counted there already, unless a corrected one had taken its items out of the stock.
 			from_stock = bool(self.link.warehouse) and (s["closedAt"] >= cint(self.link.stock_from) or any(d["update_stock"] for d in found))
-			right = self.invoice(s, method, mark, from_stock)
-		if later and not has_payment:
-			self.pay_later(right, s, _mark(id, [right, s["method"], s["settledAt"]]))
+			right = self.invoice(s, parts if method else [], mark, from_stock)
+			missing = dict(self.later_marks(id, right, s, parts)) if later else {}
+		for paid_mark, (method, amount) in missing.items():
+			self.pay_later(right, s, paid_mark, method, amount if split else None)
 		return right
+
+	def later_marks(self, id, invoice, s, parts):
+		"""What marks each payment that came later, with the payment."""
+		for method, amount in parts:
+			yield _mark(id, [invoice, method, s["settledAt"]] + ([amount] if len(parts) > 1 else [])), (method, amount)
 
 	def undo(self, doctype, d):
 		if d.get("update_stock"):
@@ -392,7 +400,7 @@ class Books:
 		else:
 			self.site.delete(doctype, d["name"])
 
-	def invoice(self, s, method, mark, from_stock):
+	def invoice(self, s, parts, mark, from_stock):
 		date, time = self.date(s["closedAt"])
 		total, taxes = tax.total(s) / 100, tax.of(s)
 		doc = {
@@ -410,9 +418,12 @@ class Books:
 			doc["set_warehouse"] = self.link.warehouse
 			for item in doc["items"]:
 				item["warehouse"] = self.link.warehouse
-		if method:
-			name, account = self.payment(method)
-			doc |= {"is_pos": 1, "payments": [{"mode_of_payment": name, "account": account, "amount": total}]}
+		if parts:
+			sums = {}
+			for method, amount in parts:
+				there = self.payment(method)
+				sums[there] = sums.get(there, 0) + amount
+			doc |= {"is_pos": 1, "payments": [{"mode_of_payment": name, "account": account, "amount": amount / 100} for (name, account), amount in sums.items()]}
 		# As a draft first, so that a tax or price rule in ERPNext can never change the total unnoticed.
 		draft = self.draft(doc, self.tax_rows(taxes), total, taxes)
 		if not draft and (taxes or self.has_taxes()):
@@ -493,11 +504,12 @@ class Books:
 			self._tax_account = (same or found or [self.site.add("Account", account_name=name, parent_account=group[0]["name"], company=self.company["name"], account_type="Tax")])[0]["name"]
 		return self._tax_account
 
-	def pay_later(self, invoice, s, mark):
-		name, account = self.payment(s["method"])
+	def pay_later(self, invoice, s, mark, method, part):
+		"""Records money that came after the invoice: all of it, or [part] of it in hundredths."""
+		name, account = self.payment(method)
 		i = self.site.get("Sales Invoice", invoice)
 		date, _ = self.date(s["settledAt"])
-		amount = i["grand_total"]
+		amount = i["grand_total"] if part is None else part / 100
 		self.site.add(
 			"Payment Entry", docstatus=1, payment_type="Receive", company=self.company["name"], posting_date=date,
 			mode_of_payment=name, party_type="Customer", party=i["customer"], paid_from=i["debit_to"], paid_to=account,
@@ -510,6 +522,13 @@ class Books:
 def account_words(books, account):
 	"""An account's name without its number and the company's letters: "VAT" for "2310 - VAT - MR"."""
 	return books.site.get("Account", account)["account_name"]
+
+
+def _parts(s):
+	"""What was paid through each method, in hundredths. Only a sale that was paid in several ways says so itself."""
+	parts = [(p["method"], p["amount"]) for p in s.get("payments") or []]
+	total = tax.total(s)
+	return parts if len(parts) > 1 and sum(amount for _, amount in parts) == total else [(s["method"], total)]
 
 
 def method_name(m):

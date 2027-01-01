@@ -40,9 +40,9 @@ fun usualCurrency(zone: String): String = CURRENCIES.firstOrNull { zone in it.zo
 
 /**
  * What a phone has to know about its shop besides the records. With [items], ERPNext decides what is sold and for how much;
- * with [stock], it also says how many are left.
+ * with [stock], it also says how many are left. With [email], the server may e-mail bills for this shop.
  */
-data class Rules(val currency: String = HOME_CURRENCY, val items: Boolean = false, val stock: Boolean = false, val plan: Plan = Plan())
+data class Rules(val currency: String = HOME_CURRENCY, val items: Boolean = false, val stock: Boolean = false, val plan: Plan = Plan(), val email: Boolean = false)
 
 /**
  * What the shop pays, and what may be done with its data in return. The server says so with every exchange. [ask] is true

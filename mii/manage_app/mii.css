@@ -53,19 +53,21 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 .tile.on { background: var(--on); }
 .tile img { flex: none; width: 100%; height: 72px; object-fit: cover; border-radius: 8px; margin-bottom: 4px; }
 .tile b { font-weight: 600; font-size: 15px; line-height: 1.2; }
-.tile span { white-space: nowrap; } .tile .cost { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 4px; min-height: 24px; }
-.tile em { min-width: 24px; height: 24px; border-radius: 12px; background: var(--strong); color: #fff; font: 600 13px/24px inherit; font-style: normal; font-size: 13px; line-height: 24px; text-align: center; padding: 0 6px; }
+/* The count sits on the corner of its tile, where it takes no room from the name or the price. */
+.tile.on b { padding-right: 14px; } .tile span { white-space: nowrap; }
+.tile em { position: absolute; top: -6px; right: -4px; min-width: 24px; height: 24px; border-radius: 12px; background: var(--strong); color: #fff; font: 600 13px/24px inherit; font-style: normal; font-size: 13px; line-height: 24px; text-align: center; padding: 0 6px; }
 .few { grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .few .row { grid-column: 1/-1; min-height: 44px; } .few h2 { padding: 0; margin: 0; border: 0; } .few .tile { padding: 8px 6px; min-height: 76px; }
 .few .tile b { font-size: 14px; } .few .tile span { font-size: 13px; } .few .tile small { display: none; } .few .tile img { height: 52px; }
 .rows { display: block; } .rows .tile { width: 100%; min-height: 56px; flex-direction: row; align-items: center; gap: 10px; background: none; border-radius: 0; border-bottom: 1px solid var(--line); padding: 6px 0; }
-.rows .tile img { width: 44px; height: 44px; margin: 0; } .rows .tile b { flex: 1; } .rows .tile.on { background: var(--on); }
+.rows .tile img { width: 44px; height: 44px; margin: 0; } .rows .tile b { flex: 1; padding: 0; } .rows .tile em { position: static; } .rows .tile.on { background: var(--on); }
 .empty { grid-column: 1/-1; text-align: center; color: var(--quiet); padding: 40px 0; }
 .empty p { margin-bottom: 16px; }
 
 .cart { background: var(--side); border-top: 1px solid var(--line); padding: 8px 16px 10px; }
 .cart ul { list-style: none; padding: 0; max-height: 30dvh; overflow-y: auto; }
-.cart li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
+.lines-list { list-style: none; padding: 0; } .under { display: block; }
+.cart li, .lines-list li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
 .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .amount { text-align: right; min-width: 64px; font-variant-numeric: tabular-nums; }
 .step { display: flex; align-items: center; }
@@ -183,3 +185,19 @@ form .key { height: 52px; } form .keys { gap: 8px 12px; }
 .shared .page { width: 100%; max-width: 560px; margin: 0 auto; padding: 16px 20px calc(48px + env(safe-area-inset-bottom)); } .shared header { padding: 16px 0 0; }
 .keep { margin: 40px 0 12px; } a.pill { display: inline-flex; align-items: center; text-decoration: none; }
 .about { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); text-align: center; display: grid; gap: 8px; justify-items: center; } .about img { width: 72px; } .about h3 { font-size: 18px; } .about .note { font-size: 15px; max-width: 34ch; } .about .pill { margin-top: 8px; }
+
+/* Unpaid bills, and the rows of a purchase. */
+.debts, .bought { display: grid; gap: 12px; } .debts section, .bought section { border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; gap: 6px; }
+.two.even { grid-template-columns: 1fr 1fr; } .gone { text-decoration: line-through; color: var(--quiet); } .quote { background: var(--side); border-radius: 14px; padding: 12px 14px; overflow-wrap: anywhere; }
+
+/* A bill, on the screen of whoever has its link and on paper. */
+.bill { display: grid; gap: 8px; } .bill .shop { font-weight: 600; } .bill h1 { font-size: 28px; } .bill .state { font-weight: 600; } .bill .sum td { font-size: 20px; } .bill > .note { margin-top: 8px; }
+.keep-note { text-align: center; }
+@media screen { .paper { display: none; } }
+@media print {
+  @page { margin: 8mm; }
+  /* A roll of paper is as wide as it is, and a large sheet should not pull names and amounts apart. */
+  html, body, .shared #app, .shared .page { position: static; display: block; width: auto; height: auto; overflow: visible; background: #fff !important; color: #000; padding: 0; margin: 0; }
+  body:not(.shared) > :not(.paper), .keep, .keep-note, .about { display: none !important; }
+  .bill { display: block; max-width: 110mm; } .bill > * { margin-bottom: 2mm; } .bill small, .bill .note { color: #000; } .bill tr { break-inside: avoid; }
+}

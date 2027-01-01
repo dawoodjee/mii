@@ -30,6 +30,8 @@ internal fun MorePage(app: App) = Column(Modifier.fillMaxSize()) {
     val shop = app.shop
     val rules = app.rules
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp)) {
+        PettyCash(app)
+        ReceiptSettings(app)
         Section("Payment methods") {
             Column {
                 // Two phones that each had Cash before they shared keep both, because old sales point to them. One is enough to see.
@@ -51,9 +53,9 @@ internal fun MorePage(app: App) = Column(Modifier.fillMaxSize()) {
             Choice(CURRENCIES.firstOrNull { it.code == rules.currency }?.name ?: rules.currency, "Stays the same after your first sale.", moneySign.trim()) { app.chooseCurrency() }
         }
         Section("Users") {
-            Column { for (u in app.users) Choice(u.name) { app.editUser(u) } }
-            if (app.users.size < 2) Note("Add a second user: only they can reset a forgotten PIN.")
-            Pill("Add user") { app.newUser() }
+            Column { for (u in app.users) Choice(u.name, right = if (u.admin) "Admin" else "") { app.editUser(u) } }
+            Note("Have two admins: only an admin can reset a forgotten PIN.")
+            if (app.isAdmin) Pill("Add user") { app.newUser() }
         }
         Sharing(app)
         Section("Backup") {
@@ -128,21 +130,34 @@ private fun App.chooseCurrency(): Unit = show("Currency") { close ->
     Column { for (c in CURRENCIES) Choice(c.name, right = c.sign.trim()) { act { till.chooseCurrency(c.code); close() } } }
 }
 
+private const val ADMIN = "Can edit unpaid bills, buy stock, cancel expenses, and manage users."
+
 private fun App.newUser(): Unit = show("New user") { close ->
     val name = rememberTextFieldState()
     var pin by remember { mutableStateOf("") }
+    var admin by remember { mutableStateOf(false) }
     Field("Name", name, last = true, focus = true)
+    Check("Admin", ADMIN, admin) { admin = it }
     Note("4-digit PIN")
     Keypad("4-digit PIN", pin, small = true) { pin = it }
-    Submit("Save", this@newUser) { till.addUser(name.value, pin); close() }
+    Submit("Save", this@newUser) { till.addUser(name.value, pin, admin); close() }
 }
 
 private fun App.editUser(who: User): Unit = show(who.name) { close ->
+    val me = who.id == user?.id
+    if (!me && !isAdmin) {
+        Say("Only an admin can change another user.")
+        Pill("OK", Modifier.fillMaxWidth(), strong = true) { close() }
+        return@show
+    }
+    if (isAdmin) Check("Admin", ADMIN, users.firstOrNull { it.id == who.id }?.admin == true) { yes ->
+        act { till.setAdmin(who, yes); say(if (yes) "${who.name} is an admin" else "${who.name} is no longer an admin") }
+    }
     var pin by remember { mutableStateOf("") }
     Note("New 4-digit PIN")
     Keypad("New 4-digit PIN", pin, small = true) { pin = it }
     Submit("Save", this@editUser) { till.setPin(who, pin); close(); say("New PIN saved for ${who.name}") }
-    if (who.id != user?.id) Link("Remove ${who.name}", Modifier.fillMaxWidth()) {
+    if (!me) Link("Remove ${who.name}", Modifier.fillMaxWidth()) {
         show("Remove ${who.name}?") { done ->
             Say("Their sales stay.")
             Submit("Remove", this@editUser) { till.removeUser(who); done() }

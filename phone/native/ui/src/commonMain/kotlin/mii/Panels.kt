@@ -2,16 +2,25 @@
 
 package mii
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -38,9 +47,31 @@ internal fun Choice(title: String, detail: String = "", right: String = "", pict
 internal fun Pills(content: @Composable FlowRowScope.() -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 
+/** Something to turn on or off, with a line about what it does. */
+@Composable
+internal fun Check(title: String, about: String, on: Boolean, change: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox, onValueChange = change).padding(vertical = 6.dp),
+    Arrangement.spacedBy(12.dp),
+) {
+    Tick(on)
+    Column {
+        Say(title, bold = true)
+        Note(about)
+    }
+}
+
+@Composable
+private fun Tick(on: Boolean) = Canvas(Modifier.padding(top = 1.dp).size(22.dp)) {
+    val corner = CornerRadius(5.dp.toPx())
+    if (!on) return@Canvas drawRoundRect(Moss.quiet, Offset(1.dp.toPx(), 1.dp.toPx()), Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()), corner, Stroke(1.5.dp.toPx()))
+    drawRoundRect(Moss.strong, cornerRadius = corner)
+    val points = listOf(Offset(.24f, .52f), Offset(.43f, .71f), Offset(.77f, .30f)).map { Offset(it.x * size.width, it.y * size.height) }
+    drawPoints(points, PointMode.Polygon, Color.White, 2.5.dp.toPx(), StrokeCap.Round)
+}
+
 /** How a sale was paid, and the change when it was cash. */
 @Composable
-fun MethodChoice(app: App, sale: Sale, unpaid: (() -> Unit)?, add: () -> Unit, then: (PayMethod, Money) -> Unit) {
+internal fun MethodChoice(app: App, sale: Sale, unpaid: (() -> Unit)?, add: () -> Unit, split: () -> Unit, then: (PayMethod, Money) -> Unit) {
     val methods = app.shop.activeMethods
     val received = rememberTextFieldState()
     if (methods.any { it.type == PayType.CASH }) {
@@ -58,9 +89,8 @@ fun MethodChoice(app: App, sale: Sale, unpaid: (() -> Unit)?, add: () -> Unit, t
         return given?.minus(sale.total)?.takeIf { it >= 0 }
     }
     Column {
-        for (m in methods) Choice(if (m.type == PayType.CASH) m.type.label else m.network, listOf(m.title, m.number).filter { it.isNotEmpty() }.joinToString(" · ")) {
-            changeFor(m)?.let { then(m, it) }
-        }
+        for (m in methods) MethodRow(m) { changeFor(m)?.let { then(m, it) } }
+        if (methods.size > 1) Choice("Split", "Pay with more than one method", "›", action = split)
         if (unpaid != null) Choice("Unpaid", "Still owed", action = unpaid)
     }
     Link("Add payment method", Modifier.fillMaxWidth(), action = add)

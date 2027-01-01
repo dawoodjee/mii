@@ -83,20 +83,20 @@ internal fun StockPage(app: App) {
         item { Note("From ERPNext, less what was just sold. Count it there.") }
         val counted = shop.counted
         itemRows(app, shop.activeItems.filter { it.code in counted }, ::right, null)
-    } else Page("Opening stock") {
+    } else Page("Opening stock", { if (app.isAdmin) Pill("Purchases") { app.purchases() } }) {
         if (shop.activeItems.isEmpty()) empty("Add items first, then count them here.")
         itemRows(app, shop.activeItems, ::right, app::countItem)
     }
 }
 
-private fun priceText(m: Money) = formatMoney(m).removePrefix(moneySign)
+internal fun priceText(m: Money) = formatMoney(m).removePrefix(moneySign)
 
 internal fun price(text: String, what: String): Money = requireNotNull(parseMoney(text)) { "Enter the $what, like 25.50" }
 
 /** An order price is worth knowing, but nobody should have to look one up to count the stock. */
 private fun orderPrice(text: String): Money = if (text.isBlank()) 0 else price(text, "order price")
 
-private fun count(text: String): Int = requireNotNull(text.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter a whole number" }
+internal fun count(text: String): Int = requireNotNull(text.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter a whole number" }
 
 internal fun App.countItem(item: Item): Unit = show(item.name) { close ->
     val last = remember { shop.lastOpening(item.code) }
@@ -113,24 +113,25 @@ internal fun App.countItem(item: Item): Unit = show(item.name) { close ->
     }
 }
 
-/** Adds an item, or changes [item]. */
+/** Adds an item, or changes [item]. [like] is the one that a new item is a copy of. */
 @OptIn(ExperimentalLayoutApi::class)
-internal fun App.editItem(item: Item?, scanned: String = ""): Unit = show(item?.name ?: "New item") { close ->
+internal fun App.editItem(item: Item?, scanned: String = "", like: Item? = null): Unit = show(item?.name ?: "New item") { close ->
+    val from = item ?: like
     val app = this@editItem
     val theirs = rules.items && item != null
     val theirTax = theirs && shop.activeTaxes.any { it.id.startsWith("E-") }
-    val name = rememberTextFieldState(item?.name ?: "")
-    val price = rememberTextFieldState(item?.let { priceText(it.price) } ?: "")
-    val category = rememberTextFieldState(item?.group ?: lastCategory)
-    val unit = rememberTextFieldState(item?.uom ?: "Nos")
+    val name = rememberTextFieldState(from?.name ?: "")
+    val price = rememberTextFieldState(from?.let { priceText(it.price) } ?: "")
+    val category = rememberTextFieldState(from?.group ?: lastCategory)
+    val unit = rememberTextFieldState(from?.uom ?: "Nos")
     val opening = rememberTextFieldState()
     val order = rememberTextFieldState()
     val barcode = rememberTextFieldState(item?.barcode ?: scanned)
-    var tax by remember { mutableStateOf(item?.tax ?: "") }
-    var image by remember { mutableStateOf(item?.image ?: "") }
+    var tax by remember { mutableStateOf(from?.tax ?: "") }
+    var image by remember { mutableStateOf(from?.image ?: "") }
 
     if (theirs) Note("Name, price, category, unit${if (theirTax) ", tax" else ""} and barcode come from ERPNext. Change them there.")
-    Field("Item name", name, hint = "Coke 500ml, Chicken & Chips", focus = item == null, enabled = !theirs)
+    Field("Item name", name, hint = "Coke 500ml, Chicken & Chips", focus = item == null, replace = like != null, enabled = !theirs)
     Field("Selling price", price, keyboard = KeyboardType.Decimal, enabled = !theirs)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Field("Category", category, Modifier.weight(2f), "Drinks, Food", replace = item == null, enabled = !theirs)
@@ -173,4 +174,5 @@ internal fun App.editItem(item: Item?, scanned: String = ""): Unit = show(item?.
     Submit("Save", app) { store(item?.disabled ?: false); close() }
     if (item == null) Pill("Save and add another", Modifier.fillMaxWidth()) { act { store(); editItem(null) } }
     else Link(if (item.disabled) "Show in menu" else "Hide from menu", Modifier.fillMaxWidth()) { act { store(!item.disabled); close() } }
+    if (item != null && !rules.items) Link("Duplicate", Modifier.fillMaxWidth(), label = "Make a new item like ${item.name}") { editItem(null, like = shop.copyOf(item)) }
 }

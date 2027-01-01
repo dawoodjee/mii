@@ -6,6 +6,8 @@ request. Only a hash of the token is kept here. That is why these methods are op
 in how often they answer.
 """
 
+import base64
+import binascii
 import hashlib
 import json
 import re
@@ -17,11 +19,11 @@ from zoneinfo import available_timezones
 
 import frappe
 from frappe.rate_limiter import rate_limit
-from frappe.utils import add_days, cint, convert_utc_to_system_timezone, now_datetime
+from frappe.utils import add_days, add_to_date, cint, convert_utc_to_system_timezone, escape_html, now_datetime
 
-from mii import erpnext, plans
+from mii import erpnext, plans, tax
 
-KINDS = {"customer", "item", "sale", "opening", "move", "method", "tax", "shift"}
+KINDS = {"customer", "item", "sale", "opening", "move", "method", "tax", "shift", "purchase", "expense"}
 MAX_CHANGES = 200
 PAGE = 100  # with a photo on every item this is 3 MB, which a slow connection can still take
 MAX_RECORD = 300_000  # characters; an item's photo is about 30,000
@@ -32,6 +34,10 @@ RECOVERY_LENGTH = 16
 REPORT_DAYS = 30
 MAX_REPORT = 300_000  # characters; a month with 500 different items is about 60,000
 LINK_LETTERS = "23456789abcdefghjkmnpqrstuvwxyz"
+MAX_BILLS = 50  # in one request
+MAX_PDF = 300_000  # bytes; a bill with 100 different items is about 20,000
+MAX_EMAILS = 200  # from one shop in a day
+DELIVERY_DAYS = 90
 
 
 class Refused(Exception):
@@ -167,7 +173,7 @@ def set_currency(currency: str | None = None, **_):
 def _settings(team):
 	"""What all the phones of a shop have to know about it."""
 	link = frappe.db.get_value("Mii ERPNext", team, ["items", "warehouse"], as_dict=True) or frappe._dict()
-	return {"currency": frappe.db.get_value("Mii Team", team, "currency"), "items": bool(link.get("items")), "stock": bool(link.warehouse)} | plans.state(team)
+	return {"currency": frappe.db.get_value("Mii Team", team, "currency"), "items": bool(link.get("items")), "stock": bool(link.warehouse), "email": may_email(team)} | plans.state(team)
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -449,11 +455,15 @@ def _list(changes):
 def _with_what_is_new(kind, old, data):
 	"""A phone with an older version of the app leaves out what it does not know yet. That stays as it was."""
 	new = json.loads(data)
-	if kind == "item":
-		new = {k: old[k] for k in ("tax", "barcode") if k in old and k not in new} | new
-	elif kind == "sale" and "tax" not in new:
-		taxes = {(line["code"], line["rate"]): line["tax"] for line in old.get("lines", []) if line.get("tax")}
-		new["lines"] = [line | ({"tax": taxes[line["code"], line["rate"]]} if (line["code"], line["rate"]) in taxes else {}) for line in new["lines"]]
+	if kind in ("item", "customer"):
+		new = {k: old[k] for k in ("tax", "barcode", "phone", "email") if k in old and k not in new} | new
+	elif kind == "sale":
+		# How a sale was paid in several ways is only still true if that phone did not record another payment.
+		if "payments" not in new and old.get("payments") and all(old.get(k) == new.get(k) for k in ("closedAt", "method", "settledAt")):
+			new["payments"] = old["payments"]
+		if "tax" not in new:
+			taxes = {(line["code"], line["rate"]): line["tax"] for line in old.get("lines", []) if line.get("tax")}
+			new["lines"] = [line | ({"tax": taxes[line["code"], line["rate"]]} if (line["code"], line["rate"]) in taxes else {}) for line in new["lines"]]
 	else:
 		return data
 	return json.dumps(new, separators=(",", ":"), ensure_ascii=False)
@@ -483,16 +493,26 @@ def _records(where, **values):
 	return {r.name: r for r in rows}
 
 
+def _when(at):
+	return convert_utc_to_system_timezone(datetime.fromtimestamp(at / 1000, UTC)).replace(tzinfo=None)
+
+
 def about(kind, data):
 	"""What the list of records shows of one. A phone may send anything, so what does not fit is left empty."""
 	doc = json.loads(data)
 	what, at = "", None
 	try:
-		if kind == "sale":
+		if kind == "purchase":
+			what = f"{sum(line['cost'] * line['qty'] for line in doc['lines']) / 100:,.2f}{', Cancelled' if doc['cancelled'] else ''}, {doc['owner']}: {doc['supplier']} " + ", ".join(f"{line['qty']} {line['name']}" for line in doc["lines"])
+			at = _when(doc["at"])
+		elif kind == "expense":
+			what = f"{doc['amount'] / 100:,.2f}{', Cancelled' if doc['cancelled'] else ''}, {doc['owner']}: {doc['category']} {doc['note']}".strip()
+			at = _when(doc["at"])
+		elif kind == "sale":
 			what = ", ".join(f"{line['qty']} {line['name']}" for line in doc["lines"])
 			status = "Open" if doc["closedAt"] is None else "Unpaid" if doc["method"] == erpnext.UNPAID and doc["settledAt"] is None else "Paid"
 			what = f"{sum(line['rate'] * line['qty'] for line in doc['lines']) / 100:,.2f}, {status}, {doc['owner']}: {what}"
-			at = convert_utc_to_system_timezone(datetime.fromtimestamp((doc["closedAt"] or doc["openedAt"]) / 1000, UTC)).replace(tzinfo=None)
+			at = _when(doc["closedAt"] or doc["openedAt"])
 		else:
 			what = str(doc.get("name") or " ".join(w for w in (doc.get("network"), doc.get("number")) if w) or doc.get("type") or doc.get("code") or "")
 	except (KeyError, TypeError, ValueError, OverflowError, OSError):
@@ -524,17 +544,22 @@ def _save(team, r, new):
 
 # Reports that were sent as a link. The phone locks a report before it sends it here, and the key is only in the link, behind
 # the #, which browsers do not send. So this server can't read them. Whoever has the link can, until the report expires or its
-# phone stops it. A shop does not have to share its sales for this.
+# phone stops it. A shop does not have to share its sales for this. The bill of one sale goes the same way, and its phone locks
+# it again whenever the sale changes.
+
+
+def _sealed(text):
+	if not isinstance(text, str) or not re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", text):
+		raise Refused("report", "The server does not understand this version of the app")
+	if len(text) > MAX_REPORT:
+		raise Refused("report", "This report is too large for a link")
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=60, seconds=3600)
+@rate_limit(limit=240, seconds=3600)
 @answers
 def keep_report(sealed: str | None = None, **_):
-	if not isinstance(sealed, str) or not re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", sealed):
-		raise Refused("report", "The server does not understand this version of the app")
-	if len(sealed) > MAX_REPORT:
-		raise Refused("report", "This report is too large for a link")
+	_sealed(sealed)
 	id, stop = "".join(secrets.choice(LINK_LETTERS) for _ in range(12)), secrets.token_urlsafe(24)
 	doc = frappe.get_doc({"doctype": "Mii Report", "sealed": sealed, "stop_hash": _hash(stop), "expires": add_days(now_datetime(), REPORT_DAYS)})
 	doc.insert(ignore_permissions=True, set_name=id)
@@ -542,13 +567,31 @@ def keep_report(sealed: str | None = None, **_):
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=300, seconds=3600)
+@rate_limit(limit=2400, seconds=3600)
 @answers
-def read_report(id: str | None = None, **_):
-	sealed = isinstance(id, str) and frappe.db.get_value("Mii Report", {"name": id, "expires": (">", now_datetime())}, "sealed")
-	if not sealed:
-		raise Refused("gone", "This report is no longer here.")
-	return {"sealed": sealed}
+def change_report(id: str | None = None, stop: str | None = None, sealed: str | None = None, **_):
+	"""Puts the bill as it is now behind a link that is there already. Only the phone that made the link can do that."""
+	_sealed(sealed)
+	mine = isinstance(id, str) and isinstance(stop, str) and {"name": id, "stop_hash": _hash(stop), "expires": (">", now_datetime())}
+	version = mine and frappe.db.get_value("Mii Report", mine, "version", for_update=True)
+	if version is None or version is False:
+		raise Refused("gone", "This link is no longer here.")
+	frappe.db.set_value("Mii Report", id, {"sealed": sealed, "version": version + 1, "expires": add_days(now_datetime(), REPORT_DAYS)})
+	return {"version": version + 1}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=6000, seconds=3600)
+@answers
+def read_report(id: str | None = None, have: int | str | None = None, **_):
+	"""[have] is the version that the page shows already. A page that stays open asks for the next one every few seconds."""
+	here = isinstance(id, str) and {"name": id, "expires": (">", now_datetime())}
+	version = here and frappe.db.get_value("Mii Report", here, "version")
+	if version is None or version is False:
+		raise Refused("gone", "This is no longer here.")
+	if have is not None and cint(have) == version:
+		return {"same": True, "version": version}
+	return {"sealed": frappe.db.get_value("Mii Report", id, "sealed"), "version": version}
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -562,3 +605,105 @@ def stop_report(id: str | None = None, stop: str | None = None, **_):
 
 def delete_old_reports():
 	frappe.db.delete("Mii Report", {"expires": ("<", now_datetime())})
+	frappe.db.delete("Mii Delivery", {"creation": ("<", add_days(now_datetime(), -DELIVERY_DAYS))})
+
+
+# Bills by e-mail. This server's address could be misused to send anything to anyone. So whoever runs it has to allow it for
+# a shop first, each bill only goes to the address that the shop has for that customer, and the words around it are fixed.
+
+
+def _can_send():
+	return bool(frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}) or frappe.conf.get("mail_server"))
+
+
+def may_email(team):
+	return bool(frappe.db.get_value("Mii Team", team, "may_email")) and _can_send()
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=240, seconds=3600)
+@answers
+def email_bills(bills: list | str | None = None, **_):
+	"""Sends each customer their own bills, one e-mail for each, and says what became of every one.
+
+	A bill has a key. The same key never goes out twice, so a phone that lost the answer can ask again.
+	"""
+	team = _me().team
+	if not may_email(team):
+		raise Refused("email", "This server does not send e-mail for your shop yet. Ask whoever runs it, or send the bill from your own mail app.")
+	try:
+		bills = json.loads(bills) if isinstance(bills, str) else bills
+	except ValueError:
+		bills = None
+	if not isinstance(bills, list) or not 0 < len(bills) <= MAX_BILLS or not all(isinstance(b, dict) for b in bills):
+		raise Refused("email", "The server does not understand this version of the app")
+	# One request of the shop at a time, so that two phones together can't go over the limit.
+	frappe.db.get_value("Mii Team", team, "name", for_update=True)
+	shop = frappe.db.get_value("Mii Team", team, "team_name")
+	left = MAX_EMAILS - frappe.db.count("Mii Delivery", {"team": team, "creation": (">", add_to_date(now_datetime(), days=-1))})
+	results = []
+	for b in bills:
+		key = b.get("key")
+		frappe.db.savepoint("mii_bill")
+		try:
+			if not isinstance(key, str) or not 0 < len(key) <= 140:
+				raise Refused("email", "The server does not understand this version of the app")
+			name = _hash(json.dumps([team, key]))[:40]
+			if not frappe.db.exists("Mii Delivery", name):
+				if left <= 0:
+					raise Refused("full", f"{MAX_EMAILS} e-mails went out in one day, which is the most. Send the rest tomorrow.")
+				_email_bill(team, shop, name, b)
+				left -= 1
+			results.append({"key": key, "sent": True})
+		except Refused as refused:
+			frappe.db.rollback(save_point="mii_bill")
+			results.append({"key": key, "sent": False, "message": str(refused)})
+		except Exception:
+			frappe.db.rollback(save_point="mii_bill")
+			frappe.log_error("Mii could not e-mail a bill")
+			results.append({"key": key, "sent": False, "message": "The server could not send this e-mail.", "wait": True})
+	return {"results": results}
+
+
+def _email_bill(team, shop, name, b):
+	customer, sales, text = b.get("customer"), b.get("sales"), b.get("message") or ""
+	if not isinstance(customer, str) or not isinstance(sales, list) or not sales or len(sales) > 200 or not isinstance(text, str) or len(text) > 1000:
+		raise Refused("email", "The server does not understand this version of the app")
+	who = _record_now(team, "customer", customer)
+	if not who:
+		raise Refused("email", "This customer is not shared with the server yet.")
+	to = who.get("email")
+	if not isinstance(to, str) or len(to) > 140 or not re.fullmatch(r"[^\s@,;<>\"]+@[^\s@,;<>\"]+\.[^\s@,;<>\".]{2,}", to):
+		raise Refused("email", "This customer has no e-mail address.")
+	total, paid = 0, True
+	for id in sales:
+		sale = _record_now(team, "sale", id) if isinstance(id, str) else None
+		if not sale or not sale.get("lines"):
+			raise Refused("email", "This bill is not shared with the server yet.")
+		if sale["customer"] != customer:
+			raise Refused("email", "This bill belongs to another customer.")
+		total += tax.total(sale)
+		paid = paid and sale["closedAt"] is not None and sale["method"] != erpnext.UNPAID
+	try:
+		pdf = base64.b64decode(b.get("pdf") or "", validate=True)
+	except (binascii.Error, TypeError, ValueError):
+		pdf = b""
+	if not pdf.startswith(b"%PDF-") or len(pdf) > MAX_PDF:
+		raise Refused("email", "This bill is too large to e-mail." if len(pdf) > MAX_PDF else "The server does not understand this version of the app")
+	what = "receipt" if paid else "bill" if len(sales) == 1 else "bills"
+	# The record comes first: if another request has just made the same one, nothing is sent twice.
+	frappe.get_doc({"doctype": "Mii Delivery", "team": team, "customer": customer, "bills": len(sales)}).insert(ignore_permissions=True, set_name=name)
+	said = "<br>".join(escape_html(line) for line in text.strip().splitlines())
+	amount = f"{'Paid' if paid else 'To pay'}: {frappe.db.get_value('Mii Team', team, 'currency')} {total / 100:,.2f}"
+	frappe.sendmail(
+		recipients=[to], subject=" ".join(f"Your {what} from {shop}".split()),
+		message=f"<p>Hello {escape_html(str(who.get('name') or ''))},</p><p>{said}</p><p>{amount}</p><p>The PDF with your {what} is attached.</p><p>{escape_html(shop)}</p>",
+		attachments=[{"fname": f"{what}.pdf", "fcontent": pdf}], delayed=True, add_unsubscribe_link=0,
+	)  # fmt: skip
+
+
+def _record_now(team, kind, id):
+	"""What a record holds, or None if it is not there or deleted."""
+	data = frappe.db.get_value("Mii Record", _record_name(team, kind, id), "data")
+	doc = json.loads(data) if data else {}
+	return None if not data or doc.get("deleted") else doc

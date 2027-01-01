@@ -139,7 +139,7 @@ class ShopTest {
     @Test fun savingWritesOnlyWhatChanged() {
         val s = shop.change("m", "COKE", 1, at(1))
         val sql = changes(shop, s)
-        assertEquals(setOf("customer", "sale", "sale_item", "stock_move"), sql.map { it.table }.toSet())
+        assertEquals(setOf("customer", "sale", "sale_item", "sale_payment", "stock_move"), sql.map { it.table }.toSet())
         assertTrue(changes(s, s).isEmpty())
     }
 

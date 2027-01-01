@@ -99,6 +99,8 @@ data class Summary(
     /** Closed unpaid at another time, and still owed. */
     val owed: Part,
     val open: Part,
+    /** Petty cash by category, and stock bought. Only for the shop itself: a link and a message leave it out. */
+    val spent: List<Pair<String, Money>> = emptyList(),
 )
 
 /** True when [Summary.days] holds months. */
@@ -112,8 +114,8 @@ private fun sumUp(name: String, sold: Sold, at: Long = 0) = Part(name, sold.paid
 private fun Sale.countsAt() = paidAt ?: closedAt ?: openedAt
 
 /** Enough of the number to tell two of the shop's accounts apart. */
-private fun Shop.shortLabel(sale: Sale): String {
-    val method = methods[sale.methodId] ?: return methodLabel(sale)
+private fun Shop.shortLabel(methodId: String): String {
+    val method = methods[methodId] ?: return methodLabel(methodId)
     if (method.type == PayType.CASH || method.number.length <= 4) return method.label
     return "${method.network} …${method.number.takeLast(3)}"
 }
@@ -141,20 +143,28 @@ fun Shop.summary(span: Span, name: String, now: Stamp, dateTime: (Long) -> Pair<
         sumUp("Total", sold), sold.paid.size,
         sold.byPerson().map { (who, part) -> sumUp(who, part) },
         days,
-        sold.paid.groupBy { shortLabel(it) }.map { (label, list) -> label to list.sumOf { it.total } }.sortedByDescending { it.second },
+        sold.paid.flatMap { it.parts }.groupBy { shortLabel(it.methodId) }.map { (label, list) -> label to list.sumOf { it.amount } }.sortedByDescending { it.second },
         taxesIn(sold.all).map { (tax, sum) -> tax.label + (if (tax.included) " in the total" else "") to sum },
         itemsIn(sold.all),
         shiftsClosed(span.from, span.until).map { ShiftResult(it.owner.ifEmpty { "No name" }, fromTo(dateTime, it.openedAt, it.closedAt!!), it.difference) },
         sumUp("Owed", Sold(emptyList(), unpaidSales - sold.unpaid.toSet())),
         // Open sales belong to now, not to a day that is over.
         sumUp("Open", Sold(emptyList(), if (now.at in span) openSales else emptyList())),
+        spending(span),
     )
+}
+
+/** What went out in this time: each category of petty cash, the largest first, and then the stock. */
+fun Shop.spending(span: Span): List<Pair<String, Money>> {
+    val petty = spentIn(span.from, span.until).groupBy { it.category }.map { (name, list) -> name to list.sumOf { it.amount } }.sortedByDescending { it.second }
+    val stock = boughtIn(span.from, span.until).sumOf { it.total }
+    return petty + if (stock > 0) listOf("Stock bought" to stock) else emptyList()
 }
 
 fun countOf(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
 
 /** Names can hold the signs that WhatsApp reads as bold or italic, so they get a look-alike or go. */
-private fun plain(text: String) = text.replace('*', '×').replace('_', ' ').replace("~", "").replace("`", "")
+internal fun plainForChat(text: String) = text.replace('*', '×').replace('_', ' ').replace("~", "").replace("`", "")
 
 /** What a customer owes in all, from [count] sales. */
 data class Due(val name: String, val amount: Money, val count: Int)
@@ -170,7 +180,7 @@ private const val MOST_DUES = 20
 private fun dueLines(dues: List<Due>): List<String> {
     val shown = if (dues.size > MOST_DUES) dues.take(MOST_DUES - 1) else dues
     val rest = dues.drop(shown.size)
-    return shown.map { "${plain(it.name)}  ${formatMoney(it.amount)}" + if (it.count > 1) " (${it.count} sales)" else "" } +
+    return shown.map { "${plainForChat(it.name)}  ${formatMoney(it.amount)}" + if (it.count > 1) " (${it.count} sales)" else "" } +
         if (rest.isEmpty()) emptyList() else listOf("and ${rest.size} more  ${formatMoney(rest.sumOf { it.amount })}")
 }
 
@@ -184,16 +194,16 @@ fun Summary.asText(link: String?, dues: List<Due> = emptyList()): String = build
         append("\n\n*$title*")
         for (line in lines) append("\n• $line")
     }
-    append("*").append(plain(shop.ifEmpty { "Sales report" })).append("*\n")
+    append("*").append(plainForChat(shop.ifEmpty { "Sales report" })).append("*\n")
     if (shop.isNotEmpty()) append("Sales, ")
     append(title)
     append("\n\n*${formatMoney(all.total)}* from ${countOf(all.count, "sale")}")
     if (all.unpaid > 0) append("\nPaid ${formatMoney(all.paid)}\nUnpaid ${formatMoney(all.unpaid)}")
-    part("Sales people", people.map { plain(it.name) + "  " + formatMoney(it.total) + if (it.unpaid > 0) " (${formatMoney(it.unpaid)} unpaid)" else "" })
-    part("Paid by", methods.map { (label, sum) -> "${plain(label)}  ${formatMoney(sum)}" })
+    part("Sales people", people.map { plainForChat(it.name) + "  " + formatMoney(it.total) + if (it.unpaid > 0) " (${formatMoney(it.unpaid)} unpaid)" else "" })
+    part("Paid by", methods.map { (label, sum) -> "${plainForChat(label)}  ${formatMoney(sum)}" })
     part("Who owes now, ${formatMoney(dues.sumOf { it.amount })}", dueLines(dues))
-    part(if (items.size > 5) "Top 5 of ${items.size} items" else "Items", items.take(5).map { "${it.qty} × ${plain(it.name)}  ${formatMoney(it.amount)}" })
-    part("Shifts", shifts.map { "${plain(it.owner)}  ${differenceText(it.difference)}" })
+    part(if (items.size > 5) "Top 5 of ${items.size} items" else "Items", items.take(5).map { "${it.qty} × ${plainForChat(it.name)}  ${formatMoney(it.amount)}" })
+    part("Shifts", shifts.map { "${plainForChat(it.owner)}  ${differenceText(it.difference)}" })
     val others = owed.count > 0 && dues.isEmpty()
     if (others) append("\n\nOwed from other days: ${formatMoney(owed.total)}")
     if (open.count > 0) append(if (others) "\n" else "\n\n").append("Still open: ${formatMoney(open.total)}")
@@ -265,6 +275,11 @@ fun Summary.asPdf(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> Pa
         heading("Tax in these sales")
         for ((label, sum) in taxes) pdf.line(label, formatMoney(sum))
     }
+    if (shop != null && spent.isNotEmpty()) {
+        heading("Money out")
+        for ((label, sum) in spent) pdf.line(label, formatMoney(sum))
+        if (spent.size > 1) pdf.line("Total", formatMoney(spent.sumOf { it.second }), bold = true)
+    }
     val closed = if (span == null) null else shop?.shiftsClosed(span.from, span.until)
     if (shifts.isNotEmpty()) {
         heading("Shifts")
@@ -327,6 +342,7 @@ fun Summary.asExcel(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> 
         sums("Paid by", methods)
         sums("Tax in these sales", taxes)
         parts("Days", days)
+        if (shop != null) sums("Money out", spent)
         if (shifts.isNotEmpty()) {
             row()
             head("Shifts", "Difference", "Time")
@@ -351,6 +367,19 @@ fun Summary.asExcel(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> 
         book.sheet("Items in each sale", listOf(18, 24, 18, 30, 10, 12, 14), table = true) {
             head("Time", "Customer", "Sold by", "Item", "Quantity", "Price", "Amount")
             for (s in sales) for (l in s.lines) row(moment(s), name(s), Cell.Text(s.owner), Cell.Text(l.name), Cell.Count(l.qty), Cell.Amount(l.rate), Cell.Amount(l.amount))
+        }
+        val petty = shop.spentIn(span.from, span.until)
+        val bought = shop.boughtIn(span.from, span.until)
+        if (petty.isNotEmpty()) book.sheet("Petty cash", listOf(18, 20, 30, 18, 24, 14), table = true) {
+            head("Time", "For", "Note", "By", "Paid with", "Amount")
+            for (e in petty) row(dateTime(e.at).let { (d, t) -> Cell.Moment(d, t) }, Cell.Text(e.category), Cell.Text(e.note), Cell.Text(e.owner), Cell.Text(shop.spendingLabel(e.methodId)), Cell.Amount(e.amount))
+        }
+        if (bought.isNotEmpty()) book.sheet("Purchases", listOf(18, 24, 18, 30, 10, 12, 14, 18, 24), table = true) {
+            head("Time", "Supplier", "Reference", "Item", "Quantity", "Price", "Amount", "By", "Paid with")
+            for (p in bought) for (l in p.lines) row(
+                dateTime(p.at).let { (d, t) -> Cell.Moment(d, t) }, Cell.Text(p.supplier), Cell.Text(p.reference), Cell.Text(l.name), Cell.Count(l.qty), Cell.Amount(l.cost), Cell.Amount(l.amount),
+                Cell.Text(p.owner), Cell.Text(shop.spendingLabel(p.methodId)),
+            )
         }
     }
     return book.bytes()

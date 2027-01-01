@@ -11,6 +11,7 @@
   "analysed",
   "paid_until",
   "founder",
+  "may_email",
   "seq",
   "size",
   "recovery_hash",
@@ -58,6 +59,14 @@
    "read_only": 1
   },
   {
+   "fieldname": "may_email",
+   "fieldtype": "Check",
+   "label": "May e-mail bills from this server",
+   "description": "Each bill only goes to the address that the shop has for that customer.",
+   "default": "0",
+   "read_only": 1
+  },
+  {
    "fieldname": "seq",
    "fieldtype": "Int",
    "label": "Last revision",
@@ -98,7 +107,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-26 07:30:00.000000",
+ "modified": "2026-12-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Mii POS",
  "name": "Mii Team",

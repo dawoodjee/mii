@@ -20,6 +20,11 @@ frappe.ui.form.on("Mii Team", {
 				async ({ until }) => { await frappe.call({ method: "mii.plans.paid", args: { team: frm.doc.name, until } }); frm.reload_doc(); },
 				__("Record a payment")));
 		}
+		frm.add_custom_button(frm.doc.may_email ? __("Stop e-mailing bills") : __("Let it e-mail bills"), async () => {
+			const { on, can_send } = (await frappe.call({ method: "mii.manage.allow_email", args: { team: frm.doc.name, on: frm.doc.may_email ? 0 : 1 }, freeze: true })).message;
+			if (on && !can_send) frappe.msgprint(__("Set up a default outgoing Email Account too. Until then the phones use their own mail app."));
+			frm.reload_doc();
+		});
 		frm.add_custom_button(__("Delete data"), () => {
 			frappe.route_options = { team: frm.doc.name };
 			frappe.set_route("Form", "Mii Settings");

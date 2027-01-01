@@ -18,9 +18,9 @@ WALK_IN = "walk-in"
 USED_BY_SALES = {
 	"item": lambda sale: {line["code"] for line in sale["lines"]},
 	"customer": lambda sale: {sale["customer"]},
-	"method": lambda sale: {sale["method"]},
+	"method": lambda sale: {sale["method"], *(p["method"] for p in sale.get("payments") or [])},
 }
-WORDS = {"sale": "sale", "item": "item", "customer": "customer", "method": "payment method", "opening": "stock count", "move": "stock movement", "tax": "tax", "shift": "shift"}
+WORDS = {"sale": "sale", "item": "item", "customer": "customer", "method": "payment method", "opening": "stock count", "move": "stock movement", "tax": "tax", "shift": "shift", "purchase": "purchase", "expense": "petty cash expense"}
 
 
 def _allowed():
@@ -89,7 +89,9 @@ def _chosen(team, picks, upto, with_sales):
 	items = {r.record_id for r in chosen if r.kind == "item"}
 	for kind in ("opening", "move"):
 		chosen += [r for r in docs[kind].values() if (picks.get("stock") and shown(r)) or r.doc["code"] in items]
-	for kind in ("shift", "tax"):
+	if picks.get("stock"):
+		chosen += [r for r in docs["purchase"].values() if shown(r)]
+	for kind in ("shift", "tax", "expense"):
 		ids = picks.get(kind) or []
 		chosen += [r for id, r in docs[kind].items() if shown(r) and (ids == "all" or id in ids)]
 	return chosen, kept
@@ -200,7 +202,7 @@ def check_one(r):
 	_allowed()
 	if r.gone:
 		frappe.throw(_("This is already deleted. The phones still have to hear about it."))
-	if r.kind in ("opening", "move"):
+	if r.kind in ("opening", "move", "purchase"):
 		frappe.throw(_("Stock can only be deleted as a whole, or with its item, in Mii Settings."))
 	if r.record_id == WALK_IN:
 		frappe.throw(_("Every shop needs its walk-in customer."))
@@ -246,6 +248,14 @@ def delete_shop(team: str, confirm: str | None = None):
 		frappe.throw(_("This shop is already deleted"))
 	frappe.db.set_value("Mii Team", team, "removed", 1)
 	return _note(team, "The whole shop: " + (_in_words([r for kind in _docs(team, *WORDS).values() for r in kind.values()]) or "empty"), whole_shop=1)
+
+
+@frappe.whitelist(methods=["POST"])
+def allow_email(team: str, on: int | str = 0):
+	"""Lets this server e-mail bills to the customers of a shop, or no longer."""
+	_allowed()
+	frappe.db.set_value("Mii Team", team, "may_email", int(bool(cint(on))))
+	return {"on": bool(cint(on)), "can_send": api._can_send()}
 
 
 def _note(team, what, **more):
@@ -304,7 +314,7 @@ def delete_for_good(deletion: str, confirm: str | None = None):
 	frappe.db.sql("update `tabMii Record` set `before` = null, deletion = null where deletion = %s", deletion)
 	d.db_set("status", "Gone for good")
 	if d.whole_shop:
-		for doctype in ("Mii Record", "Mii Phone", "Mii Posting", "Mii ERPNext", "Mii Deletion", "Mii Usage", "Mii Agreement"):
+		for doctype in ("Mii Record", "Mii Phone", "Mii Posting", "Mii ERPNext", "Mii Deletion", "Mii Usage", "Mii Agreement", "Mii Delivery"):
 			frappe.db.delete(doctype, {"team": team})
 		frappe.db.delete("Mii Team", {"name": team})
 	return True

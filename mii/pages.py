@@ -1,4 +1,4 @@
-"""Serves the phone app at /pos, reports sent as a link at /r/ and the management app at /manage, so that installing this app on a site is all it takes.
+"""Serves the phone app at /pos, reports and bills sent as a link at /r/ and /b/, and the management app at /manage, so that installing this app on a site is all it takes.
 
 The files come from `npm run build`. They cannot be under /assets: the app has to answer for /pos itself to work without
 internet, and a browser only allows that to a worker that comes from the top of the site.
@@ -71,7 +71,7 @@ class ManageApp(BaseRenderer):
 
 
 class SharedReport(BaseRenderer):
-	"""A report that was sent as a link: /r/<id>#<key>. The page is the same for every report, because the server can't read them.
+	"""A report that was sent as a link: /r/<id>#<key>, or a bill at /b/<id>#<key>. The page is the same for each, because the server can't read them.
 
 	It is a part of the phone app. Its files have their own address, so that an older app on this phone can't answer for them.
 	"""
@@ -82,7 +82,8 @@ class SharedReport(BaseRenderer):
 	def _file(self):
 		folder = (FOLDER / "pos").resolve()
 		if not self.path.startswith("r/files/"):
-			return folder / "report.txt" if re.fullmatch(r"r/[a-z0-9]{8,20}", self.path) else folder
+			page = re.fullmatch(r"([rb])/[a-z0-9]{8,20}", self.path)
+			return folder / {"r": "report.txt", "b": "bill.txt"}[page[1]] if page else folder
 		file = (folder / self.path.removeprefix("r/files/")).resolve()
 		return file if file.is_relative_to(folder) and file.suffix != ".txt" else folder
 

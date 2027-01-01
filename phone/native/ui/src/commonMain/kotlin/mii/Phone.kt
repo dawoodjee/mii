@@ -42,7 +42,21 @@ interface Platform {
 
     /** The same for a short text, for a chat. */
     fun shareText(text: String, done: () -> Unit)
+
+    /** Opens [app] with [parcel] in it, ready to be sent, or the phone's own panel where that can't be done. */
+    fun send(parcel: Parcel, app: Chat)
+
+    /** Opens a page in the browser, or in the app that it belongs to. False when nothing can. */
+    fun open(url: String): Boolean
+
+    /** Opens the phone's print window. [make] writes the PDF for the paper that is chosen there. False when this phone can't print. */
+    fun print(name: String, make: (Paper) -> ByteArray): Boolean
 }
+
+enum class Chat { WHATSAPP, EMAIL }
+
+/** A PDF with the words that go with it. [subject] and [email] are only for the mail app. */
+class Parcel(val name: String, val pdf: ByteArray, val text: String, val subject: String, val email: String)
 
 /** How wide and high a photo of an item is stored. */
 const val PHOTO_SIDE = 320
@@ -121,6 +135,12 @@ class Phone(
 
     fun shareText(text: String, done: () -> Unit = {}) = platform.shareText(text, done)
 
+    fun send(parcel: Parcel, app: Chat) = platform.send(parcel, app)
+
+    fun open(url: String) = platform.open(url)
+
+    fun print(name: String, make: (Paper) -> ByteArray) = platform.print(name, make)
+
     override fun toJson(value: Any?) = element(value).toString()
 
     @Suppress("UNCHECKED_CAST")
@@ -146,6 +166,12 @@ class Phone(
             }
         }
     }
+}
+
+/** Writes a text so that it can be a part of an address. */
+internal fun forUrl(text: String) = text.encodeToByteArray().joinToString("") { b ->
+    val c = (b.toInt() and 0xff).toChar()
+    if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "-_.~") "$c" else "%" + b.toHexString(HexFormat.UpperCase)
 }
 
 private fun dayOf(at: Long) = Instant.fromEpochMilliseconds(at).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date

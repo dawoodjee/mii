@@ -285,7 +285,7 @@ private fun ItemTile(app: App, item: Item, qty: Int, left: Int?, kind: Tile) {
     val stock = left?.let(::left)
     val touch = Modifier.clickable(role = Role.Button) { app.tap(item.code, 1) }.semantics { if (qty > 0) stateDescription = "$qty in this sale" }
     @Composable
-    fun badge() = Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Moss.strong).sizeIn(minWidth = 24.dp, minHeight = 24.dp).padding(horizontal = 6.dp), Alignment.Center) {
+    fun badge(modifier: Modifier = Modifier) = Box(modifier.clip(RoundedCornerShape(12.dp)).background(Moss.strong).sizeIn(minWidth = 24.dp, minHeight = 24.dp).padding(horizontal = 6.dp), Alignment.Center) {
         Say("$qty", size = 13.sp, color = Color.White, bold = true)
     }
     if (kind == Tile.Row) return Column(Modifier.background(if (qty > 0) Moss.on else Color.Transparent).then(touch)) {
@@ -299,21 +299,21 @@ private fun ItemTile(app: App, item: Item, qty: Int, left: Int?, kind: Tile) {
         Line()
     }
     val small = kind == Tile.Small
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (qty > 0) Moss.on else Moss.side).then(touch)
-            .heightIn(min = if (small) 76.dp else 88.dp).padding(if (small) 6.dp else 10.dp, if (small) 8.dp else 10.dp),
-        Arrangement.spacedBy(2.dp),
-    ) {
-        if (picture != null) Image(
-            picture, null, Modifier.fillMaxWidth().height(if (small) 52.dp else 72.dp).padding(bottom = 4.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop,
-        )
-        Say(item.name, size = if (small) 14.sp else 15.sp, bold = true)
-        // The count goes below a price that needs the whole width.
-        FlowRow(Modifier.fillMaxWidth().heightIn(min = 24.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+    Box {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (qty > 0) Moss.on else Moss.side).then(touch)
+                .heightIn(min = if (small) 76.dp else 88.dp).padding(if (small) 6.dp else 10.dp, if (small) 8.dp else 10.dp),
+            Arrangement.spacedBy(2.dp),
+        ) {
+            if (picture != null) Image(
+                picture, null, Modifier.fillMaxWidth().height(if (small) 52.dp else 72.dp).padding(bottom = 4.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop,
+            )
+            Say(item.name, size = if (small) 14.sp else 15.sp, bold = true)
             Say(formatMoney(item.price), size = if (small) 13.sp else 16.sp, lines = 1)
-            if (qty > 0) badge()
+            if (stock != null && !small) Note(stock)
         }
-        if (stock != null && !small) Note(stock)
+        // On the corner, where it covers neither the name nor the price.
+        if (qty > 0) badge(Modifier.align(Alignment.TopEnd).offset(4.dp, (-6).dp))
     }
 }
 
@@ -367,12 +367,13 @@ private fun Cart(app: App, sale: Sale, modifier: Modifier, room: Dp?) = Column(
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Pill("Later", Modifier.weight(1f)) { app.later(sale.customerId) }
+        Pill("Share", Modifier.weight(1f), label = "Share this bill") { app.share(sale.customerId) }
         Pill("Pay", Modifier.weight(1f), strong = true) { app.pay(sale.customerId) }
     }
 }
 
 @Composable
-private fun Step(sign: String, label: String, action: () -> Unit) = Box(
+internal fun Step(sign: String, label: String, action: () -> Unit) = Box(
     Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClick = action).semantics { contentDescription = label }, Alignment.Center,
 ) { Say(sign, size = 20.sp) }
 

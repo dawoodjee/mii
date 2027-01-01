@@ -3,9 +3,9 @@
 Written in Kotlin. It runs in the browser, installs on Android and iOS, works with no
 internet, and keeps its data in SQLite on the phone.
 
-- `src/commonMain`: everything but the screens, so that native apps can use it too. `Shop.kt` has the rules, `Till.kt` is the
-  till at work (who is signed in, storing, sharing), `Server.kt` talks to `mii/api.py`, and `Device.kt` lists what a phone or browser has to offer.
-- `src/jsMain`: the screens, and the browser as a `Device` (`Browser.kt`).
+- `src/commonMain`: everything but the screens, so that native apps can use it too. `Shop.kt` has the rules, with
+  `Spending.kt`, `Bills.kt` and `Contacts.kt` for what is bought, sent and to whom. `Till.kt` is the till at work (who is signed in, storing, sharing), `Server.kt` talks to `mii/api.py`, and `Device.kt` lists what a phone or browser has to offer.
+- `src/jsMain`: the screens, and the browser as a `Device` (`Browser.kt`). `BillView.kt` is the page behind a link to a bill.
 - `src/jvmTest`: the till on a real SQLite file, with several phones and a small server.
 - `web`: page, styles, SQLite worker and offline worker.
 - `site`: what the website needs around the app. `index.html` is the landing page, `privacy.html`, `support.html` and `terms.html` go to `/privacy`, `/support` and `/terms`, and `opener.html` is the page at `/pos`.

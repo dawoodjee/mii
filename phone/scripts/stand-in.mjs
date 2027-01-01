@@ -11,6 +11,9 @@ const addPhone = (team, name) => {
 };
 const phonesOf = (team) => [...phones.values()].filter((p) => p.team === team && !p.removed);
 
+// A shop named "Mail" may have bills e-mailed. They only go into `outbox`, which the tests can ask for.
+const outbox = new Map();
+
 // A shop named "Plans" has to choose a plan, as on a site where that is on.
 const plans = [
   { title: 'Free', price: '', free: true, privacy: 'We analyse all you share: sales, items, prices, the names of customers and staff, and how you use the app.', support: 'Help by email, when we have time.' },
@@ -19,6 +22,7 @@ const plans = [
 const settings = (team) => ({
   currency: team.currency, items: false, stock: false, plan: team.plan ?? null, ask: team.name === 'Plans' && !team.plan,
   waiting: team.plan === 'Private', analysed: team.plan === 'Free' ? 'Everything' : 'Nothing',
+  email: team.name === 'Mail',
 });
 
 const open = {
@@ -33,8 +37,19 @@ const open = {
     codes.delete(clean);
     return team ? addPhone(team, phone) : refuse('code', 'That code is wrong or too old. Ask for a new one.');
   },
-  keep_report: ({ sealed }) => { const id = randomBytes(6).toString('hex'), stop = randomUUID(); reports.set(id, { sealed, stop }); return { id, stop }; },
-  read_report: ({ id }) => (reports.has(id) ? { sealed: reports.get(id).sealed } : refuse('gone', 'This report is no longer here.')),
+  keep_report: ({ sealed }) => { const id = randomBytes(6).toString('hex'), stop = randomUUID(); reports.set(id, { sealed, stop, version: 0 }); return { id, stop }; },
+  change_report: ({ id, stop, sealed }) => {
+    const r = reports.get(id);
+    if (!r || r.stop !== stop) return refuse('gone', 'This link is no longer here.');
+    Object.assign(r, { sealed, version: r.version + 1 });
+    return { version: r.version };
+  },
+  read_report: ({ id, have }) => {
+    const r = reports.get(id);
+    if (!r) return refuse('gone', 'This is no longer here.');
+    return have === r.version ? { same: true, version: r.version } : { sealed: r.sealed, version: r.version };
+  },
+  outbox: () => ({ mails: [...outbox.values()] }),
   stop_report: ({ id, stop }) => { if (reports.get(id)?.stop === stop) reports.delete(id); return {}; },
 };
 const forPhones = {
@@ -53,6 +68,15 @@ const forPhones = {
   plans_offered: () => ({ how_to_pay: 'Send it to 0977 000 000 with the name of your shop.', contact: 'help@example.com', places_left: 12, plans }),
   choose_plan: (me, { plan }) => { me.team.plan = plan; return settings(me.team); },
   erpnext_status: () => ({ connected: false }),
+  email_bills: (me, { bills }) => ({
+    results: bills.map(({ key, customer, sales, message }) => {
+      const who = me.team.records.get(`customer ${customer}`)?.doc;
+      const theirs = sales.every((id) => me.team.records.get(`sale ${id}`)?.doc.customer === customer);
+      if (!who?.email || !theirs) return { key, sent: false, message: who?.email ? 'This bill is not shared with the server yet.' : 'This customer has no e-mail address.' };
+      if (!outbox.has(key)) outbox.set(key, { to: who.email, sales: sales.length, message });
+      return { key, sent: true };
+    }),
+  }),
   sync: (me, { cursor, changes }) => {
     const { team } = me, accepted = [], refused = [];
     me.seen = Date.now();

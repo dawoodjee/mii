@@ -42,6 +42,13 @@ internal fun Element.summary(r: Summary, openDay: ((Part) -> Unit)? = null) {
             if (r.methods.size > 1) amounts("Total", r.all.paid).className = "sum"
         }
     }
+    if (r.spent.isNotEmpty()) {
+        el("h2", text = "Money out")
+        el("table") {
+            for ((label, sum) in r.spent) amounts(label, sum)
+            if (r.spent.size > 1) amounts("Total", r.spent.sumOf { it.second }).className = "sum"
+        }
+    }
     parts(if (r.isByMonth) "Months" else "Days", r.days, openDay)
     if (r.taxes.isNotEmpty()) {
         el("h2", text = "Tax in these sales")

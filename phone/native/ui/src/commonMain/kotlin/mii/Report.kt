@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -20,13 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PointMode
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.toPath
@@ -42,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private fun App.time(at: Long) = phone.dateTime(at).second.take(5)
+internal fun App.time(at: Long) = phone.dateTime(at).second.take(5)
 
 private fun App.shiftTime(at: Long) = if (at >= today) time(at) else "${phone.dateTime(at).first} ${time(at)}"
 
@@ -61,7 +55,7 @@ private fun Number(text: String, modifier: Modifier = Modifier, size: TextUnit =
 
 /** A name with one or more numbers behind it, each in a column of its own. With [open], a tap on it opens more. */
 @Composable
-private fun Columns(name: String, cells: List<String>, bold: Boolean = false, quiet: Boolean = false, line: Boolean = true, first: Float = 1.2f, open: (() -> Unit)? = null) =
+internal fun Columns(name: String, cells: List<String>, bold: Boolean = false, quiet: Boolean = false, line: Boolean = true, first: Float = 1.2f, open: (() -> Unit)? = null) =
     Column(if (open == null) Modifier else Modifier.clickable(role = Role.Button, onClick = open)) {
         val size = if (quiet) 13.sp else 15.sp
         val color = if (quiet) Moss.quiet else Moss.ink
@@ -209,6 +203,12 @@ internal fun ReportPage(app: App) {
             Reminder("Your shift since ${app.shiftTime(mine.openedAt)}", "Close shift", Modifier.padding(top = 12.dp)) { app.closeShift(mine) }
         }
         item("totals") { Totals(report) }
+        if (app.isAdmin && isNow) {
+            val owed = shop.statements()
+            if (owed.isNotEmpty()) item("owing") {
+                Reminder("${countOf(owed.size, "customer")} ${if (owed.size == 1) "owes" else "owe"} ${formatMoney(owed.sumOf { it.total })}.", "Unpaid bills", Modifier.padding(top = 12.dp)) { app.unpaidBills() }
+            }
+        }
         item("tabs") { PartTabs(parts, part) { app.reportPart = it } }
         when (part) {
             ReportPart.Summary -> {
@@ -235,6 +235,16 @@ private fun LazyListScope.summary(app: App, report: Summary) {
                 val one = report.methods.size == 1
                 for ((label, sum) in report.methods) Amounts(label, sum, line = !one, first = 2f)
                 if (!one) Amounts("Total", report.all.paid, bold = true, line = false)
+            }
+        }
+    }
+    if (report.spent.isNotEmpty()) {
+        heading("Money out")
+        item("spent") {
+            Column {
+                val one = report.spent.size == 1
+                for ((label, sum) in report.spent) Amounts(label, sum, line = !one, first = 2f)
+                if (!one) Amounts("Total", report.spent.sumOf { it.second }, bold = true, line = false)
             }
         }
     }
@@ -280,7 +290,7 @@ private fun LazyListScope.sales(app: App, sold: Sold, earlier: List<Sale>, oneDa
         if (!oneDay && people.any { it.second.all.size > FIRST_SALES }) item("all sales") {
             Link(if (app.allSales) "Show fewer" else "Show all ${countOf(sold.all.size, "sale")}") { app.allSales = !app.allSales }
         }
-        item("hint") { Note("Tap a sale to correct it, send a receipt or mark it paid.", Modifier.padding(top = 8.dp)) }
+        item("hint") { Note("Tap a sale to correct it, send it or mark it paid.", Modifier.padding(top = 8.dp)) }
     }
     if (earlier.isNotEmpty()) {
         heading("Owed from earlier days")
@@ -291,10 +301,13 @@ private fun LazyListScope.sales(app: App, sold: Sold, earlier: List<Sale>, oneDa
 
 private fun LazyListScope.stock(app: App) {
     val theirs = app.rules.stock
-    item("stock head") { Box(Modifier.padding(top = 12.dp)) { Columns("Item", if (theirs) listOf("Left") else listOf("Opening", "Sold", "Balance"), quiet = true, first = 1.8f) } }
+    val stock = app.shop.stock()
+    val bought = stock.any { it.bought != 0 }
+    val first = if (bought) 1.5f else 1.8f
+    item("stock head") { Box(Modifier.padding(top = 12.dp)) { Columns("Item", if (theirs) listOf("Left") else listOfNotNull("Opening", "Bought".takeIf { bought }, "Sold", "Balance"), quiet = true, first = first) } }
     val counted = app.shop.counted
-    items(app.shop.stock().filter { !theirs || it.item.code in counted }, { "stock ${it.item.code}" }) { line ->
-        Columns(line.item.name, (if (theirs) listOf(line.balance) else listOf(line.opening, line.sold, line.balance)).map { "$it" }, first = 1.8f)
+    items(stock.filter { !theirs || it.item.code in counted }, { "stock ${it.item.code}" }) { line ->
+        Columns(line.item.name, (if (theirs) listOf(line.balance) else listOfNotNull(line.opening, line.bought.takeIf { bought }, line.sold, line.balance)).map { "$it" }, first = first)
     }
     item("stock hint") { Note(if (theirs) "From ERPNext, less what was just sold." else "Sold since the last count, open sales included.", Modifier.padding(top = 8.dp)) }
 }
@@ -308,16 +321,7 @@ internal fun App.shareReport(span: Span): Unit = show("Share report") { close ->
     val report = remember { summary(span) }
     val link = remember { mutableStateOf(withLink) }
     Note(span.title)
-    Row(
-        Modifier.fillMaxWidth().toggleable(link.value, role = Role.Checkbox) { link.value = it }.padding(vertical = 6.dp),
-        Arrangement.spacedBy(12.dp),
-    ) {
-        Tick(link.value)
-        Column {
-            Say("Add a link to the full report", bold = true)
-            Note("Opens without Mii for $REPORT_DAYS days, for anyone who has it. Shows no customers.")
-        }
-    }
+    Check("Add a link to the full report", "Opens without Mii for $REPORT_DAYS days, for anyone who has it. Shows no customers.", link.value) { link.value = it }
     /** Large reports take a moment, which must not hold up the screens. */
     fun file(name: String, ending: String, type: String, write: () -> ByteArray) = act {
         till.note(name)
@@ -351,18 +355,9 @@ internal fun App.shareReport(span: Span): Unit = show("Share report") { close ->
     }
 }
 
-@Composable
-private fun Tick(on: Boolean) = Canvas(Modifier.padding(top = 1.dp).size(22.dp)) {
-    val corner = CornerRadius(5.dp.toPx())
-    if (!on) return@Canvas drawRoundRect(Moss.quiet, Offset(1.dp.toPx(), 1.dp.toPx()), Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()), corner, Stroke(1.5.dp.toPx()))
-    drawRoundRect(Moss.strong, cornerRadius = corner)
-    val points = listOf(Offset(.24f, .52f), Offset(.43f, .71f), Offset(.77f, .30f)).map { Offset(it.x * size.width, it.y * size.height) }
-    drawPoints(points, PointMode.Polygon, Color.White, 2.5.dp.toPx(), StrokeCap.Round)
-}
-
 /** A sale with its amount under Paid or under Unpaid. [first] is how wide its name is, next to an amount. */
 @Composable
-private fun SoldRow(app: App, s: Sale, time: String, first: Float) = Column(Modifier.clickable(role = Role.Button) { if (s.isUnpaid) app.settle(s) else app.saleDetails(s) }) {
+private fun SoldRow(app: App, s: Sale, time: String, first: Float) = Column(Modifier.clickable(role = Role.Button) { app.saleDetails(s) }) {
     val shop = app.shop
     Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(first)) {
@@ -409,12 +404,11 @@ internal fun App.closeShift(shift: Shift): Unit = show("Close shift") { close ->
     val counted = parseMoney(cash.value)
     // What it should be is shown only once something is entered, so that people count first.
     if (counted == null) Note("Count all the cash, also what you started with.") else {
-        val expected = shop.expectedCash(shift)
-        Say(differenceText(counted - expected), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, 20.sp, bold = true)
-        Note("Started with ${formatMoney(shift.float)}, cash sales ${formatMoney(expected - shift.float)}, so ${formatMoney(expected)}.")
+        Say(differenceText(counted - shop.expectedCash(shift)), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, 20.sp, bold = true)
+        Note(shop.expectedText(shift))
     }
     Field("Cash you counted", cash, keyboard = KeyboardType.Decimal, focus = true)
-    Field("Note (optional)", note, hint = "K50 for charcoal", last = true)
+    Field("Note (optional)", note, hint = "Why it is more or less", last = true)
     Submit("Close shift", this@closeShift) {
         save(till.shop.closeShift(shift.id, price(cash.value, "cash you counted"), note.value, phone.now()))
         close()
@@ -427,6 +421,7 @@ internal fun App.shiftDetails(s: Shift): Unit = show(s.owner.ifEmpty { "Shift" }
     Column {
         Amounts("Started with", s.float)
         for ((label, sum) in shop.paidByMethod(shop.salesOf(s))) Amounts(label, sum)
+        shop.cashOut(s).let { if (it > 0) Amounts("Cash paid out", -it) }
         if (!s.isOpen) {
             Amounts("Cash there should be", s.expected, bold = true)
             Amounts("Cash counted", s.counted, bold = true)
@@ -435,31 +430,4 @@ internal fun App.shiftDetails(s: Shift): Unit = show(s.owner.ifEmpty { "Shift" }
     if (!s.isOpen) Say(differenceText(s.difference), size = 20.sp, bold = true)
     if (s.note.isNotEmpty()) Say(s.note)
     if (!s.isOpen && s.owner == user?.name && shop.openShift(s.owner) == null) Link("Open the shift again", Modifier.fillMaxWidth()) { act { save(till.shop.reopenShift(s.id)); close() } }
-}
-
-/** Records the money for a sale that was closed unpaid. */
-internal fun App.settle(sale: Sale) = askMethod(sale, null) { m, change ->
-    act {
-        save(till.shop.settle(sale.id, m.id, phone.now(), user?.name ?: ""))
-        say("Paid ${formatMoney(sale.total)}, ${m.label}" + changeText(change), "Undo") { act { save(till.shop.unsettle(sale.id)) } }
-    }
-}
-
-internal fun App.saleDetails(sale: Sale): Unit = show(shop.customers[sale.customerId]?.name ?: "Sale") { close ->
-    val date = phone.dateTime(sale.paidAt!!).first
-    val time = time(sale.paidAt!!)
-    Note(listOf("$date $time", shop.methodLabel(sale), sale.owner).filter { it.isNotEmpty() }.joinToString(" · "))
-    Column {
-        for (l in sale.lines) Columns("${l.qty} × ${l.name}", listOf(formatMoney(l.amount)))
-        for ((tax, sum) in sale.taxes) if (!tax.included) Columns(tax.label, listOf(formatMoney(sum)))
-    }
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Say("Total"); Say(formatMoney(sale.total), size = 22.sp, bold = true) }
-    for ((tax, sum) in sale.taxes) if (tax.included) Note("${tax.label} in the total: ${formatMoney(sum)}")
-    Pill("Send receipt", Modifier.fillMaxWidth(), strong = true) {
-        act { till.note("receipt"); phone.share("receipt-$date-${time.replace(":", "h")}.pdf", "application/pdf", receipt(till.shop, sale, phone::dateTime)) }
-    }
-    Pill("Change payment method", Modifier.fillMaxWidth()) {
-        askMethod(sale, null, "What should it be?") { m, _ -> act { save(till.shop.changeMethod(sale.id, m.id)); say("Changed to ${m.label}") } }
-    }
-    Link("Open the sale again", Modifier.fillMaxWidth()) { close(); sellAgain(sale) }
 }

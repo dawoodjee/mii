@@ -1,7 +1,10 @@
 package mii
 
 import android.Manifest
+import android.app.Activity
+import android.app.Application
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.Context
@@ -10,7 +13,16 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.*
 import android.media.ExifInterface
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -34,6 +46,7 @@ import com.google.zxing.*
 import com.google.zxing.common.HybridBinarizer
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.Executors
 
 class Android(private val context: Context) : JavaPlatform() {
@@ -67,13 +80,68 @@ class Android(private val context: Context) : JavaPlatform() {
         return ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 75, it) }.toByteArray()
     }
 
-    override fun share(name: String, type: String, content: ByteArray, done: () -> Unit) {
-        // Only the last one is kept: the app that it went to has read it by the time there is another.
-        val folder = File(context.cacheDir, "sent").apply { deleteRecursively(); mkdirs() }
+    /** The file as another app may read it. Each has a folder of its own, because bills go out one right after the other. */
+    private fun sending(name: String, type: String, content: ByteArray): Intent {
+        val all = File(context.cacheDir, "sent")
+        all.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 3_600_000 }?.forEach { it.deleteRecursively() }
+        val folder = File(all, UUID.randomUUID().toString()).apply { mkdirs() }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.sent", File(folder, name).apply { writeBytes(content) })
         val send = Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri(name, uri)
-        choose(send, name, done)
+        return send
+    }
+
+    override fun share(name: String, type: String, content: ByteArray, done: () -> Unit) = choose(sending(name, type, content), name, done)
+
+    override fun send(parcel: Parcel, app: Chat) {
+        fun intent() = sending(parcel.name, "application/pdf", parcel.pdf).putExtra(Intent.EXTRA_TEXT, parcel.text).putExtra(Intent.EXTRA_SUBJECT, parcel.subject)
+            .apply { if (parcel.email.isNotEmpty()) putExtra(Intent.EXTRA_EMAIL, arrayOf(parcel.email)) }
+        val ready = when (app) {
+            Chat.WHATSAPP -> WHATSAPPS.filter(::isHere).map { intent().setPackage(it) }.let { found ->
+                // With both WhatsApps on the phone, only the person knows which one the shop uses.
+                if (found.size > 1) Intent.createChooser(found[0], parcel.name).putExtra(Intent.EXTRA_INITIAL_INTENTS, found.drop(1).toTypedArray()) else found.firstOrNull()
+            }
+            // Only mail apps answer to this address.
+            Chat.EMAIL -> intent().apply { selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")) }
+        }
+        if (ready == null || !start(ready)) choose(intent(), parcel.name) {}
+    }
+
+    private fun isHere(app: String) = try {
+        context.packageManager.getPackageInfo(app, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    private fun start(intent: Intent) = try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    }
+
+    override fun open(url: String) = start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
+    /** The window on the screen, because Android prints only from one. */
+    private var window: Activity? = null
+
+    init {
+        (context.applicationContext as? Application)?.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) { window = activity }
+            override fun onActivityResumed(activity: Activity) { window = activity }
+            override fun onActivityDestroyed(activity: Activity) { if (window === activity) window = null }
+            override fun onActivityCreated(activity: Activity, saved: Bundle?) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+        })
+    }
+
+    override fun print(name: String, make: (Paper) -> ByteArray): Boolean {
+        val printer = window?.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return false
+        printer.print(name, Printout(name, make), null)
+        return true
     }
 
     override fun shareText(text: String, done: () -> Unit) = choose(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null, done)
@@ -93,6 +161,35 @@ class Android(private val context: Context) : JavaPlatform() {
     }
 
     private var listening: BroadcastReceiver? = null
+}
+
+/** The one that most people have, and the one for shops. */
+private val WHATSAPPS = listOf("com.whatsapp", "com.whatsapp.w4b")
+
+/** Writes the PDF again for each paper that is tried in the print window: a large sheet, or the roll of a receipt printer. */
+private class Printout(private val name: String, private val make: (Paper) -> ByteArray) : PrintDocumentAdapter() {
+    private var pdf = ByteArray(0)
+
+    override fun onLayout(old: PrintAttributes?, new: PrintAttributes, cancel: CancellationSignal, then: LayoutResultCallback, extras: Bundle?) {
+        val size = new.mediaSize ?: PrintAttributes.MediaSize.ISO_A4
+        fun points(mils: Int) = mils * 72 / 1000
+        try {
+            val next = make(Paper(points(size.widthMils), points(size.heightMils)))
+            val same = next.contentEquals(pdf)
+            pdf = next
+            val info = PrintDocumentInfo.Builder("$name.pdf").setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN).build()
+            then.onLayoutFinished(info, !same)
+        } catch (e: Exception) {
+            then.onLayoutFailed("This can't be printed")
+        }
+    }
+
+    override fun onWrite(pages: Array<out PageRange>, to: ParcelFileDescriptor, cancel: CancellationSignal, then: WriteResultCallback) = try {
+        ParcelFileDescriptor.AutoCloseOutputStream(to).use { it.write(pdf) }
+        then.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+    } catch (e: java.io.IOException) {
+        then.onWriteFailed("This can't be printed")
+    }
 }
 
 @Composable

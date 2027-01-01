@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" style="background: #fafcf7">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fafcf7">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Your bill">
+<meta property="og:description" content="Made with Mii, the till on your phone">
+<title>Your bill</title>
+<link rel="icon" href="/r/files/mii-moss-192.png">
+<link rel="stylesheet" href="/r/files/mii.css">
+</head>
+<body class="shared">
+<div id="app"></div>
+<script type="module" src="/r/files/kotlin/mii.js"></script>
+</body>
+</html>

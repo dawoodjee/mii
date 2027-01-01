@@ -27,8 +27,9 @@ interface Device {
     suspend fun hashPin(pin: String, salt: String): String
 
     /**
-     * Locks [text] with AES-256-GCM. The key is the SHA-256 of [secret], which is only ever used once. The result is the
-     * 12 bytes that GCM starts from, followed by what it wrote and its tag, as base64. Null where this can't be done yet.
+     * Locks [text] with AES-256-GCM. The key is the SHA-256 of [secret], which belongs to one link. The result is the
+     * 12 bytes that GCM starts from, followed by what it wrote and its tag, as base64. Those 12 bytes have to be new and
+     * random each time, because a live bill is locked with the same key again. Null where this can't be done yet.
      */
     suspend fun seal(text: String, secret: String): String? = null
 

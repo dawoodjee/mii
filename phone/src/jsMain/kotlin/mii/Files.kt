@@ -103,6 +103,24 @@ suspend fun sendMessage(text: String): Boolean {
     }
 }
 
+enum class Shared { DONE, CLOSED, TAP_AGAIN, NOT_HERE }
+
+/** Shares a file with a message through the phone's share sheet. Some apps only take one of the two. */
+suspend fun shareFile(name: String, type: String, content: ByteArray, text: String, title: String): Shared {
+    val file: dynamic = js("new File([content], name, { type: type })")
+    val share: dynamic = js("({ files: [file] })")
+    val nav = window.navigator.asDynamic()
+    if (nav.canShare == undefined || !(nav.canShare(share) as Boolean)) return Shared.NOT_HERE
+    share.text = text
+    share.title = title
+    return try {
+        (nav.share(share) as Promise<dynamic>).await()
+        Shared.DONE
+    } catch (e: Throwable) {
+        when (e.asDynamic().name) { "AbortError" -> Shared.CLOSED; "NotAllowedError" -> Shared.TAP_AGAIN; else -> Shared.NOT_HERE }
+    }
+}
+
 private suspend fun keyFrom(secret: String): dynamic {
     val hash = (crypto.subtle.digest("SHA-256", js("new TextEncoder()").encode(secret)) as Promise<dynamic>).await()
     return (crypto.subtle.importKey("raw", hash, "AES-GCM", false, arrayOf("encrypt", "decrypt")) as Promise<dynamic>).await()

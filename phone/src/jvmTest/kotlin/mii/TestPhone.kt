@@ -48,6 +48,18 @@ class TestPhone(private val file: File, private val world: TestServer, override 
         }
     }
 
+    /** Lets time go by, and everything happen that was to happen in it. */
+    fun wait(ms: Int) {
+        clock += ms
+        val due = timers.filter { it.first <= ms }
+        timers -= due.toSet()
+        for (t in due) t.second()
+        run()
+    }
+
+    /** Not a real lock, so that the tests can look at what was sent. */
+    override suspend fun seal(text: String, secret: String) = "$secret|$text"
+
     override val zone = "Africa/Lusaka"
     override val visible = true
     override fun now() = clock++
@@ -91,6 +103,7 @@ class TestPhone(private val file: File, private val world: TestServer, override 
     override fun cutOff(name: String) { said += "cut off from $name" }
     override fun usersForgotten() { said += "users forgotten" }
     override fun paidTwice(text: String) { said += text }
+    override fun failed(text: String) { said += text }
 
     private companion object {
         var clock = 1_000L
@@ -131,6 +144,19 @@ class TestServer {
 
     /** The locked reports that were sent as links. */
     val reports = mutableMapOf<String, String>()
+    var changes = 0
+
+    /** The e-mails that went out, each once for its key, and whether this shop may send them. */
+    val emails = linkedMapOf<String, Doc>()
+    var mayEmail = true
+    var refuseEmail: Doc? = null
+
+    private fun email(bill: Doc): Doc {
+        val key = bill.getValue("key") as String
+        refuseEmail?.let { return mapOf("key" to key, "sent" to false) + it }
+        emails.getOrPut(key) { bill }
+        return mapOf("key" to key, "sent" to true)
+    }
 
     fun remove(token: String) { phones -= token }
 
@@ -142,11 +168,21 @@ class TestServer {
             return mapOf("token" to new, "phone" to "phone-${phones.size}", "shop" to "Test shop")
         }
         if (method == "keep_report") return mapOf("id" to "report-${reports.size}", "stop" to "stop").also { reports[it.getValue("id")] = body["sealed"] as String }
+        if (method == "change_report") {
+            if (body["id"] !in reports || body["stop"] != "stop") return mapOf("error" to "gone", "message" to "This link is no longer here.")
+            changes++
+            return mapOf("version" to changes).also { reports[body["id"] as String] = body["sealed"] as String }
+        }
         if (method == "stop_report") return emptyMap<String, Any?>().also { reports -= body["id"] as String }
         if (token !in phones) return mapOf("error" to "removed", "message" to "This phone is no longer part of the shop")
         if ("erpnext" in method) return erpnext
         when (method) {
             "phones" -> return mapOf("phones" to phones.map { mapOf("id" to it, "name" to "Phone ${it.last()}", "me" to (it == token), "seen" to 5) }, "recovery" to recovery)
+            "email_bills" -> {
+                if (!mayEmail) return mapOf("error" to "email", "message" to "This server does not send e-mail for your shop yet.")
+                @Suppress("UNCHECKED_CAST")
+                return mapOf("results" to (body["bills"] as List<Doc>).map(::email))
+            }
             "invite" -> return mapOf("code" to "12345678")
             "recovery" -> return mapOf("code" to "ABCDEFGH23456789").also { recovery = 0 }
             "remove_phone" -> return emptyMap<String, Any?>().also { phones -= body["phone"] as String }
@@ -169,7 +205,7 @@ class TestServer {
         return mapOf(
             "accepted" to accepted.map { mapOf("kind" to it.kind, "id" to it.id, "rev" to it.rev) },
             "records" to news.map { mapOf("kind" to it.kind, "id" to it.id, "rev" to it.rev, "doc" to it.doc, "yours" to it.by[token]) },
-            "cursor" to seq, "more" to false, "forget_users" to forgetUsers, "settings" to mapOf("currency" to "ZMW", "items" to false, "stock" to false) + plan,
+            "cursor" to seq, "more" to false, "forget_users" to forgetUsers, "settings" to mapOf("currency" to "ZMW", "items" to false, "stock" to false, "email" to mayEmail) + plan,
         )
     }
 }
