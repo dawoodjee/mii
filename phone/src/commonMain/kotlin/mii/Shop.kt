@@ -3,7 +3,7 @@ package mii
 /** Money is in hundredths: ngwee, cents. It is a whole number, so totals never pick up rounding errors. */
 typealias Money = Long
 
-const val APP_VERSION = "0.19.0"
+const val APP_VERSION = "0.20.0"
 
 const val WALK_IN = "walk-in"
 
@@ -173,6 +173,7 @@ data class Shop(
     val returns: Map<String, Return> = emptyMap(),
     val suppliers: Map<String, Supplier> = emptyMap(),
     val photos: Map<String, Photo> = emptyMap(),
+    val cash: Map<String, CashMove> = emptyMap(),
 ) {
     val openSales: List<Sale> get() = sales.values.filter { it.isOpen }
 
@@ -425,7 +426,7 @@ data class Shop(
         )
     }
 
-    /** What one of it cost last, from a stock count or a purchase, or null if nobody said. */
+    /** The last price paid for one, from a stock count or a purchase, or null if nobody said. */
     fun lastCost(code: String): Money? = costAt(code, Long.MAX_VALUE)
 
     /** The items whose stock was ever counted. With ERPNext's stock, only what it keeps count of. */

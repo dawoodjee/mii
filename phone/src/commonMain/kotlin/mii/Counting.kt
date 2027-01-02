@@ -23,7 +23,7 @@ fun Shop.lose(code: String, qty: Int, reason: String, note: String, stamp: Stamp
     val item = items.getValue(code)
     require(qty in 1..1_000_000) { "Enter how many" }
     require(reason.isNotBlank()) { "Choose what happened" }
-    val new = Loss(stamp.id, code, item.name, qty, reason.trim(), note.trim(), lastCost(code) ?: 0, stamp.at, stamp.user)
+    val new = Loss(stamp.id, code, item.name, qty, reason.trim(), note.trim(), unitCost(code) ?: 0, stamp.at, stamp.user)
     return copy(losses = losses + (new.id to new), moves = moves + new.move(back = false).let { it.id to it })
 }
 
@@ -120,6 +120,7 @@ data class Variance(val code: String, val name: String, val uom: String, val exp
  */
 fun Shop.variances(count: Count): List<Variance> {
     val codes = count.lines.map { it.code }.toSet()
+    val costs = Costs(this, codes)
     val openings = openings.values.filter { it.code in codes && it.count != count.id && !it.isVoid }.groupBy { it.code }
     val moves = moves.values.filter { it.code in codes }.groupBy { it.code }
     fun balance(from: Opening?, code: String, until: Long) = (from?.qty ?: 0) + moves[code].orEmpty().filter { it.at >= (from?.at ?: 0) && it.at < until }.sumOf { it.qty }
@@ -128,7 +129,7 @@ fun Shop.variances(count: Count): List<Variance> {
         val others = openings[line.code].orEmpty()
         val item = items[line.code]
         Variance(
-            line.code, item?.name ?: line.code, item?.uom ?: "", balance(others.filter { LATEST.compare(it, mine) < 0 }.maxWithOrNull(LATEST), line.code, mine.at), line.qty, costAt(line.code, mine.at),
+            line.code, item?.name ?: line.code, item?.uom ?: "", balance(others.filter { LATEST.compare(it, mine) < 0 }.maxWithOrNull(LATEST), line.code, mine.at), line.qty, costs.of(line.code, mine.at + 1),
             balance(others.maxWithOrNull(LATEST), line.code, Long.MAX_VALUE), balance((others + mine).maxWithOrNull(LATEST), line.code, Long.MAX_VALUE),
         )
     }
@@ -226,15 +227,12 @@ fun Shop.historyOf(code: String, day: (Long) -> String): List<StockEvent> {
     return out.filter { it.what != "Sold" || it.change != 0 }.asReversed()
 }
 
-/** What one of it cost at the moment [at], or else what it cost first after that. Null if nobody said. */
+/** The last price paid for one at the moment [at], or else the first one after that. Null if nobody said. A suggestion, and not what a profit is worked out with: see [Costs]. */
 fun Shop.costAt(code: String, at: Long): Money? {
     val known = openings.values.filter { it.code == code && it.orderPrice > 0 }.map { it.at to it.orderPrice } +
         purchases.values.filter { !it.cancelled }.flatMap { p -> p.lines.filter { it.code == code && it.cost > 0 }.map { p.at to it.cost } }
     return (known.filter { it.first <= at }.maxByOrNull { it.first } ?: known.minByOrNull { it.first })?.second
 }
-
-/** What the stock was worth just before [until], as far as the cost is known. Less than nothing is worth nothing. */
-fun Shop.stockValue(until: Long = Long.MAX_VALUE): Money = stock(until).filter { it.balance > 0 }.sumOf { (costAt(it.item.code, until) ?: 0) * it.balance }
 
 // What has to be bought
 

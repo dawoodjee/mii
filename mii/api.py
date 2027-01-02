@@ -21,9 +21,9 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils import add_days, cint, convert_utc_to_system_timezone, now_datetime
 
-from mii import android, erpnext, mail, plans, tax
+from mii import android, erpnext, fi, mail, plans, tax
 
-KINDS = {"customer", "item", "sale", "opening", "move", "method", "tax", "shift", "purchase", "expense", "count", "loss", "return", "supplier", "photo"}
+KINDS = {"customer", "item", "sale", "opening", "move", "method", "tax", "shift", "purchase", "expense", "count", "loss", "return", "supplier", "photo", "cash"}
 MAX_CHANGES = 200
 PAGE = 100  # with a photo on every item this is 3 MB, which a slow connection can still take
 MAX_PAGE = 4_000_000  # characters; the photos of purchases are larger, so fewer of them go at once
@@ -278,6 +278,7 @@ def sync(cursor: int | str = 0, changes: list | str | None = None, use: dict | N
 	if seq != start_seq:
 		frappe.db.sql("update `tabMii Team` set seq = %s, size = %s where name = %s", (seq, size, me.team))
 		erpnext.soon(me.team)
+		fi.soon(me.team)
 
 	page = _records("team = %(team)s and rev > %(cursor)s order by rev limit %(limit)s", team=me.team, cursor=cursor, limit=PAGE)
 	more = len(page) == PAGE
@@ -436,6 +437,97 @@ def _forget_erpnext(team):
 		frappe.delete_doc("Mii ERPNext", team, ignore_permissions=True, force=True)
 
 
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def fi_status(**_):
+	"""How the shop's Fi is doing, and what it refused."""
+	return _fi_status(_me().team)
+
+
+def _fi_status(team):
+	link = frappe.db.get_value("Mii Fi", team, ["connected", "url", "title", "account", "expenses", "purchases", "reports", "problem", "last_sent"], as_dict=True)
+	if not link or not link.connected:
+		return {"connected": False}
+	kinds = ("in", [kind for kind in fi.KINDS if link[f"{kind}s"]] or ["none"])
+	failed = frappe.get_all("Mii Fi Posting", {"team": team, "kind": kinds, "status": "Failed"}, ["kind", "record_id", "error"], order_by="creation", limit=20)
+	return {
+		"connected": True, "site": link.url, "name": link.title or link.account, "expenses": bool(link.expenses), "purchases": bool(link.purchases),
+		"reports": bool(link.reports), "problem": link.problem, "sent": _seconds_ago(link.last_sent),
+		"waiting": frappe.db.count("Mii Fi Posting", {"team": team, "kind": kinds, "status": ("!=", "Sent")}),
+		"failed": [{"kind": f.kind, "id": f.record_id, "error": f.error} for f in failed],
+	}  # fmt: skip
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=20, seconds=3600)
+@answers
+def connect_fi(
+	link: str | None = None, expenses: bool | int = False, purchases: bool | int = False, past: bool | int = False, zone: str | None = None, **_
+):  # fmt: skip
+	"""Connects the shop to its own Fi, with a one-time link that someone signed in there has made."""
+	team = _me().team
+	if zone not in available_timezones():
+		raise Refused("fi", "This phone's time zone is not known")
+	try:
+		fi.connect(team, link, cint(expenses), cint(purchases), cint(past), zone)
+	except (erpnext.Unreachable, erpnext.Rejected) as e:
+		raise Refused("fi", str(e)) from None
+	return _fi_status(team)
+
+
+def _with_fi():
+	team = _me().team
+	if not frappe.db.get_value("Mii Fi", team, "connected"):
+		raise Refused("fi", "Fi is not connected")
+	return team
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def use_fi(expenses: bool | int = False, purchases: bool | int = False, **_):
+	"""Chooses what goes to Fi from now on. What is there stays there."""
+	team = _with_fi()
+	frappe.db.set_value("Mii Fi", team, {"expenses": cint(expenses), "purchases": cint(purchases), "seen": 0})
+	fi.soon(team)
+	return _fi_status(team)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def retry_fi(**_):
+	"""Tries everything that failed again now."""
+	team = _with_fi()
+	frappe.db.set_value("Mii Fi Posting", {"team": team, "status": "Failed"}, {"next_try": None})
+	fi.soon(team)
+	return _fi_status(team)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@answers
+def disconnect_fi(**_):
+	"""Forgets the key. What Fi already has stays there."""
+	fi.disconnect(_me().team)
+	return {"connected": False}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=60, seconds=3600)
+@answers
+def send_fi_report(period: str | None = None, to: str | None = None, sums: dict | str | None = None, **more):
+	"""Sends the sums of a day, week or month to Fi. They are worked out on the phone, which has all the records."""
+	team, start = _with_fi(), more.get("from")
+	sums = frappe.parse_json(sums)
+	if period not in ("day", "week", "month") or not all(isinstance(d, str) and re.fullmatch(r"20\d\d-\d\d-\d\d", d) for d in (start, to)):
+		raise Refused("fi", "Choose a day, a week or a month")
+	if not isinstance(sums, dict) or not all(type(sums.get(k)) is int for k in (*fi.SUMS, "itemsWithoutCost")):
+		raise Refused("fi", "The server does not understand this version of the app")
+	try:
+		fi.send_report(team, period, start, to, sums)
+	except (erpnext.Unreachable, erpnext.Rejected) as e:
+		raise Refused("fi", str(e)) from None
+	return _fi_status(team)
+
+
 def lock(team):
 	"""The team's last revision and its size. Everyone else who wants to change its records waits until this is done."""
 	return frappe.db.sql("select seq, size from `tabMii Team` where name = %s for update", team)[0]
@@ -541,6 +633,9 @@ def about(kind, data):
 			at = _when(doc["at"] or doc["madeAt"])
 		elif kind == "loss":
 			what = f"{doc['qty']} {doc['name']}{', Cancelled' if doc['cancelled'] else ''}, {doc['owner']}: {doc['reason']} {doc['note']}".strip()
+			at = _when(doc["at"])
+		elif kind == "cash":
+			what = f"{doc['amount'] / 100:,.2f}{', Cancelled' if doc['cancelled'] else ''}, {doc['owner']}: {doc['why']} {doc['note']}".strip()
 			at = _when(doc["at"])
 		elif kind == "photo":
 			what, at = "Photo of a purchase", _when(doc["at"])

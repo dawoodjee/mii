@@ -48,16 +48,52 @@ fun Shop.cashOut(shift: Shift): Money {
 fun Shop.cashBack(shift: Shift): Money =
     returns.values.filter { !it.cancelled && it.owner == shift.owner && shift.during(it.at) && isCash(it.methodId) }.sumOf { it.total }
 
-/** What should be in the drawer: the cash at the start and the cash that came in, less what was paid out of it. */
-fun Shop.expectedCash(shift: Shift): Money = shift.float + cashIn(shift) + cashBack(shift) - cashOut(shift)
+/**
+ * Cash that someone put into their drawer (more than 0) or took out of it (less than 0), and that is no sale and was not spent:
+ * change, or money that goes to the bank. [why] is one of [CASH_IN] or [CASH_OUT], or their own words.
+ */
+data class CashMove(val id: String, val amount: Money, val why: String, val note: String, val at: Long, val owner: String, val cancelled: Boolean = false)
+
+val CASH_IN = listOf("Change", "From the owner")
+val CASH_OUT = listOf("To the bank", "To the safe", "To the owner")
+
+/** Records cash that went into the drawer, or with less than 0, out of it. It counts for the shift that is open. */
+fun Shop.moveCash(amount: Money, why: String, note: String, stamp: Stamp): Shop {
+    val shift = openShift(stamp.user)
+    require(shift != null) { "Start your shift first" }
+    require(amount != 0L) { "Enter the amount, like 25.50" }
+    require(why.isNotBlank()) { if (amount > 0) "Choose where it came from" else "Choose where it went" }
+    require(-amount <= maxOf(0, expectedCash(shift))) { "Only ${formatMoney(maxOf(0, expectedCash(shift)))} should be in the drawer" }
+    return copy(cash = cash + (stamp.id to CashMove(stamp.id, amount, why.trim(), note.trim(), stamp.at, stamp.user)))
+}
+
+fun Shop.cancelCash(id: String): Shop {
+    val old = cash.getValue(id)
+    require(!old.cancelled) { "This is already cancelled" }
+    return copy(cash = cash + (id to old.copy(cancelled = true)))
+}
+
+/** The cash that was put in or taken out during a shift, the last first. */
+fun Shop.cashMoves(shift: Shift): List<CashMove> = cash.values.filter { !it.cancelled && it.owner == shift.owner && shift.during(it.at) }.sortedByDescending { it.at }
+
+fun Shop.cashAdded(shift: Shift): Money = cashMoves(shift).sumOf { maxOf(0, it.amount) }
+
+fun Shop.cashTaken(shift: Shift): Money = -cashMoves(shift).sumOf { minOf(0, it.amount) }
+
+/** What should be in the drawer: the cash at the start and the cash that came in, less what was paid and taken out of it. */
+fun Shop.expectedCash(shift: Shift): Money = shift.float + cashIn(shift) + cashBack(shift) + cashMoves(shift).sumOf { it.amount } - cashOut(shift)
 
 /** How [expectedCash] was worked out, in words. */
 fun Shop.expectedText(shift: Shift): String {
     val out = cashOut(shift)
     val back = cashBack(shift)
+    val added = cashAdded(shift)
+    val taken = cashTaken(shift)
     return "Started with ${formatMoney(shift.float)}, cash sales ${formatMoney(cashIn(shift))}" +
         (if (back == 0L) "" else ", cash back from suppliers ${formatMoney(back)}") +
-        (if (out == 0L) "" else ", cash paid out ${formatMoney(out)}") + ", so ${formatMoney(expectedCash(shift))}."
+        (if (added == 0L) "" else ", put in ${formatMoney(added)}") +
+        (if (out == 0L) "" else ", cash paid out ${formatMoney(out)}") +
+        (if (taken == 0L) "" else ", taken out ${formatMoney(taken)}") + ", so ${formatMoney(expectedCash(shift))}."
 }
 
 fun Shop.closeShift(id: String, counted: Money, note: String, at: Long): Shop {
@@ -84,3 +120,29 @@ fun differenceText(difference: Money): String = when {
     difference < 0 -> "${formatMoney(-difference)} short"
     else -> "${formatMoney(difference)} over"
 }
+
+/** All the cash that came in and went out of the drawers in some time, and what the shifts that ended then were short (less than 0) or over. */
+data class CashBook(
+    /** From customers, also for older bills. */
+    val sales: Money, /** From suppliers. */ val back: Money, val added: Money, val spent: Money, val suppliers: Money, val taken: Money, val shifts: Int, val difference: Money,
+) {
+    val change: Money get() = sales + back + added - spent - suppliers - taken
+    val isEmpty: Boolean get() = shifts == 0 && listOf(sales, back, added, spent, suppliers, taken).all { it == 0L }
+}
+
+fun Shop.cashBook(from: Long, until: Long): CashBook {
+    fun here(at: Long) = at in from..<until
+    val moved = cash.values.filter { !it.cancelled && here(it.at) }
+    val closed = shiftsClosed(from, until)
+    return CashBook(
+        sold(from, until).paid.flatMap { it.parts }.filter { isCash(it.methodId) }.sumOf { it.amount },
+        returns.values.filter { !it.cancelled && here(it.at) && isCash(it.methodId) }.sumOf { it.total },
+        moved.sumOf { maxOf(0, it.amount) },
+        spentIn(from, until).filter { isCash(it.methodId) }.sumOf { it.amount },
+        purchases.values.flatMap { it.paidOut() }.filter { here(it.at) && isCash(it.methodId) }.sumOf { it.amount },
+        -moved.sumOf { minOf(0, it.amount) }, closed.size, closed.sumOf { it.difference },
+    )
+}
+
+/** What has changed in a closed shift since the cash was counted: a sale was corrected, or came in late from another phone. */
+fun Shop.changedSince(shift: Shift): Money = if (shift.isOpen) 0 else expectedCash(shift) - shift.expected

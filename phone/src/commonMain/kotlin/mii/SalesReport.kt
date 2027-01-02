@@ -214,8 +214,8 @@ fun Summary.asText(link: String?, dues: List<Due> = emptyList()): String = build
     if (link == null) append("\nhttps://mii.bantoo.app")
 }
 
-/** The report as a PDF. With [shop] it also lists every sale, with the customers' names. */
-fun Summary.asPdf(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> Pair<String, String> = { "" to "" }): ByteArray {
+/** The report as a PDF. With [shop] it also lists every sale, with the customers' names, and with [finances] what was earned. */
+fun Summary.asPdf(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> Pair<String, String> = { "" to "" }, finances: Finances? = null): ByteArray {
     fun moment(at: Long) = clock(dateTime, at)
     val pdf = Pdf()
 
@@ -287,6 +287,21 @@ fun Summary.asPdf(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> Pa
         for ((label, sum) in spent) pdf.line(label, formatMoney(sum))
         if (spent.size > 1) pdf.line("Total", formatMoney(spent.sumOf { it.second }), bold = true)
     }
+    if (finances != null) {
+        for ((title, rows) in finances.rows()) {
+            heading(title)
+            for (r in rows) pdf.line(r.label, r.text ?: formatMoney(r.sum), bold = r.bold)
+        }
+        if (finances.profit.items.isNotEmpty()) {
+            heading("Earned by item, without tax")
+            pdf.row("", "Sold", "Cost", "Left", quiet = true)
+            for (i in finances.profit.items) pdf.row("${i.qty} x ${i.name}", formatMoney(i.sales), formatMoney(i.cost ?: 0), formatMoney(i.gross))
+        }
+        if (finances.profit.missing.isNotEmpty()) {
+            heading("Sold without a known cost")
+            for (i in finances.profit.missing) pdf.line("${i.qty} x ${i.name}", formatMoney(i.sales))
+        }
+    }
     val closed = if (span == null) null else shop?.shiftsClosed(span.from, span.until)
     if (shifts.isNotEmpty()) {
         heading("Shifts")
@@ -319,8 +334,8 @@ fun Summary.asPdf(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> Pa
     return pdf.bytes()
 }
 
-/** The report as an Excel workbook. With [shop] it also lists every sale and what was in it, with the customers' names. */
-fun Summary.asExcel(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> Pair<String, String> = { "" to "" }): ByteArray {
+/** The report as an Excel workbook. With [shop] it also lists every sale and what was in it, with the customers' names, and with [finances] what was earned. */
+fun Summary.asExcel(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> Pair<String, String> = { "" to "" }, finances: Finances? = null): ByteArray {
     val book = Workbook()
     book.sheet("Report", listOf(30, 14, 14, 14)) {
         row(Cell.Title(this@asExcel.shop.ifEmpty { "Sales report" }))
@@ -350,6 +365,11 @@ fun Summary.asExcel(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> 
         sums("Tax in these sales", taxes)
         parts("Days", days)
         if (shop != null) sums("Money out", spent)
+        if (finances != null) for ((title, rows) in finances.rows()) {
+            row()
+            head(title, "Amount")
+            for (r in rows) row(if (r.bold) Cell.Bold(r.label) else Cell.Text(r.label), r.text?.let { Cell.Text(it) } ?: Cell.Amount(r.sum, r.bold))
+        }
         if (shifts.isNotEmpty()) {
             row()
             head("Shifts", "Difference", "Time")
@@ -359,6 +379,18 @@ fun Summary.asExcel(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> 
     book.sheet("Items", listOf(34, 12, 14), table = true) {
         head("Item", "Quantity", "Amount")
         for (i in items) row(Cell.Text(i.name), Cell.Count(i.qty), Cell.Amount(i.amount))
+    }
+    if (finances != null) {
+        val p = finances.profit
+        if (p.items.isNotEmpty() || p.missing.isNotEmpty()) book.sheet("Profit by item", listOf(34, 10, 14, 14, 14, 10), table = true) {
+            head("Item", "Quantity", "Sold, no tax", "Cost", "Left", "Margin")
+            for (i in p.items) row(Cell.Text(i.name), Cell.Count(i.qty), Cell.Amount(i.sales), Cell.Amount(i.cost ?: 0), Cell.Amount(i.gross), Cell.Text(marginText(i.gross, i.sales) ?: "-"))
+            for (i in p.missing) row(Cell.Text(i.name), Cell.Count(i.qty), Cell.Amount(i.sales), Cell.Text("Not known"), Cell.Empty, Cell.Empty)
+        }
+        if (finances.stock.isNotEmpty()) book.sheet("Stock value", listOf(34, 10, 14, 14), table = true) {
+            head("Item", "In stock", "Cost of one", "Value")
+            for (w in finances.stock) row(Cell.Text(w.item.name), Cell.Count(w.qty), w.cost?.let { Cell.Amount(it) } ?: Cell.Text("Not known"), w.value?.let { Cell.Amount(it) } ?: Cell.Empty)
+        }
     }
     if (shop != null && span != null) {
         val sales = shop.sold(span.from, span.until).all.sortedBy { it.at }

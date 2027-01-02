@@ -82,7 +82,10 @@ class ScreensTest {
     /** Something to tap that says more than [text]. */
     private fun ComposeUiTest.tap2(text: String) { see(text); onAllNodes(hasText(text) and hasClickAction()).onFirst().performClick() }
     private fun ComposeUiTest.press2(text: String) { see(text); onNode(hasText(text) and hasClickAction()).performScrollTo().performClick() }
-    private fun ComposeUiTest.press(label: String) = onNodeWithContentDescription(label).performClick()
+    private fun ComposeUiTest.press(label: String) {
+        waitUntil("$label to show", 10_000) { onAllNodes(hasContentDescription(label)).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription(label).performClick()
+    }
     private fun ComposeUiTest.type(label: String, text: String) = onNodeWithContentDescription(label).run { performTextClearance(); performTextInput(text) }
     private fun ComposeUiTest.pin(digits: String) = digits.forEach { d -> onNode(hasText("$d") and hasClickAction() and hasAnyAncestor(hasStateDescriptionOf4)).performClick() }
     private val hasStateDescriptionOf4 = SemanticsMatcher("is the keypad") { it.config.getOrNull(SemanticsProperties.StateDescription)?.endsWith("of 4") == true }
@@ -1053,6 +1056,79 @@ class ScreensTest {
             see("Only an admin can change this")
             press2("Mary")
             see("Only an admin can change another user.")
+        }
+    }
+
+    @Test
+    fun `the profit, the drawer and Fi on a small phone, and only for an admin`() {
+        val (_, app) = phone()
+        fun ComposeUiTest.fold(name: String) { onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(name) or hasText(name)); onAllNodes(hasText(name) and hasClickAction()).onFirst().performScrollTo().performClick() }
+        screen(app, 320, 640) {
+            start()
+            menu(app)
+            runBlocking {
+                app.act {
+                    app.till.save(app.till.shop.startShift(10_000, app.till.stamp()))
+                    var shop = app.till.shop.setOpening("Coke 500ml", 20, 900, 1500, app.till.stamp())
+                    shop = shop.change(WALK_IN, "Coke 500ml", 3, app.till.stamp()).change(WALK_IN, "Beef Burger", 1, app.till.stamp())
+                    app.till.save(shop.pay(shop.openSale(WALK_IN)!!.id, "cash", app.till.stamp().at, "Mary"))
+                }.join()
+            }
+            runOnUiThread { app.open(Tab.Report) }
+            fold("Cash in or out")
+            type("Amount", "60")
+            tap("To the bank")
+            picture("40-cash")
+            tap("Save")
+            see("K60 taken out")
+            assertEquals(-6000L, app.shop.cash.values.single().amount)
+            onNode(hasScrollToNodeAction()).performScrollToIndex(0)
+            tap("Profit")
+            see("Gross profit")
+            see("40%")
+            see("did not know what 1 piece cost")
+            picture("41-profit")
+            fold("By item")
+            fold("Stock value")
+            see("K153")
+            fold("Cash")
+            see("Taken out")
+            picture("42-profit-open")
+            runBlocking { app.act { app.till.startSharing("Mii Restaurant", "Till") }.join() }
+            runOnUiThread { app.open(Tab.More) }
+            see("Connect Fi")
+            press2("Connect Fi")
+            type("Link from Fi", "fi://link?site=https://fi.example.com&token=once")
+            picture("43-fi-connect")
+            tap("Connect")
+            see("Connected to Test books")
+            assertEquals(false, world.fiLinks.single()["past"])
+            see("Up to date.")
+            onNodeWithContentDescription("Disconnect Fi").performScrollTo()
+            picture("44-fi")
+            runOnUiThread { app.open(Tab.Report) }
+            press("Share this report")
+            see("Sales, costs, profit and cash as sums")
+            picture("45-share")
+            onNode(hasText("Fi") and hasClickAction() or hasContentDescription("Fi") or (hasText("Sales, costs, profit", substring = true) and hasClickAction())).performScrollTo().performClick()
+            see("Sent to Fi")
+            assertEquals("day", world.fiReport!!["period"])
+            runOnUiThread { app.open(Tab.Stock) }
+            onAllNodes(hasText("Coke 500ml", substring = true) and hasClickAction()).onFirst().performClick()
+            onNodeWithContentDescription("Order price (optional)").assert(hasText("9"))
+            tap("Close")
+            // Someone who is no admin sees neither the profit nor what things cost.
+            runBlocking { app.act { app.till.signIn(app.till.addUser("Joseph", "5678"), "5678") }.join() }
+            runOnUiThread { app.open(Tab.Report) }
+            waitForIdle()
+            onAllNodes(hasText("Profit")).assertCountEquals(0)
+            press("Share this report")
+            see("Excel")
+            onAllNodes(hasText("Add profit", substring = true)).assertCountEquals(0)
+            tap("Close")
+            runOnUiThread { app.open(Tab.Stock) }
+            onAllNodes(hasText("Coke 500ml", substring = true) and hasClickAction()).onFirst().performClick()
+            onNodeWithContentDescription("Order price (optional)").assert(hasText("9").not())
         }
     }
 

@@ -26,6 +26,15 @@ class ErpNext(
     val sent: Int?, val waiting: Int, val failed: List<ErpRefusal>, val priceList: String?, val warehouse: String?, val choices: List<String>,
 )
 
+/**
+ * The shop's Fi, where its books are kept. [expenses] and [purchases] say what goes there. [waiting] and [failed] are records
+ * that are not there yet, and [reports] says whether that Fi can take the sums of a day, week or month.
+ */
+class Fi(
+    val connected: Boolean, val site: String, val name: String, val expenses: Boolean, val purchases: Boolean, val reports: Boolean, val problem: String?,
+    val sent: Int?, val waiting: Int, val failed: List<ErpRefusal>,
+)
+
 /** [forgetUsers] names the last time someone removed the users of this phone on the server, if ever. */
 class Answer(val accepted: Map<Key, String>, val records: List<Remote>, val cursor: String, val more: Boolean, val forgetUsers: String?, val rules: Rules?)
 
@@ -131,6 +140,27 @@ class Server(private val device: Device) {
     suspend fun erpRetry(team: Team) = erpnext(team, "retry_erpnext")
 
     suspend fun erpDisconnect(team: Team) = erpnext(team, "disconnect_erpnext")
+
+    private suspend fun fi(team: Team, method: String, body: Doc = emptyMap()): Fi {
+        val a = ask(method, team.token, body)
+        return Fi(
+            a["connected"] == true, a.text("site") ?: "", a.text("name") ?: "", a["expenses"] == true, a["purchases"] == true, a["reports"] == true, a.text("problem"),
+            a.number("sent"), a.number("waiting") ?: 0, a.docs("failed").map { ErpRefusal(it.text("kind") ?: "", it.text("id") ?: "", it.text("error") ?: "") },
+        )
+    }
+
+    suspend fun fiStatus(team: Team) = fi(team, "fi_status")
+
+    suspend fun fiConnect(team: Team, link: String, expenses: Boolean, purchases: Boolean, past: Boolean) =
+        fi(team, "connect_fi", mapOf("link" to link, "expenses" to expenses, "purchases" to purchases, "past" to past, "zone" to device.zone))
+
+    suspend fun fiUse(team: Team, expenses: Boolean, purchases: Boolean) = fi(team, "use_fi", mapOf("expenses" to expenses, "purchases" to purchases))
+
+    suspend fun fiRetry(team: Team) = fi(team, "retry_fi")
+
+    suspend fun fiDisconnect(team: Team) = fi(team, "disconnect_fi")
+
+    suspend fun fiReport(team: Team, period: String, from: String, to: String, sums: Doc) { ask("send_fi_report", team.token, mapOf("period" to period, "from" to from, "to" to to, "sums" to sums)) }
 
     suspend fun exchange(team: Team, cursor: String, out: List<Outgoing>, use: Doc?): Answer {
         val changes = out.map { mapOf("kind" to it.key.kind, "id" to it.key.id, "rev" to (it.rev ?: "0"), "change" to it.change, "doc" to it.doc) }

@@ -166,7 +166,7 @@ internal fun Fold(label: String, first: Boolean = false, content: @Composable Co
 
 @Composable
 internal fun Tabs(names: List<String>, now: String, choose: (String) -> Unit) = Column {
-    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(if (names.size > 4) 13.dp else 20.dp)) {
         for (name in names) Box(
             Modifier.selectable(name == now, role = Role.Tab) { choose(name) }.heightIn(min = 44.dp)
                 .drawBehind { if (name == now) drawLine(Moss.strong, Offset(0f, size.height), Offset(size.width, size.height), 2.dp.toPx()) },

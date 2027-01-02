@@ -1,0 +1,150 @@
+{
+ "actions": [],
+ "autoname": "field:team",
+ "naming_rule": "By fieldname",
+ "title_field": "url",
+ "creation": "2027-01-02 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "team",
+  "connected",
+  "url",
+  "account",
+  "title",
+  "api_key",
+  "api_secret",
+  "time_zone",
+  "expenses",
+  "purchases",
+  "reports",
+  "since",
+  "seen",
+  "last_sent",
+  "problem"
+ ],
+ "fields": [
+  {
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "label": "Shop",
+   "options": "Mii Team",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "connected",
+   "fieldtype": "Check",
+   "label": "Connected",
+   "default": "0",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "url",
+   "fieldtype": "Data",
+   "label": "Fi address",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "account",
+   "fieldtype": "Data",
+   "label": "User in Fi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Business in Fi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Data",
+   "label": "API key",
+   "read_only": 1
+  },
+  {
+   "fieldname": "api_secret",
+   "fieldtype": "Password",
+   "label": "API secret",
+   "read_only": 1
+  },
+  {
+   "fieldname": "time_zone",
+   "fieldtype": "Data",
+   "label": "Time zone",
+   "reqd": 1
+  },
+  {
+   "fieldname": "expenses",
+   "fieldtype": "Check",
+   "label": "Sends expenses",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "purchases",
+   "fieldtype": "Check",
+   "label": "Sends purchases",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reports",
+   "fieldtype": "Check",
+   "label": "Takes reports",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "since",
+   "fieldtype": "Long Int",
+   "label": "For records since (milliseconds)",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seen",
+   "fieldtype": "Int",
+   "label": "Looked at up to revision",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sent",
+   "fieldtype": "Datetime",
+   "label": "Last sent",
+   "read_only": 1
+  },
+  {
+   "fieldname": "problem",
+   "fieldtype": "Small Text",
+   "label": "Problem",
+   "read_only": 1,
+   "in_list_view": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2027-01-02 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Mii POS",
+ "name": "Mii Fi",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "delete": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

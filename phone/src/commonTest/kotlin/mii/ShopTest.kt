@@ -299,7 +299,7 @@ class ShopTest {
     @Test fun excelGetsRealNumbersAndEverySale() {
         val (s, report) = week()
         val span = Span(Period.WEEK, 0, 7 * 86_400_000L, "", "")
-        val file = report.asExcel(s, span) { "2026-12-25" to "12:00:00" }.decodeToString()
+        val file = report.asExcel(s, span, { "2026-12-25" to "12:00:00" }).decodeToString()
         for (part in listOf("Mii &amp; Co", "<v>135.50</v>", "<v>46381.5</v>", "Items in each sale", "Airtel 0977123456", "xl/worksheets/sheet4.xml")) assertContains(file, part)
         assertTrue("0977123456" !in report.asExcel().decodeToString())
     }

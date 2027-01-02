@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from mii import api, erpnext, mail, tax
+from mii import api, erpnext, fi, mail, tax
 
 WALK_IN = "walk-in"
 # The kinds that sales point to, and the field of a sale that does.
@@ -22,7 +22,7 @@ USED_BY_SALES = {
 }
 # What goes when all the stock goes, apart from the counts and movements themselves.
 STOCK_PAPERS = ("purchase", "count", "loss", "return", "photo")
-WORDS = {"sale": "sale", "item": "item", "customer": "customer", "method": "payment method", "opening": "stock count", "move": "stock movement", "tax": "tax", "shift": "shift", "purchase": "purchase", "expense": "petty cash expense", "count": "count of several items", "loss": "stock loss", "return": "return to a supplier", "supplier": "supplier", "photo": "photo of a purchase"}
+WORDS = {"sale": "sale", "item": "item", "customer": "customer", "method": "payment method", "opening": "stock count", "move": "stock movement", "tax": "tax", "shift": "shift", "purchase": "purchase", "expense": "petty cash expense", "count": "count of several items", "loss": "stock loss", "return": "return to a supplier", "supplier": "supplier", "photo": "photo of a purchase", "cash": "cash movement"}
 
 
 def _allowed():
@@ -93,7 +93,7 @@ def _chosen(team, picks, upto, with_sales):
 		chosen += [r for r in docs[kind].values() if (picks.get("stock") and shown(r)) or r.doc["code"] in items]
 	if picks.get("stock"):
 		chosen += [r for kind in STOCK_PAPERS for r in docs[kind].values() if shown(r)]
-	for kind in ("shift", "tax", "expense", "supplier"):
+	for kind in ("shift", "tax", "expense", "supplier", "cash"):
 		ids = picks.get(kind) or []
 		chosen += [r for id, r in docs[kind].items() if shown(r) and (ids == "all" or id in ids)]
 	return chosen, kept
@@ -279,6 +279,7 @@ def _note(team, what, **more):
 def _done(team, seq, size):
 	frappe.db.sql("update `tabMii Team` set seq = %s, size = %s where name = %s", (seq, size, team))
 	erpnext.soon(team)
+	fi.soon(team)
 
 
 def _open_deletion(name):
@@ -328,7 +329,7 @@ def delete_for_good(deletion: str, confirm: str | None = None):
 	frappe.db.sql("update `tabMii Record` set `before` = null, deletion = null where deletion = %s", deletion)
 	d.db_set("status", "Gone for good")
 	if d.whole_shop:
-		for doctype in ("Mii Record", "Mii Phone", "Mii Posting", "Mii ERPNext", "Mii Deletion", "Mii Usage", "Mii Agreement", "Mii Delivery"):
+		for doctype in ("Mii Record", "Mii Phone", "Mii Posting", "Mii ERPNext", "Mii Fi Posting", "Mii Fi", "Mii Deletion", "Mii Usage", "Mii Agreement", "Mii Delivery"):
 			frappe.db.delete(doctype, {"team": team})
 		frappe.db.delete("Mii Team", {"name": team})
 	return True

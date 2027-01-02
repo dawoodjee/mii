@@ -849,7 +849,7 @@ private fun stock() {
 private fun countItem(item: Item) = sheet(item.name) { close ->
     el("p", "note", "Count what you have now.")
     val qty = field("Quantity (${item.uom})", mode = "numeric")
-    val order = field("Order price (optional)", shop.lastCost(item.code)?.let(::priceText) ?: "", "decimal")
+    val order = field("Order price (optional)", if (till.isAdmin) shop.unitCost(item.code)?.let(::priceText) ?: "" else "", "decimal")
     val selling = field("Selling price", priceText(item.price), "decimal")
     val low = if (till.isAdmin) lowStockFields(item) else null
     button("History", "link wide") { itemHistory(item) }
@@ -946,7 +946,7 @@ private fun report() {
         totals(report)
         if (till.isAdmin && isNow) billsToSend()
         // The stock is what is left now, so an earlier period has none.
-        val tabs = listOfNotNull("Summary", "Items", "Sales", if (isNow) "Stock" else null)
+        val tabs = listOfNotNull("Summary", "Items", "Sales", if (isNow) "Stock" else null, if (till.isAdmin) "Profit" else null)
         val tab = reportTab.takeIf { it in tabs } ?: tabs.first()
         el("div", "parts") {
             setAttribute("role", "tablist")
@@ -966,6 +966,7 @@ private fun report() {
             }
             "Items" -> if (report.items.isEmpty()) el("p", "note", "Nothing sold.") else itemsSold(report, all = true)
             "Sales" -> saleList(sold, if (isNow) shop.owedBefore(sold) else emptyList(), oneDay)
+            "Profit" -> profitPage(span)
             else -> stockList()
         }
     }
@@ -1034,6 +1035,7 @@ private fun Element.shiftList(span: Span, isToday: Boolean, mine: Shift?) {
         el("p", "note", "Count the cash when you start and when you stop, to see if it is right.")
         button("Start shift") { startShift() }
     }
+    if (isToday && mine != null) button("Cash in or out") { moveCash() }
 }
 
 private fun startShift() = sheet("Start shift") { close ->
@@ -1083,13 +1085,16 @@ private fun shiftDetails(s: Shift) = sheet(s.owner.ifEmpty { "Shift" }) { close 
         amounts("Started with", s.float)
         for ((label, sum) in shop.paidByMethod(sold)) amounts(label, sum)
         shop.cashBack(s).let { if (it > 0) amounts("Cash back from suppliers", it) }
+        shop.cashAdded(s).let { if (it > 0) amounts("Cash put in", it) }
         shop.cashOut(s).let { if (it > 0) amounts("Cash paid out", -it) }
+        shop.cashTaken(s).let { if (it > 0) amounts("Cash taken out", -it) }
         if (!s.isOpen) {
             amounts("Cash there should be", s.expected).className = "sum"
             amounts("Cash counted", s.counted).className = "sum"
         }
     }
     if (!s.isOpen) el("p", "change", differenceText(s.difference))
+    shiftCash(s, close)
     if (s.note.isNotEmpty()) el("p", text = s.note)
     if (!s.isOpen && s.owner == user?.name && shop.openShift(s.owner) == null) button("Open the shift again", "link wide") {
         act { save(shop.reopenShift(s.id)); close(); render() }
@@ -1308,6 +1313,7 @@ private fun Element.sharing() {
     val place = el("section", "erp") { setAttribute("aria-label", "ERPNext"); el("p", "note", "Connecting.") }
     fun show(erp: ErpNext) { place.textContent = ""; place.erpNext(team, erp, ::show) }
     launch({ e -> place.textContent = ""; place.el("p", "note", e.message ?: "That did not work") }) { show(server.erpStatus(team)) }
+    fiPart()
 }
 
 private fun Element.erpNext(team: Team, erp: ErpNext, show: (ErpNext) -> Unit) {
@@ -1558,7 +1564,9 @@ private fun shareReport(span: Span): Unit = sheet("Share report") { close ->
     val report = shop.summary(span, team?.shop ?: "", now, ::localDateTime)
     el("p", "note", span.title)
     val link = check("Add a link to the full report", "Opens without Mii for $REPORT_DAYS days, for anyone who has it. The link shows no customers.", window.localStorage["mii-link"] != "0")
-    el("div", "list") {
+    val profit = if (till.isAdmin && !rules.stock) check("Add profit and stock value", "Only to the PDF and Excel file, never to the link or message.", false) else null
+    fun finances() = if (profit?.checked == true) shop.finances(span) else null
+    val ways = el("div", "list") {
         choice("WhatsApp message", "Totals, who owes and top items") {
             window.localStorage["mii-link"] = if (link.checked) "1" else "0"
             note("text")
@@ -1578,12 +1586,20 @@ private fun shareReport(span: Span): Unit = sheet("Share report") { close ->
         choice("PDF", "Every sale, to read or print") {
             note("pdf")
             close()
-            saveFile("sales-${span.file}.pdf", "application/pdf", report.asPdf(shop, span, ::localDateTime)) { toast("PDF saved in your downloads") }
+            saveFile("sales-${span.file}.pdf", "application/pdf", report.asPdf(shop, span, ::localDateTime, finances())) { toast("PDF saved in your downloads") }
         }
         choice("Excel", "Every sale, to sort and add up") {
             note("excel")
             close()
-            saveFile("sales-${span.file}.xlsx", EXCEL, report.asExcel(shop, span, ::localDateTime)) { toast("Excel file saved in your downloads") }
+            saveFile("sales-${span.file}.xlsx", EXCEL, report.asExcel(shop, span, ::localDateTime, finances())) { toast("Excel file saved in your downloads") }
+        }
+    }
+    // Only where there is a Fi to send it to.
+    if (profit != null && team != null && span.period != Period.ALL) launch({}) {
+        if (till.fiStatus().connected && ways.isConnected) ways.choice("Fi", "Sales, costs, profit and cash as sums, without names") {
+            till.fiReport(span)
+            close()
+            toast("Sent to Fi")
         }
     }
     val sent = sentLinks

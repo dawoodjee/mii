@@ -87,6 +87,7 @@ internal fun Sharing(app: App) {
         ) { app.choosePlan() }
     }
     Section("ERPNext") { ErpNextPart(app, team) }
+    if (app.isAdmin) Section("Fi") { FiPart(app, team) }
 }
 
 // Phones

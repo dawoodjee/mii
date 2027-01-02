@@ -91,6 +91,13 @@ val MIGRATIONS = listOf(
         "DELETE FROM sync_rev",
         "DELETE FROM setting WHERE name = 'cursor'",
     ),
+    listOf(
+        "CREATE TABLE cash_move (id TEXT PRIMARY KEY, amount INTEGER NOT NULL, why TEXT NOT NULL, note TEXT NOT NULL, at INTEGER NOT NULL, " +
+            "owner TEXT NOT NULL, cancelled INTEGER NOT NULL)",
+        // As above, for what the version before this one skipped.
+        "DELETE FROM sync_rev",
+        "DELETE FROM setting WHERE name = 'cursor'",
+    ),
 )
 
 /** The statements that bring storage from [version] (0 for a new phone) to the latest. */
@@ -101,7 +108,7 @@ fun migrate(version: Int): List<Sql> =
 /** The tables that hold the shop, in the order [shopFrom] expects them. */
 val SHOP_TABLES = listOf(
     "customer", "item", "sale", "sale_item", "stock_opening", "stock_move", "pay_method", "tax", "shift", "sale_payment", "purchase", "purchase_item", "expense",
-    "sale_installment", "purchase_installment", "stock_count", "stock_count_item", "stock_loss", "purchase_return", "purchase_return_item", "supplier", "photo",
+    "sale_installment", "purchase_installment", "stock_count", "stock_count_item", "stock_loss", "purchase_return", "purchase_return_item", "supplier", "photo", "cash_move",
 )
 
 private fun insert(table: String, vararg args: Any?) =
@@ -163,6 +170,7 @@ fun changes(old: Shop, new: Shop): List<Sql> = buildList {
     }
     diff(old.suppliers, new.suppliers, drop("supplier")) { listOf(insert("supplier", it.id, it.name, it.phone, it.email, it.note)) }
     diff(old.photos, new.photos, drop("photo")) { listOf(insert("photo", it.id, it.of, it.image, it.at)) }
+    diff(old.cash, new.cash, drop("cash_move")) { listOf(insert("cash_move", it.id, it.amount, it.why, it.note, it.at, it.owner, if (it.cancelled) 1 else 0)) }
     diff(old.moves, new.moves, drop("stock_move")) { listOf(insert("stock_move", it.id, it.code, it.qty, it.at)) }
 }
 
@@ -235,6 +243,7 @@ fun shopFrom(tables: List<List<List<Any?>>>): Shop {
         table("purchase_return").map { Return(it[0].s(), it[1].s(), it[2].s(), returned[it[0].s()].orEmpty(), it[3].l(), it[4].s(), it[5].s(), it[6].i() == 1) }.associateBy { it.id },
         table("supplier").map { Supplier(it[0].s(), it[1].s(), it[2].s(), it[3].s(), it[4].s()) }.associateBy { it.id },
         table("photo").map { Photo(it[0].s(), it[1].s(), it[2].s(), it[3].l()) }.associateBy { it.id },
+        table("cash_move").map { CashMove(it[0].s(), it[1].l(), it[2].s(), it[3].s(), it[4].l(), it[5].s(), it[6].i() == 1) }.associateBy { it.id },
     )
 }
 

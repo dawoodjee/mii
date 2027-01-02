@@ -96,6 +96,7 @@ private fun Loss.doc(): Doc = mapOf(
 private fun Return.doc(): Doc =
     mapOf("purchase" to purchase, "supplier" to supplier, "lines" to docs(lines), "at" to at, "owner" to owner, "method" to methodId, "cancelled" to cancelled)
 private fun Supplier.doc(): Doc = mapOf("name" to name, "phone" to phone, "email" to email, "note" to note)
+private fun CashMove.doc(): Doc = mapOf("amount" to amount, "why" to why, "note" to note, "at" to at, "owner" to owner, "cancelled" to cancelled)
 private fun Photo.doc(): Doc = mapOf("of" to of, "image" to image, "at" to at)
 private fun Expense.doc(): Doc =
     mapOf("category" to category, "note" to note, "amount" to amount, "at" to at, "owner" to owner, "method" to methodId, "cancelled" to cancelled)
@@ -157,6 +158,7 @@ fun Shop.doc(key: Key): Doc? = when (key.kind) {
     "return" -> returns[key.id]?.doc()
     "supplier" -> suppliers[key.id]?.doc()
     "photo" -> photos[key.id]?.doc()
+    "cash" -> cash[key.id]?.doc()
     else -> null
 }
 
@@ -181,13 +183,14 @@ fun Shop.put(records: List<Pair<Key, Doc>>): Shop {
     val returns = returns.toMutableMap()
     val suppliers = suppliers.toMutableMap()
     val photos = photos.toMutableMap()
+    val cash = cash.toMutableMap()
     for ((key, d) in records) {
         val id = key.id
         if (d.isDeleted) {
             when (key.kind) {
                 "customer" -> customers; "item" -> items; "sale" -> sales; "opening" -> openings; "move" -> moves; "method" -> methods
                 "tax" -> taxes; "shift" -> shifts; "purchase" -> purchases; "expense" -> expenses; "count" -> counts; "loss" -> losses
-                "return" -> returns; "supplier" -> suppliers; "photo" -> photos
+                "return" -> returns; "supplier" -> suppliers; "photo" -> photos; "cash" -> cash
                 else -> continue
             }.remove(id)
             continue
@@ -218,9 +221,10 @@ fun Shop.put(records: List<Pair<Key, Doc>>): Shop {
                 Return(id, d["purchase"].text(), d["supplier"].text(), linesFrom(d), d["at"].long(), d["owner"].text(), d["method"].text(), d["cancelled"] == true)
             "supplier" -> suppliers[id] = Supplier(id, d["name"].text(), d["phone"].text(), d["email"].text(), d["note"].text())
             "photo" -> photos[id] = Photo(id, d["of"].text(), d["image"].text(), d["at"].long())
+            "cash" -> cash[id] = CashMove(id, d["amount"].long(), d["why"].text(), d["note"].text(), d["at"].long(), d["owner"].text(), d["cancelled"] == true)
         }
     }
-    return Shop(customers, items, sales, openings, moves, methods, taxes, shifts, purchases, expenses, counts, losses, returns, suppliers, photos)
+    return Shop(customers, items, sales, openings, moves, methods, taxes, shifts, purchases, expenses, counts, losses, returns, suppliers, photos, cash)
 }
 
 /** The records that differ between two states of the shop, with how each was before. */
@@ -249,6 +253,7 @@ fun changedRecords(old: Shop, new: Shop): List<Pending> = buildList {
     compare("return", old.returns, new.returns) { it.doc() }
     compare("supplier", old.suppliers, new.suppliers) { it.doc() }
     compare("photo", old.photos, new.photos) { it.doc() }
+    compare("cash", old.cash, new.cash) { it.doc() }
     compare("move", old.moves, new.moves) { it.doc() }
 }
 

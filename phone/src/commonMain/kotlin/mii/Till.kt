@@ -341,6 +341,42 @@ class Till(private val device: Device, private val screen: Screen) {
 
     suspend fun cancelExpense(id: String) { adminOnly(); save(shop.cancelExpense(id)) }
 
+    /** Puts cash in the drawer of whoever is signed in, or with less than 0, takes it out. */
+    suspend fun moveCash(amount: Money, why: String, note: String) = save(shop.moveCash(amount, why, note, stamp()))
+
+    /** As long as their shift is open, people can correct their own mistake. */
+    suspend fun cancelCash(id: String) {
+        val move = shop.cash.getValue(id)
+        if (shop.openShift(user?.name ?: "")?.let { move in shop.cashMoves(it) } != true) adminOnly()
+        save(shop.cancelCash(id))
+    }
+
+    // Fi, which keeps the books. The server sends to it, so that it happens once and not from each phone.
+
+    private fun shared(): Team { adminOnly(); return requireNotNull(team) { "Share this shop first" } }
+
+    suspend fun fiStatus(): Fi = server.fiStatus(shared())
+
+    /** [link] is the one-time link from Fi. With [past], what is here already goes there too. */
+    suspend fun fiConnect(link: String, expenses: Boolean, purchases: Boolean, past: Boolean): Fi {
+        require(link.isNotBlank()) { "Paste the link from Fi" }
+        return server.fiConnect(shared(), link.trim(), expenses, purchases, past)
+    }
+
+    suspend fun fiUse(expenses: Boolean, purchases: Boolean): Fi = server.fiUse(shared(), expenses, purchases)
+
+    suspend fun fiRetry(): Fi = server.fiRetry(shared())
+
+    suspend fun fiDisconnect(): Fi = server.fiDisconnect(shared())
+
+    /** Sends the sums of a day, week or month to Fi. Sent again, they replace what is there. */
+    suspend fun fiReport(span: Span) {
+        val team = shared()
+        require(!rules.stock) { "ERPNext keeps the stock and what it cost. Use its reports." }
+        require(span.period != Period.ALL) { "Choose a day, a week or a month" }
+        server.fiReport(team, span.period.name.lowercase(), device.dateTime(span.from).first, device.dateTime(span.until - 1).first, shop.finances(span).toFi())
+    }
+
     // Bills that go out
 
     suspend fun setReceipts(new: Receipts) {

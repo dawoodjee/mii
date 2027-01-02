@@ -41,7 +41,7 @@ internal fun App.time(at: Long) = phone.dateTime(at).second.take(5)
 private fun App.shiftTime(at: Long) = if (at >= today) time(at) else "${phone.dateTime(at).first} ${time(at)}"
 
 /** The parts of the report, below its totals. */
-internal enum class ReportPart { Summary, Items, Sales, Stock }
+internal enum class ReportPart { Summary, Items, Sales, Stock, Profit }
 
 /** How many sales of each person a report longer than a day shows at first. */
 private const val FIRST_SALES = 10
@@ -67,7 +67,7 @@ internal fun Columns(name: String, cells: List<String>, bold: Boolean = false, q
     }
 
 @Composable
-private fun Amounts(name: String, vararg sums: Money, bold: Boolean = false, line: Boolean = true, first: Float = 1.2f, open: (() -> Unit)? = null) =
+internal fun Amounts(name: String, vararg sums: Money, bold: Boolean = false, line: Boolean = true, first: Float = 1.2f, open: (() -> Unit)? = null) =
     Columns(name, sums.map { if (it == 0L) "–" else formatMoney(it) }, bold, line = line, first = first, open = open)
 
 /** The quiet name of a part of the report, with room above it. */
@@ -172,7 +172,7 @@ internal fun ReportPage(app: App) {
     val report = remember(shop, span, today, app.team) { app.summary(span).copy(methods = shop.paidByMethod(sold.paid)) }
     val mine = shop.openShift(app.user?.name ?: "")
     // The stock is what is left now, so an earlier period has none.
-    val parts = ReportPart.entries.filter { it != ReportPart.Stock || isNow }
+    val parts = ReportPart.entries.filter { (it != ReportPart.Stock || isNow) && (it != ReportPart.Profit || app.isAdmin) }
     val part = app.reportPart.takeIf { it in parts } ?: ReportPart.Summary
 
     Page("Report", { ShareButton { app.shareReport(span) } }) {
@@ -212,6 +212,7 @@ internal fun ReportPage(app: App) {
             ReportPart.Items -> if (report.items.isEmpty()) nothing("Nothing sold.") else itemsSold(report)
             ReportPart.Sales -> sales(app, sold, if (isNow) shop.owedBefore(sold) else emptyList(), oneDay)
             ReportPart.Stock -> stock(app)
+            ReportPart.Profit -> item("profit") { ProfitPart(app, span) }
         }
     }
 }
@@ -316,6 +317,13 @@ internal fun App.shareReport(span: Span): Unit = show("Share report") { close ->
     val link = remember { mutableStateOf(withLink) }
     Note(span.title)
     Check("Add a link to the full report", "Opens without Mii for $REPORT_DAYS days, for anyone who has it. Shows no customers.", link.value) { link.value = it }
+    var profit by remember { mutableStateOf(false) }
+    val hasProfit = isAdmin && !rules.stock
+    if (hasProfit) Check("Add profit and stock value", "Only to the PDF and Excel file, never to the link or message.", profit) { profit = it }
+    fun finances() = if (hasProfit && profit) till.shop.finances(span) else null
+    // Only where there is a Fi to send it to.
+    var toFi by remember { mutableStateOf(false) }
+    if (hasProfit && team != null && span.period != Period.ALL) LaunchedEffect(Unit) { toFi = tryTo { till.fiStatus().connected } == true }
     /** Large reports take a moment, which must not hold up the screens. */
     fun file(name: String, ending: String, type: String, write: () -> ByteArray) = act {
         till.note(name)
@@ -340,8 +348,9 @@ internal fun App.shareReport(span: Span): Unit = show("Share report") { close ->
                 phone.shareText(report.asText(address, till.shop.dues()))
             }
         }
-        Choice("PDF", "Every sale, to read or print", "›") { file("pdf", "pdf", "application/pdf") { report.asPdf(till.shop, span, phone::dateTime) } }
-        Choice("Excel", "Every sale, to sort and add up", "›") { file("excel", "xlsx", EXCEL) { report.asExcel(till.shop, span, phone::dateTime) } }
+        Choice("PDF", "Every sale, to read or print", "›") { file("pdf", "pdf", "application/pdf") { report.asPdf(till.shop, span, phone::dateTime, finances()) } }
+        Choice("Excel", "Every sale, to sort and add up", "›") { file("excel", "xlsx", EXCEL) { report.asExcel(till.shop, span, phone::dateTime, finances()) } }
+        if (toFi) Choice("Fi", "Sales, costs, profit and cash as sums, without names", "›") { act { till.fiReport(span); close(); say("Sent to Fi") } }
     }
     val sent = workingLinks
     if (sent.isNotEmpty()) Link("Stop ${countOf(sent.size, "link")} sent from this phone", Modifier.fillMaxWidth()) {
@@ -381,6 +390,7 @@ private fun LazyListScope.shifts(app: App, span: Span, isToday: Boolean, mine: S
         Note("Count the cash when you start and when you stop, to see if it is right.", Modifier.padding(vertical = 10.dp))
         Pill("Start shift") { app.startShift() }
     }
+    if (isToday && mine != null) item("move cash") { Box(Modifier.padding(top = 12.dp)) { Pill("Cash in or out") { app.moveCash() } } }
 }
 
 internal fun App.startShift(): Unit = show("Start shift") { close ->
@@ -417,13 +427,16 @@ internal fun App.shiftDetails(s: Shift): Unit = show(s.owner.ifEmpty { "Shift" }
         Amounts("Started with", s.float)
         for ((label, sum) in shop.paidByMethod(shop.salesOf(s))) Amounts(label, sum)
         shop.cashBack(s).let { if (it > 0) Amounts("Cash back from suppliers", it) }
+        shop.cashAdded(s).let { if (it > 0) Amounts("Cash put in", it) }
         shop.cashOut(s).let { if (it > 0) Amounts("Cash paid out", -it) }
+        shop.cashTaken(s).let { if (it > 0) Amounts("Cash taken out", -it) }
         if (!s.isOpen) {
             Amounts("Cash there should be", s.expected, bold = true)
             Amounts("Cash counted", s.counted, bold = true)
         }
     }
     if (!s.isOpen) Say(differenceText(s.difference), size = 20.sp, bold = true)
+    ShiftCash(this@shiftDetails, s, close)
     if (s.note.isNotEmpty()) Say(s.note)
     if (!s.isOpen && s.owner == user?.name && shop.openShift(s.owner) == null) Link("Open the shift again", Modifier.fillMaxWidth()) { act { save(till.shop.reopenShift(s.id)); close() } }
 }

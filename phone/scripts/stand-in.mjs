@@ -70,6 +70,16 @@ const forPhones = {
   plans_offered: () => ({ how_to_pay: 'Send it to 0977 000 000 with the name of your shop.', contact: 'help@example.com', places_left: 12, plans }),
   choose_plan: (me, { plan }) => { me.team.plan = plan; return settings(me.team); },
   erpnext_status: () => ({ connected: false }),
+  // A Fi that only exists here. The real one is in mii/fi.py.
+  fi_status: (me) => me.team.fi ?? { connected: false },
+  connect_fi: (me, { link, expenses, purchases }) => /^fi:\/\/link\?site=.+&code=\w+$/.test(link)
+    ? me.team.fi = { connected: true, site: 'https://fi.example.com', name: 'Test books', expenses, purchases, reports: true, problem: null, sent: 1, waiting: 0, failed: [] }
+    : refuse('fi', 'Paste the whole link from Fi.'),
+  use_fi: (me, { expenses, purchases }) => Object.assign(me.team.fi, { expenses, purchases }),
+  retry_fi: (me) => me.team.fi,
+  disconnect_fi: (me) => { me.team.fi = null; return { connected: false }; },
+  send_fi_report: (me, report) => { me.team.reported = report; return me.team.fi; },
+  fi_report: (me) => me.team.reported ?? {},
   email_bills: (me, { bills }) => ({
     results: bills.map(({ key, customer, sales, message }) => {
       const who = me.team.records.get(`customer ${customer}`)?.doc;

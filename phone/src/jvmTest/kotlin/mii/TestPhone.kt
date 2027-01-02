@@ -146,6 +146,11 @@ class TestServer {
     /** What it says about the shop's ERPNext. */
     var erpnext: Doc = mapOf("connected" to false, "here" to true)
 
+    /** What it says about the shop's Fi, and the sums that were sent there. */
+    var fi: Doc = mapOf("connected" to false)
+    var fiReport: Doc? = null
+    val fiLinks = mutableListOf<Doc>()
+
     /** The locked reports that were sent as links. */
     val reports = mutableMapOf<String, String>()
     var changes = 0
@@ -181,6 +186,10 @@ class TestServer {
         if (method == "stop_report") return emptyMap<String, Any?>().also { reports -= body["id"] as String }
         if (token !in phones) return mapOf("error" to "removed", "message" to "This phone is no longer part of the shop")
         if ("erpnext" in method) return erpnext
+        if (method == "connect_fi") { fiLinks += body; fi = mapOf("connected" to true, "site" to "https://fi.example.com", "name" to "Test books", "expenses" to body["expenses"], "purchases" to body["purchases"], "reports" to true, "waiting" to 0) }
+        if (method == "send_fi_report") fiReport = body
+        if (method == "disconnect_fi") fi = mapOf("connected" to false)
+        if (method.endsWith("_fi") || method in setOf("fi_status", "send_fi_report")) return fi
         when (method) {
             "phones" -> return mapOf("phones" to phones.map { mapOf("id" to it, "name" to "Phone ${it.last()}", "me" to (it == token), "seen" to 5) }, "recovery" to recovery)
             "email_bills" -> {

@@ -196,6 +196,33 @@ class TillTest {
         assertEquals(listOf("Shop", "Store"), now { a.till.server.erpStock(team, true, null) }.choices)
     }
 
+    @Test fun cash_that_moves_syncs_and_only_an_admin_reaches_fi() {
+        val (a, b) = shared()
+        now { a.till.save(a.till.shop.startShift(10_000, a.till.stamp())) }
+        now { a.till.moveCash(-6000, "To the bank", "") }
+        sync(a, b)
+        assertEquals(a.till.shop.cash, b.till.shop.cash)
+        assertEquals(-6000L, b.till.shop.cash.values.single().amount)
+        now { a.till.cancelCash(a.till.shop.cash.keys.single()) }
+        sync(a, b)
+        assertTrue(b.till.shop.cash.values.single().cancelled)
+        val kept = a.till.shop.cash
+        a.restart()
+        assertEquals(kept, a.till.shop.cash)
+        now { a.till.signIn(a.till.users.single(), "1234") }
+        assertFalse(now { a.till.fiStatus() }.connected)
+        assertEquals("Test books", now { a.till.fiConnect(" fi://link?x ", true, false, false) }.name)
+        assertEquals("fi://link?x", world.fiLinks.single()["link"])
+        val day = Span(Period.DAY, 0, 86_400_000, "", "")
+        now { a.till.fiReport(day) }
+        assertEquals("day", world.fiReport!!["period"])
+        assertFailsWith<IllegalArgumentException> { now { a.till.fiReport(day.copy(period = Period.ALL)) } }
+        val john = now { a.till.addUser("John", "1111") }
+        now { a.till.signIn(john, "1111") }
+        for (act in listOf<suspend () -> Any?>({ a.till.fiStatus() }, { a.till.fiConnect("x", true, true, true) }, { a.till.fiDisconnect() }, { a.till.fiReport(day) }, { a.till.cancelCash(kept.keys.single()) }))
+            assertFailsWith<IllegalArgumentException> { now { act() } }
+    }
+
     @Test fun a_backup_brings_the_shop_to_another_phone() {
         val a = phone("Android")
         a.menu()
