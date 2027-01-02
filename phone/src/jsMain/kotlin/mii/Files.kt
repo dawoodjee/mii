@@ -49,6 +49,24 @@ suspend fun thumbnail(file: File): String {
     return canvas.toDataURL("image/jpeg", 0.75)
 }
 
+/** A photo of a paper: large enough to read, and small enough to share over a slow connection. */
+suspend fun paperPhoto(file: File): String {
+    val bitmap = (window.asDynamic().createImageBitmap(file) as Promise<dynamic>).await()
+    val wide = bitmap.width as Int
+    val high = bitmap.height as Int
+    var side = 1100
+    while (true) {
+        val scale = minOf(1.0, side.toDouble() / maxOf(wide, high))
+        val canvas = document.createElement("canvas") as HTMLCanvasElement
+        canvas.width = maxOf(1, (wide * scale).toInt())
+        canvas.height = maxOf(1, (high * scale).toInt())
+        canvas.getContext("2d").asDynamic().drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+        val image = canvas.toDataURL("image/jpeg", 0.55)
+        if (image.length <= MAX_PHOTO) return image
+        side = side * 4 / 5
+    }
+}
+
 private fun plain(value: Any?): dynamic = when (value) {
     is Map<*, *> -> {
         val o: dynamic = js("({})")

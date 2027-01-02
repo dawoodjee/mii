@@ -264,7 +264,7 @@ class TillTest {
     @Test fun who_used_the_phone_before_this_version_stays_an_admin() {
         val p = TestPhone(folder.resolve("old.db"), world)
         now {
-            p.sql(migrate(0).filter { s -> MIGRATIONS.last().none { it == s.text } && "user_version" !in s.text } + Sql("schema", "PRAGMA user_version = ${MIGRATIONS.size - 1}"))
+            p.sql(migrate(0).filter { s -> MIGRATIONS.drop(5).flatten().none { it == s.text } && "user_version" !in s.text } + Sql("schema", "PRAGMA user_version = 5"))
             p.sql(listOf(Sql("user", "INSERT INTO user VALUES ('u', 'Old', 'u', 'x')"), Sql("customer", "INSERT INTO customer VALUES ('m', 'Mary', 5), ('walk-in', 'Walk-in', 0)")))
             p.till.open()
         }
@@ -565,5 +565,39 @@ class TillTest {
             for (y in 0 until code.size) for (x in 0 until code.size) assertEquals(code[x, y], (x to y) in drawn)
         }
         assertFails { qrOf("x".repeat(107)) }
+    }
+
+    @Test fun what_is_new_in_this_version_survives_a_restart_a_backup_and_goes_to_the_other_phone() {
+        val (a, b) = shared()
+        val bill = a.owed()
+        now {
+            a.till.settle(bill, listOf(Payment("cash", 500)))
+            a.till.saveCredit(bill.customerId, 10_000, 14)
+            a.till.save(a.till.shop.saveContact(bill.customerId, "+260 977 123456", "mary@example.com"))
+            a.till.buy("Metro", "", listOf(PurchaseLine("Coke", "Coke", "Nos", 10, 900)), UNPAID)
+            val bought = a.till.shop.purchases.keys.single()
+            a.till.payPurchase(bought, "cash", 1_000)
+            a.till.attach(bought, "data:image/jpeg;base64,AAAA")
+            a.till.saveSupplier("Metro", "Metro", "0977", "", "")
+            a.till.returnGoods(bought, listOf(PurchaseLine("Coke", "Coke", "Nos", 1, 900)), UNPAID)
+            a.till.lose("Coke", 1, "Damaged", "")
+            a.till.saveLow("Coke", 5, 12)
+            a.till.finishCount(Count("C", a.till.user!!.name, a.now(), null, listOf(Counted("Coke", 7, a.now()))))
+        }
+        sync(a, b)
+        sync(a, b)
+        val shop = a.till.shop
+        assertEquals(bill.total - 500, shop.sales.getValue(bill.id).due)
+        fun Shop.shared() = copy(customers = customers.mapValues { it.value.copy(lastUsed = 0) })
+        assertEquals(shop.shared(), b.till.shop.shared())
+        assertEquals(shop, a.till.readBackup(now { a.till.backup() }).shop)
+        a.restart()
+        assertEquals(shop, a.till.shop)
+        // Whoever is no admin counts, and an admin approves.
+        now { b.till.addFirstUser("Jane", "1111"); b.till.addUser("John", "2222"); b.till.signIn(b.till.users.last(), "2222") }
+        now { b.till.finishCount(Count("D", "John", b.now(), null, listOf(Counted("Coke", 3, b.now())))) }
+        assertEquals(CountState.WAITING, b.till.shop.counts.getValue("D").state)
+        assertEquals(7, b.till.shop.stock().single { it.item.code == "Coke" }.balance)
+        assertFailsWith<IllegalArgumentException> { now { b.till.approveCount("D") } }
     }
 }

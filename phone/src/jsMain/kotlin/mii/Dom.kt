@@ -43,3 +43,10 @@ fun Element.check(label: String, about: String, on: Boolean): HTMLInputElement {
     }
     return input
 }
+
+/** Something that most people do not need, behind its [label] until someone taps it. */
+fun Element.fold(label: String, open: Boolean = false, build: HTMLElement.() -> Unit): HTMLElement = el("details", "fold") {
+    if (open) setAttribute("open", "")
+    el("summary", text = label)
+    el("div", "stack", build = build)
+}

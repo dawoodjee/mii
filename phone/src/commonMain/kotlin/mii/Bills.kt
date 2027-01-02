@@ -26,11 +26,14 @@ data class Bill(
     val total: Money,
     val paidBy: List<Pair<String, Money>>,
     val currency: String,
+    /** What was paid of a bill that is still owed. */
+    val paid: Money = 0,
 ) {
+    val due: Money get() = if (state == BillState.PAID) 0 else total - paid
     val title: String get() = if (state == BillState.PAID) "Receipt" else "Bill"
     val status: String get() = when {
         state == BillState.OPEN -> "Still open. More can be added."
-        state == BillState.UNPAID -> "Not paid yet"
+        state == BillState.UNPAID -> if (paid > 0) "Partly paid" else "Not paid yet"
         paidBy.size > 1 -> "Paid"
         else -> "Paid by ${paidBy.firstOrNull()?.first ?: "a method that was not recorded"}"
     }
@@ -43,14 +46,14 @@ fun Shop.bill(sale: Sale, shopName: String, dateTime: (Long) -> Pair<String, Str
     return Bill(
         shopName, sale.number, if (sale.isOpen) BillState.OPEN else if (sale.isUnpaid) BillState.UNPAID else BillState.PAID, "$date ${time.take(5)}",
         sale.lines.map { BillLine(it.name, it.qty, it.rate) }, sale.taxes.map { (tax, sum) -> BillTax(tax.label, sum, tax.included) }, sale.total,
-        sale.parts.map { receiptLabel(it.methodId) to it.amount }, currency,
+        sale.parts.map { receiptLabel(it.methodId) to it.amount }, currency, if (sale.isUnpaid) sale.received else 0,
     )
 }
 
 // What a link holds. As with reports, older links must keep opening, so nothing here may change its meaning.
 
 fun Bill.toDoc(): Doc = mapOf(
-    "kind" to "bill", "shop" to shop, "number" to number, "state" to state.name, "at" to at, "total" to total, "currency" to currency,
+    "kind" to "bill", "shop" to shop, "number" to number, "state" to state.name, "at" to at, "total" to total, "currency" to currency, "paid" to paid,
     "lines" to lines.map { mapOf("name" to it.name, "qty" to it.qty, "rate" to it.rate) },
     "taxes" to taxes.map { mapOf("name" to it.label, "sum" to it.amount, "included" to it.included) },
     "paidBy" to paidBy.map { (name, sum) -> mapOf("name" to name, "sum" to sum) },
@@ -66,7 +69,7 @@ fun billFrom(doc: Doc): Bill {
         doc.text("shop"), doc.text("number"), BillState.entries.firstOrNull { it.name == doc["state"] } ?: BillState.OPEN, doc.text("at"),
         list("lines").map { BillLine(it.text("name"), it.whole("qty").toInt(), it.whole("rate")) },
         list("taxes").map { BillTax(it.text("name"), it.whole("sum"), it["included"] == true) },
-        doc.whole("total"), list("paidBy").map { it.text("name") to it.whole("sum") }, doc.text("currency"),
+        doc.whole("total"), list("paidBy").map { it.text("name") to it.whole("sum") }, doc.text("currency"), doc.whole("paid"),
     )
 }
 
@@ -92,6 +95,7 @@ private fun Pdf.sums(bill: Bill, size: Int) {
     for (tax in added) line(tax.label, formatMoney(tax.amount))
     line("Total", formatMoney(bill.total), size = size, bold = true)
     for (tax in inside) line("${tax.label} in the total", formatMoney(tax.amount), size = 11, quiet = true)
+    if (bill.paid > 0) { line("Paid so far", formatMoney(bill.paid)); line("Still to pay", formatMoney(bill.due), bold = true) }
 }
 
 private const val FOOT = "Made with Mii, the till on your phone. This is not a tax invoice."
@@ -120,7 +124,7 @@ fun receipt(shop: Shop, sale: Sale, name: String = "", paper: Paper = PHONE, dat
 
 /** Everything that one customer still owes. Nobody else's bills are ever in it. */
 data class Statement(val customer: Customer, val sales: List<Sale>) {
-    val total: Money get() = sales.sumOf { it.total }
+    val total: Money get() = sales.sumOf { it.due }
 }
 
 /** One for each customer who owes, the one who owes most first. */
@@ -165,7 +169,7 @@ private fun message(shop: String, customer: Customer?, text: String, amount: Str
 /** The message that goes with the PDF of a bill, or in place of it when there is a [link]. */
 fun Bill.message(customer: Customer?, text: String, link: String?): String = message(
     shop, customer, text,
-    when (state) { BillState.OPEN -> "So far: "; BillState.UNPAID -> "To pay: "; BillState.PAID -> "Paid: " } + formatMoney(total), link,
+    when (state) { BillState.OPEN -> "So far: "; BillState.UNPAID -> "To pay: "; BillState.PAID -> "Paid: " } + formatMoney(if (state == BillState.UNPAID) due else total), link,
 )
 
 fun Statement.message(shop: String, text: String): String =

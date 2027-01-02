@@ -21,3 +21,8 @@ def of(sale):
 def total(sale):
 	"""What the customer pays, in hundredths."""
 	return sum(line["rate"] * line["qty"] for line in sale["lines"]) + sum(t["amount"] for t in of(sale) if not t["included"])
+
+
+def received(sale):
+	"""What came in after the sale was closed, in hundredths, without what was taken back."""
+	return sum(p["amount"] for p in sale.get("installments") or [] if not p.get("cancelled"))

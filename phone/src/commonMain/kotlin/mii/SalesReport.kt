@@ -109,9 +109,10 @@ val Summary.isByMonth: Boolean get() = days.isNotEmpty() && days.none { it.name.
 /** How many items a report shows before someone asks for all. */
 const val TOP_ITEMS = 5
 
-private fun sumUp(name: String, sold: Sold, at: Long = 0) = Part(name, sold.paidTotal, sold.unpaidTotal, sold.all.size, at)
+private fun sumUp(name: String, sold: Sold, at: Long = 0) = Part(name, sold.paidTotal, sold.unpaidTotal, sold.count, at)
 
-private fun Sale.countsAt() = paidAt ?: closedAt ?: openedAt
+/** What is owed from other times than [sold] covers. */
+fun Shop.owedBefore(sold: Sold): List<Sale> = sold.unpaid.map { it.sale.id }.toSet().let { here -> unpaidSales.filter { it.id !in here } }
 
 /** Enough of the number to tell two of the shop's accounts apart. */
 private fun Shop.shortLabel(methodId: String): String {
@@ -132,33 +133,34 @@ fun itemsIn(sales: List<Sale>): List<ItemSold> = sales.flatMap { it.lines }.grou
 /** [name] is the shop's, or empty when it has none yet. */
 fun Shop.summary(span: Span, name: String, now: Stamp, dateTime: (Long) -> Pair<String, String>): Summary {
     val sold = sold(span.from, span.until)
-    val byMonth = sold.all.isNotEmpty() && sold.all.maxOf { it.countsAt() } - sold.all.minOf { it.countsAt() } > 62 * 86_400_000L
-    fun key(sale: Sale) = dateTime(sale.countsAt()).first.take(if (byMonth) 7 else 10)
+    val byMonth = sold.all.isNotEmpty() && sold.all.maxOf { it.at } - sold.all.minOf { it.at } > 62 * 86_400_000L
+    fun key(entry: Entry) = dateTime(entry.at).first.take(if (byMonth) 7 else 10)
     val days = if (span.period == Period.DAY) emptyList() else sold.all.groupBy(::key).toList().sortedByDescending { it.first }.map { (key, sales) ->
         val day = Day(if (byMonth) "$key-01" else key)
-        sumUp(if (byMonth) "${day.monthName} ${day.year}" else day.short, Sold(sales.filter { !it.isUnpaid }, sales.filter { it.isUnpaid }), sales.minOf { it.countsAt() })
+        sumUp(if (byMonth) "${day.monthName} ${day.year}" else day.short, Sold(sales.filter { it.isPaid }, sales.filter { !it.isPaid }), sales.minOf { it.at })
     }
     return Summary(
         name, span.title, span.file, clock(dateTime, now.at) + if (now.user.isEmpty()) "" else " by ${now.user}", currency,
-        sumUp("Total", sold), sold.paid.size,
+        sumUp("Total", sold), sold.paidCount,
         sold.byPerson().map { (who, part) -> sumUp(who, part) },
         days,
         sold.paid.flatMap { it.parts }.groupBy { shortLabel(it.methodId) }.map { (label, list) -> label to list.sumOf { it.amount } }.sortedByDescending { it.second },
-        taxesIn(sold.all).map { (tax, sum) -> tax.label + (if (tax.included) " in the total" else "") to sum },
-        itemsIn(sold.all),
+        taxesIn(sold.sales).map { (tax, sum) -> tax.label + (if (tax.included) " in the total" else "") to sum },
+        itemsIn(sold.sales),
         shiftsClosed(span.from, span.until).map { ShiftResult(it.owner.ifEmpty { "No name" }, fromTo(dateTime, it.openedAt, it.closedAt!!), it.difference) },
-        sumUp("Owed", Sold(emptyList(), unpaidSales - sold.unpaid.toSet())),
+        owedBefore(sold).let { Part("Owed", 0, it.sumOf { s -> s.due }, it.size) },
         // Open sales belong to now, not to a day that is over.
-        sumUp("Open", Sold(emptyList(), if (now.at in span) openSales else emptyList())),
+        (if (now.at in span) openSales else emptyList()).let { Part("Open", 0, it.sumOf { s -> s.total }, it.size) },
         spending(span),
     )
 }
 
-/** What went out in this time: each category of petty cash, the largest first, and then the stock. */
+/** What went out in this time: each category of petty cash, the largest first, and then what suppliers were paid, less what they gave back. */
 fun Shop.spending(span: Span): List<Pair<String, Money>> {
     val petty = spentIn(span.from, span.until).groupBy { it.category }.map { (name, list) -> name to list.sumOf { it.amount } }.sortedByDescending { it.second }
-    val stock = boughtIn(span.from, span.until).sumOf { it.total }
-    return petty + if (stock > 0) listOf("Stock bought" to stock) else emptyList()
+    val stock = purchases.values.flatMap { it.paidOut() }.filter { it.at in span }.sumOf { it.amount }
+    val back = returns.values.filter { !it.cancelled && it.methodId != UNPAID && it.at in span }.sumOf { it.total }
+    return petty + listOf("Stock bought" to stock, "Back from suppliers" to -back).filter { it.second != 0L }
 }
 
 fun countOf(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
@@ -171,7 +173,7 @@ data class Due(val name: String, val amount: Money, val count: Int)
 
 /** Everyone who owes at this moment, from whatever day. The one who owes most is first. */
 fun Shop.dues(): List<Due> = unpaidSales.groupBy { it.customerId }
-    .map { (id, sales) -> Due(customers[id]?.name ?: "Customer", sales.sumOf { it.total }, sales.size) }
+    .map { (id, sales) -> Due(customers[id]?.name ?: "Customer", sales.sumOf { it.due }, sales.size) }
     .sortedWith(compareBy({ -it.amount }, { it.name.lowercase() }))
 
 /** How many of those who owe a message names. */
@@ -226,15 +228,20 @@ fun Summary.asPdf(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> Pa
         pdf.gap(4)
     }
 
-    fun sales(title: String, list: List<Sale>, note: (Sale) -> String) {
+    fun entry(sale: Sale) = Entry(sale, sale.closedAt ?: sale.openedAt, if (sale.isOpen) sale.total else sale.due, false, emptyList(), "", true)
+
+    fun sales(title: String, list: List<Entry>, note: (Entry) -> String) {
         if (list.isEmpty()) return
-        fun height(sale: Sale) = 46 + sale.lines.size * 17
+        fun height(e: Entry) = 46 + (if (e.isWhole) e.sale.lines.size * 17 else 17)
         pdf.keep(minOf(700, 50 + height(list.first()))) // a heading never stands alone at the foot of a page
         heading(title)
-        for (sale in list) {
-            pdf.keep(minOf(700, height(sale)))
-            pdf.line(shop!!.customers[sale.customerId]?.name ?: "Customer", formatMoney(sale.total), bold = true)
-            pdf.line(note(sale), size = 11, quiet = true)
+        for (e in list) {
+            val sale = e.sale
+            pdf.keep(minOf(700, height(e)))
+            pdf.line(shop!!.customers[sale.customerId]?.name ?: "Customer", formatMoney(e.amount), bold = true)
+            pdf.line(note(e), size = 11, quiet = true)
+            if (!sale.isOpen && e.amount != sale.total) pdf.line("Part of No. ${sale.number}, ${formatMoney(sale.total)} in all", size = 11, quiet = true)
+            if (!e.isWhole) { pdf.gap(10); continue }
             for (l in sale.lines) pdf.line("${l.qty} x ${l.name}", formatMoney(l.amount), size = 11)
             for ((tax, sum) in sale.taxes) if (!tax.included) pdf.line(tax.label, formatMoney(sum), size = 11)
             pdf.gap(10)
@@ -298,13 +305,13 @@ fun Summary.asPdf(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> Pa
     if (shop != null && span != null) {
         val sold = shop.sold(span.from, span.until)
         for ((who, part) in sold.byPerson()) {
-            sales("Sold by $who", part.all.sortedBy { it.countsAt() }) {
-                if (it.isUnpaid) "${moment(it.closedAt!!)} · Unpaid" else "${moment(it.paidAt!!)} · ${shop.methodLabel(it)}"
+            sales("Sold by $who", part.all.sortedBy { it.at }) {
+                "${moment(it.at)} · ${shop.methodLabel(it)}"
             }
             pdf.row("Sub-total", "Paid " + formatMoney(part.paidTotal), "Unpaid " + formatMoney(part.unpaidTotal), bold = true)
         }
-        sales("Owed from other days", shop.unpaidSales - sold.unpaid.toSet()) { "Closed ${moment(it.closedAt!!)}" }
-        if (open.count > 0) sales("Still open", shop.openSales.sortedBy { it.openedAt }) { "Since ${moment(it.openedAt)}" }
+        sales("Owed from other days", shop.owedBefore(sold).map(::entry)) { "Closed ${moment(it.at)}" }
+        if (open.count > 0) sales("Still open", shop.openSales.sortedBy { it.openedAt }.map(::entry)) { "Since ${moment(it.at)}" }
     }
     pdf.gap(16)
     pdf.paragraph("Made $made with Mii, the till on your phone. mii.bantoo.app")
@@ -354,19 +361,19 @@ fun Summary.asExcel(shop: Shop? = null, span: Span? = null, dateTime: (Long) -> 
         for (i in items) row(Cell.Text(i.name), Cell.Count(i.qty), Cell.Amount(i.amount))
     }
     if (shop != null && span != null) {
-        val sales = shop.sold(span.from, span.until).all.sortedBy { it.countsAt() }
-        fun moment(sale: Sale) = dateTime(sale.countsAt()).let { (date, time) -> Cell.Moment(date, time) }
-        fun name(sale: Sale) = Cell.Text(shop.customers[sale.customerId]?.name ?: "Customer")
+        val sales = shop.sold(span.from, span.until).all.sortedBy { it.at }
+        fun moment(entry: Entry) = dateTime(entry.at).let { (date, time) -> Cell.Moment(date, time) }
+        fun name(entry: Entry) = Cell.Text(shop.customers[entry.sale.customerId]?.name ?: "Customer")
         book.sheet("Sales", listOf(18, 24, 18, 24, 14, 14), table = true) {
             head("Time", "Customer", "Sold by", "Paid by", "Paid", "Unpaid")
             for (s in sales) row(
-                moment(s), name(s), Cell.Text(s.owner), Cell.Text(shop.methodLabel(s)),
-                if (s.isUnpaid) Cell.Empty else Cell.Amount(s.total), if (s.isUnpaid) Cell.Amount(s.total) else Cell.Empty,
+                moment(s), name(s), Cell.Text(s.sale.owner), Cell.Text(shop.methodLabel(s)),
+                if (s.isPaid) Cell.Amount(s.amount) else Cell.Empty, if (s.isPaid) Cell.Empty else Cell.Amount(s.amount),
             )
         }
         book.sheet("Items in each sale", listOf(18, 24, 18, 30, 10, 12, 14), table = true) {
             head("Time", "Customer", "Sold by", "Item", "Quantity", "Price", "Amount")
-            for (s in sales) for (l in s.lines) row(moment(s), name(s), Cell.Text(s.owner), Cell.Text(l.name), Cell.Count(l.qty), Cell.Amount(l.rate), Cell.Amount(l.amount))
+            for (s in sales) if (s.isWhole) for (l in s.sale.lines) row(moment(s), name(s), Cell.Text(s.sale.owner), Cell.Text(l.name), Cell.Count(l.qty), Cell.Amount(l.rate), Cell.Amount(l.amount))
         }
         val petty = shop.spentIn(span.from, span.until)
         val bought = shop.boughtIn(span.from, span.until)

@@ -47,6 +47,7 @@ class ScreensTest {
             override val name = "Android"
             override val database = database.path
             override fun thumbnail(photo: ByteArray) = photo.takeIf { it.isNotEmpty() }
+            override fun paper(photo: ByteArray, most: Int) = photo.takeIf { it.isNotEmpty() }
             override fun share(name: String, type: String, content: ByteArray, done: () -> Unit) { sent += name to content; done() }
             override fun shareText(text: String, done: () -> Unit) { sent += "text" to text.encodeToByteArray(); done() }
             override fun send(parcel: Parcel, app: Chat) { chats += app to parcel }
@@ -80,6 +81,7 @@ class ScreensTest {
     private fun ComposeUiTest.tap(text: String) { see(text); onAllNodes(hasText(text) and hasClickAction()).onLast().performClick() }
     /** Something to tap that says more than [text]. */
     private fun ComposeUiTest.tap2(text: String) { see(text); onAllNodes(hasText(text) and hasClickAction()).onFirst().performClick() }
+    private fun ComposeUiTest.press2(text: String) { see(text); onNode(hasText(text) and hasClickAction()).performScrollTo().performClick() }
     private fun ComposeUiTest.press(label: String) = onNodeWithContentDescription(label).performClick()
     private fun ComposeUiTest.type(label: String, text: String) = onNodeWithContentDescription(label).run { performTextClearance(); performTextInput(text) }
     private fun ComposeUiTest.pin(digits: String) = digits.forEach { d -> onNode(hasText("$d") and hasClickAction() and hasAnyAncestor(hasStateDescriptionOf4)).performClick() }
@@ -459,7 +461,7 @@ class ScreensTest {
             waitUntil(timeoutMillis = 10_000) { app.till.shop.items.getValue("Fritters").price == 600L }
             gone("Item name")
             tap("Stock")
-            see("Opening stock")
+            see("Count stock")
             onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Fritters"))
             see("40 left")
             tap("Fritters")
@@ -529,7 +531,6 @@ class ScreensTest {
     @Test
     fun `settings, a second user, and a backup that comes back`() {
         val (_, app) = phone()
-        fun ComposeUiTest.press2(text: String) = onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
         screen(app, 390, 844) {
             start()
             tap("More")
@@ -602,7 +603,6 @@ class ScreensTest {
     fun `sharing from this phone, a recovery code, a plan and ERPNext`() {
         val (_, app) = phone()
         world.plan = mapOf("ask" to true)
-        fun ComposeUiTest.press2(text: String) = onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
         screen(app, 390, 844) {
             start()
             menu(app)
@@ -985,7 +985,6 @@ class ScreensTest {
     @Test
     fun `stock is bought, petty cash goes out, and an item is copied`() {
         val (_, app) = phone()
-        fun ComposeUiTest.press2(text: String) = onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
         screen(app, 390, 844) {
             start()
             menu(app)
@@ -1043,7 +1042,7 @@ class ScreensTest {
             gone("Who is selling?")
             pin("4321")
             tap("Stock")
-            see("Opening stock")
+            see("Count stock")
             assertTrue(onAllNodesWithText("Purchases").fetchSemanticsNodes().isEmpty())
             tap("More")
             tap("See all")
@@ -1175,5 +1174,136 @@ class ScreensTest {
             assertEquals(2, asked)
             assertNull(app.sheet)
         }
+    }
+
+    /** What 0.19 brought, on the smallest screen there is. */
+    @Test
+    fun `stock is counted back in time, and lost`() {
+        val (_, app) = phone()
+        screen(app, 320, 568) {
+            start()
+            menu(app)
+            runBlocking { app.act { app.till.save(app.till.shop.setOpening("Coke 500ml", 24, 800, 1500, Stamp("o1", app.phone.now() - 3 * 86_400_000, "Mary"))) }.join() }
+            tap("Stock")
+            tap("Count stock")
+            type("Find an item", "coke")
+            type("How many Coke 500ml", "20")
+            see("Expected 24 · 4 short")
+            press2("Counted at another time")
+            press("The day before")
+            picture("50-counting")
+            waitUntil(timeoutMillis = 10_000) { app.till.shop.openCounts.singleOrNull()?.at != null }
+            // Closed by mistake, it is still there.
+            tap("Close")
+            tap("Go on")
+            press2("Check the count")
+            see("In stock now 24, then 20")
+            see("At cost: K32 short")
+            picture("51-variances")
+            press2("Save this count")
+            see("1 item counted")
+            gone("Check the count")
+            assertEquals(20, app.till.shop.stock().single { it.item.code == "Coke 500ml" }.balance)
+            tap("Lost stock")
+            type("Which item", "coke")
+            press("Add Coke 500ml")
+            type("How many", "2")
+            tap("Expired")
+            press2("Take it off the stock")
+            see("2 Coke 500ml taken off")
+            tap("Look back")
+            tap2("Stock on a past day")
+            see("Worth K160 at cost")
+            press("The day before")
+            see("Worth K192 at cost")
+            picture("52-past-stock")
+            tap("Close")
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Coke 500ml"))
+            tap("Coke 500ml")
+            press2("Low stock warning")
+            onNodeWithContentDescription("Warn at").performScrollTo()
+            type("Warn at", "18")
+            press2("Save")
+            see("Coke 500ml is running low.")
+            picture("53-stock")
+        }
+    }
+
+    @Test
+    fun `a customer pays in parts, and a supplier too`() {
+        val (_, app) = phone()
+        screen(app, 320, 568) {
+            start()
+            menu(app)
+            tap("More")
+            tap("See customers")
+            press2("New customer")
+            type("Name", "Grace")
+            press2("Add contact details")
+            type("WhatsApp number (optional)", "0977123456")
+            press2("Continue")
+            see("Owes nothing")
+            tap2("Details")
+            onNodeWithContentDescription("May owe at most (optional)").performScrollTo()
+            type("May owe at most (optional)", "50")
+            press2("Save")
+            see("Limit K50")
+            tap("Close")
+            val grace = app.till.shop.findCustomer("Grace")!!
+            assertEquals("0977123456", grace.phone)
+            runBlocking { app.act { app.till.save(app.till.shop.change(grace.id, "Chicken & Chips", 1, app.till.stamp())) }.join() }
+            tap("Sell")
+            app.serve(grace.id)
+            tap("Pay")
+            press2("Only a part now")
+            type("Amount now", "25")
+            picture("54-part")
+            onAllNodes(hasText("Cash") and hasClickAction()).onLast().performScrollTo().performClick()
+            see("Over the limit")
+            press2("Allow it this time")
+            see("Unpaid: K60, Grace")
+            tap("More")
+            tap("See customers")
+            type("Find a customer", "0977")
+            tap("Grace")
+            see("Owes K60")
+            press2("Take payment")
+            type("Amount", "10")
+            onAllNodes(hasText("Cash") and hasClickAction()).onLast().performScrollTo().performClick()
+            see("Owes K50")
+            picture("55-customer")
+            press2("Statement")
+            see("To pay K50")
+            tap("PDF")
+            waitUntil(timeoutMillis = 10_000) { sent.isNotEmpty() }
+            tap("Close")
+
+            runBlocking { app.act { app.till.buy("Zambeef", "A1", listOf(PurchaseLine("Mosi Lager", "Mosi Lager", "Nos", 10, 1200)), UNPAID) }.join() }
+            tap("Stock")
+            tap("Purchases")
+            tap("Suppliers")
+            see("You owe K120")
+            tap("Zambeef")
+            press2("Pay Zambeef")
+            type("Amount", "50")
+            tap("Cash")
+            press2("Save payment")
+            see("You owe K70")
+            onNode(hasText("70 left to pay", substring = true) and hasClickAction()).performScrollTo().performClick()
+            see("Still to pay")
+            picture("56-purchase")
+            press2("Return goods")
+            type("Mosi Lager (10 at most)", "2")
+            press2("Return them")
+            see("They left your stock")
+            tap("Report")
+            tap("Sales")
+            see("Part of K85")
+            picture("57-sales")
+        }
+        val shop = app.till.shop
+        assertEquals(4600, shop.supplierAccount("Zambeef").owed)
+        assertEquals(8, shop.stock().single { it.item.code == "Mosi Lager" }.balance)
+        assertEquals(5000, shop.owedBy(shop.findCustomer("Grace")!!.id))
     }
 }

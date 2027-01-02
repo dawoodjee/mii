@@ -434,10 +434,11 @@ class App(internal val phone: Phone, private val scope: CoroutineScope) : Screen
 
     /** Asks for a customer: type a new name, or tap a suggestion. */
     internal fun pickName(title: String, then: (String) -> Unit) = show(title) { close ->
-        NameChoice(this@App, { close(); then(it) }) { name ->
+        NameChoice(this@App, { close(); then(it) }) { name, number, email ->
             val known = till.shop.findCustomer(name)
             val stamp = till.stamp()
-            if (known == null) save(till.shop.addCustomer(name, stamp))
+            if (known == null) save(till.shop.addCustomer(name, stamp, number, email))
+            else if (number.isNotBlank() || email.isNotBlank()) save(till.shop.saveContact(known.id, number.ifBlank { known.phone }, email.ifBlank { known.email }))
             refresh()
             close()
             then(known?.id ?: stamp.id)

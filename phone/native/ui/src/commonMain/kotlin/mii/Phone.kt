@@ -37,6 +37,9 @@ interface Platform {
     /** The middle of a photo as a small square JPEG, so that the database stays light. Null when it is not a picture. */
     fun thumbnail(photo: ByteArray): ByteArray?
 
+    /** All of a photo of a paper as a JPEG of at most [most] bytes, that can still be read. Null when it is not a picture. */
+    fun paper(photo: ByteArray, most: Int): ByteArray?
+
     /** Opens the phone's own panel to send or keep a file, and calls [done] if that was done. Called on the thread of the screens. */
     fun share(name: String, type: String, content: ByteArray, done: () -> Unit)
 
@@ -63,6 +66,10 @@ class Parcel(val name: String, val pdf: ByteArray, val text: String, val subject
 
 /** How wide and high a photo of an item is stored. */
 const val PHOTO_SIDE = 320
+
+/** The longest side of a photo of a paper, and how good it is. It gets smaller until it takes little enough room. */
+const val PAPER_SIDE = 1100
+const val PAPER_QUALITY = 55
 
 /** Where shops are shared. */
 const val SERVER = "https://mii.bantoo.app"
@@ -132,6 +139,11 @@ class Phone(
 
     suspend fun thumbnail(photo: ByteArray): String = withContext(Dispatchers.Default) {
         "data:image/jpeg;base64," + Base64.encode(requireNotNull(platform.thumbnail(photo)) { "That photo can't be read" })
+    }
+
+    suspend fun paperPhoto(photo: ByteArray): String = withContext(Dispatchers.Default) {
+        val start = "data:image/jpeg;base64,"
+        start + Base64.encode(requireNotNull(platform.paper(photo, (MAX_PHOTO - start.length) / 4 * 3)) { "That photo can't be read" })
     }
 
     fun share(name: String, type: String, content: ByteArray, done: () -> Unit = {}) = platform.share(name, type, content, done)

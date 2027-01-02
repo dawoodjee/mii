@@ -72,12 +72,16 @@ private fun Tick(on: Boolean) = Canvas(Modifier.padding(top = 1.dp).size(22.dp))
 
 /** How a sale was paid, and the change when it was cash. */
 @Composable
-internal fun MethodChoice(app: App, sale: Sale, unpaid: (() -> Unit)?, add: () -> Unit, split: () -> Unit, then: (PayMethod, Money) -> Unit) {
+internal fun MethodChoice(app: App, sale: Sale, unpaid: (() -> Unit)?, part: Boolean, add: () -> Unit, split: () -> Unit, then: (Payment, Money) -> Unit) {
     val methods = app.shop.activeMethods
     val received = rememberTextFieldState()
+    val now = rememberTextFieldState()
+    val sum = parseMoney(now.value)
+    val wrong = now.value.isNotBlank() && (sum == null || sum !in 1..sale.owing)
+    val target = sum?.takeIf { !wrong } ?: sale.owing
     if (methods.any { it.type == PayType.CASH }) {
         Field("Cash received (optional)", received, hint = "To work out the change", keyboard = KeyboardType.Decimal, last = true)
-        parseMoney(received.value)?.minus(sale.total)?.let {
+        parseMoney(received.value)?.minus(target)?.let {
             Say(if (it < 0) "${formatMoney(-it)} short" else "Change ${formatMoney(it)}", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, 20.sp, bold = true)
         }
     }
@@ -86,11 +90,15 @@ internal fun MethodChoice(app: App, sale: Sale, unpaid: (() -> Unit)?, add: () -
     fun changeFor(m: PayMethod): Money? {
         if (m.type != PayType.CASH || received.value.isBlank()) return 0
         val given = parseMoney(received.value)
-        if (given == null) app.say("Enter the cash received, like 25.50") else if (given < sale.total) app.say("${formatMoney(sale.total - given)} short")
-        return given?.minus(sale.total)?.takeIf { it >= 0 }
+        if (given == null) app.say("Enter the cash received, like 25.50") else if (given < target) app.say("${formatMoney(target - given)} short")
+        return given?.minus(target)?.takeIf { it >= 0 }
+    }
+    if (part) Fold("Only a part now") {
+        Field("Amount now", now, keyboard = KeyboardType.Decimal, last = true)
+        Note("The rest stays owed.")
     }
     Column {
-        for (m in methods) MethodRow(m) { changeFor(m)?.let { then(m, it) } }
+        for (m in methods) MethodRow(m) { if (wrong) app.say("Enter a part of ${formatMoney(sale.owing)}") else changeFor(m)?.let { then(Payment(m.id, target), it) } }
         if (methods.size > 1) Choice("Split", "Pay with more than one method", "›", action = split)
         if (unpaid != null) Choice("Unpaid", "Still owed", action = unpaid)
     }
@@ -99,12 +107,19 @@ internal fun MethodChoice(app: App, sale: Sale, unpaid: (() -> Unit)?, add: () -
 
 /** Asks for a customer. [known] gets the id of a suggestion, [typed] the name that was entered. */
 @Composable
-fun NameChoice(app: App, known: (String) -> Unit, typed: suspend (String) -> Unit) {
+fun NameChoice(app: App, known: (String) -> Unit, typed: suspend (name: String, phone: String, email: String) -> Unit) {
     val name = rememberTextFieldState()
     Field("Name", name, last = true, focus = true)
     val found = app.shop.customerPills().filter { it.id != WALK_IN && it.name.contains(name.value.trim(), ignoreCase = true) }.take(8)
     if (found.isNotEmpty()) Pills { for (c in found) Pill(c.name) { known(c.id) } }
-    Submit("Continue", app) { typed(name.value) }
+    // Out of the way, while a name is all that is needed.
+    val phone = rememberTextFieldState()
+    val email = rememberTextFieldState()
+    Fold("Add contact details") {
+        Field("WhatsApp number (optional)", phone, hint = "+260 977 123456", keyboard = KeyboardType.Phone)
+        Field("E-mail (optional)", email, hint = "name@example.com", keyboard = KeyboardType.Email, last = true)
+    }
+    Submit("Continue", app) { typed(name.value, phone.value, email.value) }
 }
 
 @Composable

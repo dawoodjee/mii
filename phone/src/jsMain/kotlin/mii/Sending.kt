@@ -1,5 +1,6 @@
 package mii
 
+import kotlin.js.Date
 import kotlinx.browser.window
 import org.w3c.dom.*
 
@@ -11,6 +12,8 @@ private fun Element.messageField(state: BillState): () -> String {
     input.maxLength = 300
     return { input.value.trim().ifEmpty { usualMessage(state) }.also { written[state] = it } }
 }
+
+private const val REMINDER = "A friendly reminder: this is still to be paid. Thank you."
 
 /** Starts something that may take a while, without holding up the taps that come after it. */
 private fun go(block: suspend () -> Unit) = launch({ e -> note("error"); toast(e.message ?: "That did not work") }, block)
@@ -69,7 +72,7 @@ internal fun shareBill(shown: Sale): Unit = sheet(if (shown.parts.isEmpty()) "Sh
     val state = till.billOf(shown).state
     /** The sale as it is at the moment of the tap. */
     fun sale() = shop.sales[shown.id] ?: throw IllegalArgumentException("This bill is no longer here")
-    el("p", "note", listOf(customer?.name ?: "Walk-in", formatMoney(shown.total), "No. ${shown.number}").joinToString(" · "))
+    el("p", "note", listOf(customer?.name ?: "Walk-in", formatMoney(if (shown.isUnpaid) shown.due else shown.total), "No. ${shown.number}").joinToString(" · "))
     val text = messageField(state)
     val live = check("Add a live link", "Opens without Mii and follows this bill, also after you add to it. Anyone who has the link can see it.", window.localStorage["mii-bill-link"] != "0")
     suspend fun link(): String = window.location.origin + checkNotNull(till.liveLink(sale())) { "This phone can't make a link" }.path
@@ -116,6 +119,17 @@ internal fun shareBill(shown: Sale): Unit = sheet(if (shown.parts.isEmpty()) "Sh
     }
     val there = till.linkOf(shown)
     if (there != null) button("Stop the live link", "link") { go { till.stopLink(there); close(); toast("The link no longer opens") } }
+}
+
+/** Sends a customer all that they bought on credit and paid. */
+internal fun Element.sendStatement(a: Account, on: String) {
+    val name = team?.shop ?: ""
+    fun made() = Parcel("statement-${a.customer.name.filter { it.isLetterOrDigit() }.ifEmpty { "customer" }}.pdf", a.asPdf(name, on, ::localDateTime), a.message(name), a.customer, listOf("Statement", name).filter { it.isNotEmpty() }.joinToString(", "))
+    el("div", "pills wrap") {
+        button("WhatsApp") { go { note("whatsapp"); made().whatsapp() } }
+        button("E-mail") { go { note("email"); made().email() } }
+        button("PDF") { go { note("pdf"); made().let { p -> saveFile(p.name, "application/pdf", p.pdf) { toast("PDF saved in your downloads") } } } }
+    }
 }
 
 internal fun editContact(customer: Customer, then: () -> Unit) = sheet(customer.name) { close ->
@@ -167,8 +181,9 @@ internal fun sendReceipt(sale: Sale) {
 /** On the report: who owes, with everything that can be done about it. */
 internal fun Element.billsToSend() {
     val owed = shop.statements()
+    val late = Date.now().toLong().let { now -> owed.sumOf { shop.overdue(it, now) } }
     if (owed.isNotEmpty()) el("div", "row remind") {
-        el("span", text = "${countOf(owed.size, "customer")} ${if (owed.size == 1) "owes" else "owe"} ${formatMoney(owed.sumOf { it.total })}.")
+        el("span", text = "${countOf(owed.size, "customer")} ${if (owed.size == 1) "owes" else "owe"} ${formatMoney(owed.sumOf { it.total })}" + if (late > 0) ", ${formatMoney(late)} overdue." else ".")
         button("Unpaid bills", "pill") { unpaidBills() }
     }
 }
@@ -178,16 +193,20 @@ private fun unpaidBills(ticked: Set<String>? = null): Unit = sheet("Unpaid bills
     val all = shop.statements()
     if (all.isEmpty()) { el("p", "note", "Nobody owes anything."); return@sheet }
     val today = localDateTime(startOfToday()).first
+    val now = Date.now().toLong()
+    val late = all.filter { shop.overdue(it, now) > 0 }.map { it.customer.id }.toSet()
+    if (late.isNotEmpty() && late.size < all.size) button("Only who is overdue", "pill") { written[BillState.UNPAID] = REMINDER; unpaidBills(late) }
     val boxes = mutableMapOf<String, HTMLInputElement>()
     fun chosen() = all.filter { boxes.getValue(it.customer.id).checked }
     el("div", "debts") {
         for (s in all) el("section") {
             val c = s.customer
             val reach = listOfNotNull(whatsappNumber(c.phone)?.let { "+$it" }, c.email.ifEmpty { null }).joinToString(" · ").ifEmpty { "No number or e-mail address" }
-            boxes[c.id] = check("${c.name} · ${formatMoney(s.total)}", reach, ticked == null || c.id in ticked)
+            boxes[c.id] = check("${c.name} · ${formatMoney(s.total)}", if (c.id in late) "Overdue · $reach" else reach, ticked == null || c.id in ticked)
             el("div", "pills wrap") {
-                for (sale in s.sales) button("${shortDate(localDateTime(sale.closedAt!!).first, today)} · ${formatMoney(sale.total)}", label = "Open the bill of ${formatMoney(sale.total)} of ${c.name}") { saleDetails(sale) }
-                button("Contact", "link", "Contact of ${c.name}") { val now = chosen().map { it.customer.id }.toSet(); editContact(c) { unpaidBills(now) } }
+                for (sale in s.sales) button("${shortDate(localDateTime(sale.closedAt!!).first, today)} · ${formatMoney(sale.due)}", label = "Open the bill of ${formatMoney(sale.due)} of ${c.name}") { saleDetails(sale) }
+                button("Contact", "link", "Contact of ${c.name}") { val kept = chosen().map { it.customer.id }.toSet(); editContact(c) { unpaidBills(kept) } }
+                button("Account", "link", "Account of ${c.name}") { customer(c.id) }
             }
         }
     }

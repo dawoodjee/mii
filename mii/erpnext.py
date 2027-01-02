@@ -357,9 +357,10 @@ class Books:
 		"""Makes ERPNext match the sale: one right invoice, or none while the sale is open or gone."""
 		s = self.record("sale", id)
 		wanted = bool(s["lines"]) and s["closedAt"] is not None
-		later = wanted and s["settledAt"] is not None
+		came = [p for p in s.get("installments") or [] if not p.get("cancelled")] if wanted else []
+		later = wanted and (s["settledAt"] is not None or bool(came))
 		method = s["method"] if wanted and not later and s["method"] != UNPAID else None
-		parts = _parts(s) if wanted and s["method"] != UNPAID else []
+		parts = _parts(s) if wanted and s["method"] != UNPAID and not came else []
 		# A sale that was paid in one way keeps the mark that it always had, so nothing is sent again.
 		split = [[p, amount] for p, amount in parts] if len(parts) > 1 else None
 		mark = _mark(id, [s["customer"], s["closedAt"], split if split and method else method, s["lines"]])
@@ -383,14 +384,23 @@ class Books:
 			from_stock = bool(self.link.warehouse) and (s["closedAt"] >= cint(self.link.stock_from) or any(d["update_stock"] for d in found))
 			right = self.invoice(s, parts if method else [], mark, from_stock)
 			missing = dict(self.later_marks(id, right, s, parts)) if later else {}
-		for paid_mark, (method, amount) in missing.items():
-			self.pay_later(right, s, paid_mark, method, amount if split else None)
+		for paid_mark, (method, amount, at) in missing.items():
+			self.pay_later(right, paid_mark, method, amount, at)
 		return right
 
 	def later_marks(self, id, invoice, s, parts):
 		"""What marks each payment that came later, with the payment."""
-		for method, amount in parts:
-			yield _mark(id, [invoice, method, s["settledAt"]] + ([amount] if len(parts) > 1 else [])), (method, amount)
+		came = [p for p in s.get("installments") or [] if not p.get("cancelled")]
+		if not came:
+			for method, amount in parts:
+				yield _mark(id, [invoice, method, s["settledAt"]] + ([amount] if len(parts) > 1 else [])), (method, amount if len(parts) > 1 else None, s["settledAt"])
+			return
+		for p in came:
+			yield _mark(id, [invoice, p["id"], p["method"], p["amount"]]), (p["method"], p["amount"], p["at"])
+		# A phone with a version before 0.19 took the rest without saying so.
+		rest = tax.total(s) - sum(p["amount"] for p in came)
+		if s["method"] != UNPAID and rest > 0:
+			yield _mark(id, [invoice, "rest", s["method"], rest]), (s["method"], rest, s["settledAt"] or s["closedAt"])
 
 	def undo(self, doctype, d):
 		if d.get("update_stock"):
@@ -504,18 +514,19 @@ class Books:
 			self._tax_account = (same or found or [self.site.add("Account", account_name=name, parent_account=group[0]["name"], company=self.company["name"], account_type="Tax")])[0]["name"]
 		return self._tax_account
 
-	def pay_later(self, invoice, s, mark, method, part):
-		"""Records money that came after the invoice: all of it, or [part] of it in hundredths."""
+	def pay_later(self, invoice, mark, method, part, at):
+		"""Records money that came after the invoice: all of it, or [part] of it in hundredths. What is too much stays the customer's."""
 		name, account = self.payment(method)
 		i = self.site.get("Sales Invoice", invoice)
-		date, _ = self.date(s["settledAt"])
+		date, _ = self.date(at)
 		amount = i["grand_total"] if part is None else part / 100
+		left = min(amount, i["outstanding_amount"])
 		self.site.add(
 			"Payment Entry", docstatus=1, payment_type="Receive", company=self.company["name"], posting_date=date,
 			mode_of_payment=name, party_type="Customer", party=i["customer"], paid_from=i["debit_to"], paid_to=account,
 			paid_amount=amount, received_amount=amount, source_exchange_rate=1, target_exchange_rate=1,
 			reference_no=mark, reference_date=date,
-			references=[{"reference_doctype": "Sales Invoice", "reference_name": invoice, "allocated_amount": amount}],
+			references=[{"reference_doctype": "Sales Invoice", "reference_name": invoice, "allocated_amount": left}] if left > 0 else [],
 		)  # fmt: skip
 
 

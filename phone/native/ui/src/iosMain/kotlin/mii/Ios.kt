@@ -83,6 +83,20 @@ internal object Ios : Platform {
         return UIImageJPEGRepresentation(small, 0.75)?.toBytes()
     }
 
+    override fun paper(photo: ByteArray, most: Int): ByteArray? {
+        val whole = UIImage.imageWithData(photo.toData()) ?: return null
+        val (width, height) = whole.size.useContents { width to height }
+        val format = UIGraphicsImageRendererFormat.defaultFormat().apply { this.scale = 1.0; opaque = true }
+        var side = PAPER_SIDE.toDouble()
+        while (true) {
+            val scale = minOf(1.0, side / maxOf(width, height))
+            val small = UIGraphicsImageRenderer(CGSizeMake(width * scale, height * scale), format).imageWithActions { whole.drawInRect(CGRectMake(0.0, 0.0, width * scale, height * scale)) }
+            val jpeg = UIImageJPEGRepresentation(small, PAPER_QUALITY / 100.0)?.toBytes() ?: return null
+            if (jpeg.size <= most) return jpeg
+            side *= .8
+        }
+    }
+
     override fun share(name: String, type: String, content: ByteArray, done: () -> Unit) {
         send(listOf(file(name, content)), "", done)
     }

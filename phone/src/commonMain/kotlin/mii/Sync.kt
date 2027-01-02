@@ -69,20 +69,34 @@ private fun Any?.text() = this as? String ?: ""
 private fun Any?.long() = (this as Number).toLong()
 private fun Any?.int() = (this as Number).toInt()
 
-private fun Customer.doc(): Doc = mapOf("name" to name, "phone" to phone, "email" to email)
-private fun Item.doc(): Doc = mapOf("name" to name, "group" to group, "uom" to uom, "price" to price, "image" to image, "disabled" to disabled, "tax" to tax, "barcode" to barcode)
+private fun Customer.doc(): Doc = mapOf("name" to name, "phone" to phone, "email" to email, "limit" to limit, "days" to days)
+private fun Item.doc(): Doc = mapOf("name" to name, "group" to group, "uom" to uom, "price" to price, "image" to image, "disabled" to disabled, "tax" to tax, "barcode" to barcode,
+    "low" to low, "orderQty" to orderQty)
 private fun Tax.doc(): Doc = mapOf("name" to name, "rate" to rate, "included" to included, "usual" to usual, "disabled" to disabled)
 private fun Shift.doc(): Doc = mapOf(
     "owner" to owner, "openedAt" to openedAt, "float" to float, "closedAt" to closedAt, "expected" to expected, "counted" to counted, "note" to note,
 )
 private fun PayMethod.doc(): Doc = mapOf("type" to type.name, "network" to network, "title" to title, "number" to number, "disabled" to disabled)
 private fun Opening.doc(): Doc =
-    mapOf("code" to code, "qty" to qty, "orderPrice" to orderPrice, "sellingPrice" to sellingPrice, "at" to at, "owner" to owner)
+    mapOf("code" to code, "qty" to qty, "orderPrice" to orderPrice, "sellingPrice" to sellingPrice, "at" to at, "owner" to owner, "count" to count, "made" to made)
 private fun Move.doc(): Doc = mapOf("code" to code, "qty" to qty, "at" to at)
+private fun docs(lines: List<PurchaseLine>) = lines.map { mapOf("code" to it.code, "name" to it.name, "uom" to it.uom, "qty" to it.qty, "cost" to it.cost) }
+private fun money(list: List<Installment>) = list.map { mapOf("id" to it.id, "method" to it.methodId, "amount" to it.amount, "at" to it.at, "by" to it.by, "cancelled" to it.cancelled) }
 private fun Purchase.doc(): Doc = mapOf(
     "supplier" to supplier, "reference" to reference, "at" to at, "owner" to owner, "method" to methodId, "cancelled" to cancelled,
-    "lines" to lines.map { mapOf("code" to it.code, "name" to it.name, "uom" to it.uom, "qty" to it.qty, "cost" to it.cost) },
+    "lines" to docs(lines), "installments" to money(installments),
 )
+private fun Count.doc(): Doc = mapOf(
+    "owner" to owner, "madeAt" to madeAt, "at" to at, "state" to state.name, "note" to note, "decidedBy" to decidedBy, "decidedAt" to decidedAt,
+    "lines" to lines.map { mapOf("code" to it.code, "qty" to it.qty, "at" to it.at) },
+)
+private fun Loss.doc(): Doc = mapOf(
+    "code" to code, "name" to name, "qty" to qty, "reason" to reason, "note" to note, "cost" to cost, "at" to at, "owner" to owner, "cancelled" to cancelled,
+)
+private fun Return.doc(): Doc =
+    mapOf("purchase" to purchase, "supplier" to supplier, "lines" to docs(lines), "at" to at, "owner" to owner, "method" to methodId, "cancelled" to cancelled)
+private fun Supplier.doc(): Doc = mapOf("name" to name, "phone" to phone, "email" to email, "note" to note)
+private fun Photo.doc(): Doc = mapOf("of" to of, "image" to image, "at" to at)
 private fun Expense.doc(): Doc =
     mapOf("category" to category, "note" to note, "amount" to amount, "at" to at, "owner" to owner, "method" to methodId, "cancelled" to cancelled)
 /** Only a line with tax says so: ERPNext's invoice of a sale is made again when the lines look different. */
@@ -96,7 +110,23 @@ private fun Line.doc(): Doc = mapOf("code" to code, "name" to name, "uom" to uom
 private fun Sale.doc(): Doc = mapOf(
     "customer" to customerId, "openedAt" to openedAt, "owner" to owner, "closedAt" to closedAt, "method" to methodId,
     "settledAt" to settledAt, "lines" to lines.map { it.doc() }, "cashier" to cashier, "tax" to taxes.sumOf { it.second }, "total" to total,
-    "payments" to payments.map { mapOf("method" to it.methodId, "amount" to it.amount) },
+    "payments" to payments.map { mapOf("method" to it.methodId, "amount" to it.amount) }, "installments" to money(installments),
+)
+
+private fun installmentsFrom(d: Doc) = (d["installments"] as List<*>?).orEmpty().map {
+    val p = it as Map<*, *>
+    Installment(p["id"].text(), p["method"].text(), p["amount"].long(), p["at"].long(), p["by"].text(), p["cancelled"] == true)
+}.inOrder()
+
+private fun linesFrom(d: Doc) = (d["lines"] as List<*>).map { val l = it as Map<*, *>; PurchaseLine(l["code"].text(), l["name"].text(), l["uom"].text(), l["qty"].int(), l["cost"].long()) }
+
+private fun purchaseFrom(id: String, d: Doc) = Purchase(
+    id, d["supplier"].text(), d["reference"].text(), linesFrom(d), d["at"].long(), d["owner"].text(), d["method"].text(), d["cancelled"] == true, installmentsFrom(d),
+)
+
+private fun countFrom(id: String, d: Doc) = Count(
+    id, d["owner"].text(), d["madeAt"].long(), d["at"]?.long(), (d["lines"] as List<*>).map { val l = it as Map<*, *>; Counted(l["code"].text(), l["qty"].int(), l["at"].long()) },
+    CountState.valueOf(d["state"].text()), d["note"].text(), d["decidedBy"].text(), d["decidedAt"]?.long(),
 )
 
 private fun saleFrom(id: String, d: Doc) = Sale(
@@ -107,7 +137,7 @@ private fun saleFrom(id: String, d: Doc) = Sale(
         Line(l["code"].text(), l["name"].text(), l["uom"].text(), l["rate"].long(), l["qty"].int(), tax)
     },
     d["openedAt"].long(), d["owner"].text(), d["closedAt"]?.long(), d["method"] as String?, d["settledAt"]?.long(), d["cashier"].text(),
-    (d["payments"] as List<*>?).orEmpty().map { val p = it as Map<*, *>; Payment(p["method"].text(), p["amount"].long()) },
+    (d["payments"] as List<*>?).orEmpty().map { val p = it as Map<*, *>; Payment(p["method"].text(), p["amount"].long()) }, installmentsFrom(d),
 )
 
 /** The record under [key], or null if this phone does not have it. */
@@ -122,6 +152,11 @@ fun Shop.doc(key: Key): Doc? = when (key.kind) {
     "shift" -> shifts[key.id]?.doc()
     "purchase" -> purchases[key.id]?.doc()
     "expense" -> expenses[key.id]?.doc()
+    "count" -> counts[key.id]?.doc()
+    "loss" -> losses[key.id]?.doc()
+    "return" -> returns[key.id]?.doc()
+    "supplier" -> suppliers[key.id]?.doc()
+    "photo" -> photos[key.id]?.doc()
     else -> null
 }
 
@@ -141,23 +176,30 @@ fun Shop.put(records: List<Pair<Key, Doc>>): Shop {
     val shifts = shifts.toMutableMap()
     val purchases = purchases.toMutableMap()
     val expenses = expenses.toMutableMap()
+    val counts = counts.toMutableMap()
+    val losses = losses.toMutableMap()
+    val returns = returns.toMutableMap()
+    val suppliers = suppliers.toMutableMap()
+    val photos = photos.toMutableMap()
     for ((key, d) in records) {
         val id = key.id
         if (d.isDeleted) {
             when (key.kind) {
                 "customer" -> customers; "item" -> items; "sale" -> sales; "opening" -> openings; "move" -> moves; "method" -> methods
-                "tax" -> taxes; "shift" -> shifts; "purchase" -> purchases; "expense" -> expenses
+                "tax" -> taxes; "shift" -> shifts; "purchase" -> purchases; "expense" -> expenses; "count" -> counts; "loss" -> losses
+                "return" -> returns; "supplier" -> suppliers; "photo" -> photos
                 else -> continue
             }.remove(id)
             continue
         }
         when (key.kind) {
-            "customer" -> customers[id] = Customer(id, d["name"].text(), customers[id]?.lastUsed ?: 0, d["phone"].text(), d["email"].text())
+            "customer" -> customers[id] = Customer(id, d["name"].text(), customers[id]?.lastUsed ?: 0, d["phone"].text(), d["email"].text(), d["limit"]?.long(), d["days"]?.int())
             "item" -> items[id] =
-                Item(id, d["name"].text(), d["group"].text(), d["uom"].text(), d["price"].long(), d["image"].text(), d["disabled"] == true, d["tax"].text(), d["barcode"].text())
+                Item(id, d["name"].text(), d["group"].text(), d["uom"].text(), d["price"].long(), d["image"].text(), d["disabled"] == true, d["tax"].text(), d["barcode"].text(),
+                    d["low"]?.int(), d["orderQty"]?.int() ?: 0)
             "sale" -> saleFrom(id, d).let { if (it.lines.isEmpty()) sales.remove(id) else sales[id] = it }
             "opening" -> openings[id] =
-                Opening(id, d["code"].text(), d["qty"].int(), d["orderPrice"].long(), d["sellingPrice"].long(), d["at"].long(), d["owner"].text())
+                Opening(id, d["code"].text(), d["qty"].int(), d["orderPrice"].long(), d["sellingPrice"].long(), d["at"].long(), d["owner"].text(), d["count"].text(), (d["made"] ?: d["at"]).long())
             "move" -> moves[id] = Move(id, d["code"].text(), d["qty"].int(), d["at"].long())
             "method" -> methods[id] =
                 PayMethod(id, PayType.valueOf(d["type"].text()), d["network"].text(), d["title"].text(), d["number"].text(), d["disabled"] == true)
@@ -165,16 +207,20 @@ fun Shop.put(records: List<Pair<Key, Doc>>): Shop {
             "shift" -> shifts[id] = Shift(
                 id, d["owner"].text(), d["openedAt"].long(), d["float"].long(), d["closedAt"]?.long(), d["expected"].long(), d["counted"].long(), d["note"].text(),
             )
-            "purchase" -> purchases[id] = Purchase(
-                id, d["supplier"].text(), d["reference"].text(),
-                (d["lines"] as List<*>).map { val l = it as Map<*, *>; PurchaseLine(l["code"].text(), l["name"].text(), l["uom"].text(), l["qty"].int(), l["cost"].long()) },
-                d["at"].long(), d["owner"].text(), d["method"].text(), d["cancelled"] == true,
-            )
+            "purchase" -> purchases[id] = purchaseFrom(id, d)
             "expense" -> expenses[id] =
                 Expense(id, d["category"].text(), d["note"].text(), d["amount"].long(), d["at"].long(), d["owner"].text(), d["method"].text(), d["cancelled"] == true)
+            "count" -> counts[id] = countFrom(id, d)
+            "loss" -> losses[id] = Loss(
+                id, d["code"].text(), d["name"].text(), d["qty"].int(), d["reason"].text(), d["note"].text(), d["cost"].long(), d["at"].long(), d["owner"].text(), d["cancelled"] == true,
+            )
+            "return" -> returns[id] =
+                Return(id, d["purchase"].text(), d["supplier"].text(), linesFrom(d), d["at"].long(), d["owner"].text(), d["method"].text(), d["cancelled"] == true)
+            "supplier" -> suppliers[id] = Supplier(id, d["name"].text(), d["phone"].text(), d["email"].text(), d["note"].text())
+            "photo" -> photos[id] = Photo(id, d["of"].text(), d["image"].text(), d["at"].long())
         }
     }
-    return Shop(customers, items, sales, openings, moves, methods, taxes, shifts, purchases, expenses)
+    return Shop(customers, items, sales, openings, moves, methods, taxes, shifts, purchases, expenses, counts, losses, returns, suppliers, photos)
 }
 
 /** The records that differ between two states of the shop, with how each was before. */
@@ -198,6 +244,11 @@ fun changedRecords(old: Shop, new: Shop): List<Pending> = buildList {
     compare("sale", old.sales, new.sales) { it.doc() }
     compare("purchase", old.purchases, new.purchases) { it.doc() }
     compare("expense", old.expenses, new.expenses) { it.doc() }
+    compare("count", old.counts, new.counts) { it.doc() }
+    compare("loss", old.losses, new.losses) { it.doc() }
+    compare("return", old.returns, new.returns) { it.doc() }
+    compare("supplier", old.suppliers, new.suppliers) { it.doc() }
+    compare("photo", old.photos, new.photos) { it.doc() }
     compare("move", old.moves, new.moves) { it.doc() }
 }
 
@@ -244,7 +295,7 @@ private fun receive(shop: Shop, pending: Map<Key, Pending>, incoming: List<Remot
             "sale" -> base != null && !same(key, local, base) // sold or paid on this phone since: real money, so it comes back
             "customer" -> next.sales.values.any { it.customerId == key.id }
             "item" -> next.sales.values.any { sale -> sale.lines.any { it.code == key.id } }
-            "method" -> next.sales.values.any { sale -> sale.methodId == key.id || sale.payments.any { it.methodId == key.id } }
+            "method" -> next.sales.values.any { sale -> sale.methodId == key.id || sale.payments.any { it.methodId == key.id } || sale.installments.any { it.methodId == key.id } }
             else -> false
         }
         if (stays) left[key] = Pending(key, remote.doc)
@@ -264,16 +315,29 @@ private data class Joined(val doc: Doc, val extra: List<Pair<Key, Doc>> = emptyL
 
 private fun join(key: Key, base: Doc?, local: Doc, remote: Doc, newId: () -> String): Joined = when (key.kind) {
     "sale" -> joinSale(key.id, base?.let { saleFrom(key.id, it) }, saleFrom(key.id, local), saleFrom(key.id, remote), newId)
-    // Counts and stock movements never change once made.
-    "opening", "move" -> Joined(remote)
-    // Each field keeps the change this phone made. A field both changed takes this phone's, which was sent last.
-    else -> {
-        val before = base?.let { Shop().put(listOf(key to it)).doc(key) }
-        // A field that only this phone knows is from a newer version of the app than the other phone's.
-        Joined((remote.keys + local.keys).associateWith { field ->
-            if (field !in remote || (before != null && field in local && local[field] != before[field])) local[field] else remote[field]
-        })
+    // Counts and stock movements never change once made. Only a part of a count that was cancelled is taken back.
+    "opening" -> Joined(if (Shop().put(listOf(key to local)).openings.getValue(key.id).isVoid) local else remote)
+    "move" -> Joined(remote)
+    "count" -> Joined(joinCount(base?.let { countFrom(key.id, it) }, countFrom(key.id, local), countFrom(key.id, remote)).doc())
+    "purchase" -> joinPurchase(key, base, local, remote)
+    else -> Joined(joinFields(key, base, local, remote))
+}
+
+/** Each field keeps the change this phone made. A field both changed takes this phone's, which was sent last. */
+private fun joinFields(key: Key, base: Doc?, local: Doc, remote: Doc): Doc {
+    val before = base?.let { Shop().put(listOf(key to it)).doc(key) }
+    // A field that only this phone knows is from a newer version of the app than the other phone's.
+    return (remote.keys + local.keys).associateWith { field ->
+        if (field !in remote || (before != null && field in local && local[field] != before[field])) local[field] else remote[field]
     }
+}
+
+/** What two phones paid a supplier counts together. */
+private fun joinPurchase(key: Key, base: Doc?, local: Doc, remote: Doc): Joined {
+    val fields = purchaseFrom(key.id, joinFields(key, base, local, remote))
+    val (before, mine, theirs) = listOf(base, local, remote).map { d -> d?.let { purchaseFrom(key.id, it).withInstallments().installments }.orEmpty() }
+    val cancelled = local["cancelled"] == true || remote["cancelled"] == true
+    return Joined(fields.copy(installments = joinInstallments(before, mine, theirs), cancelled = cancelled).balanced().doc())
 }
 
 /**
@@ -281,6 +345,7 @@ private fun join(key: Key, base: Doc?, local: Doc, remote: Doc, newId: () -> Str
  * changed since, so nothing is added up: a closed sale stands, and of two open ones the larger number of each item does.
  */
 private fun joinUnrelated(local: Sale, remote: Sale): Joined {
+    if (!local.isOpen && !remote.isOpen && (local.installments + remote.installments).isNotEmpty()) return Joined(joinMoney(null, local, remote, remote).doc())
     if (!local.isOpen || !remote.isOpen) return Joined((if (remote.isOpen) local else remote).doc())
     val mine = quantities(local.lines)
     val theirs = quantities(remote.lines)
@@ -298,6 +363,10 @@ private fun difference(from: List<Line>, to: List<Line>): Map<LineKey, Int> {
     return (a.keys + b.keys).associateWith { (b[it] ?: 0) - (a[it] ?: 0) }.filterValues { it != 0 }
 }
 
+/** [sale] with all the money that came in for it on either phone. Nothing that was taken is ever dropped, also when it is too much. */
+private fun joinMoney(base: Sale?, local: Sale, remote: Sale, sale: Sale): Sale =
+    sale.copy(installments = joinInstallments(base?.withInstallments()?.installments.orEmpty(), local.withInstallments().installments, remote.withInstallments().installments)).balanced()
+
 /**
  * Joins two versions of one sale. While it is open, what each phone added or took off counts, and also on a bill that is owed
  * and that an admin changed on each. Once a phone has closed or settled it, those lines are what the customer paid for and
@@ -309,7 +378,15 @@ private fun joinSale(id: String, base: Sale?, local: Sale, remote: Sale, newId: 
     val start = base
     val localChangedState = state(local) != state(start)
     val remoteChangedState = state(remote) != state(start)
-    val winner = if (localChangedState && !remoteChangedState) local else remote
+    // A bill that is owed can be paid on both phones, and of one that both just closed, one may be owed and the other paid.
+    val bothClosed = !local.isOpen && !remote.isOpen
+    val isMoneyJoined = bothClosed && (!start.isOpen || local.isUnpaid != remote.isUnpaid || (local.installments + remote.installments).any { !it.cancelled })
+    val bothOwed = start.isUnpaid && local.isUnpaid && remote.isUnpaid
+    val winner = when {
+        local.isOpen != remote.isOpen && (if (local.isOpen) remote else local).installments.any { it !in start.installments } -> if (local.isOpen) remote else local
+        localChangedState && !remoteChangedState -> local
+        else -> remote
+    }
     val other = if (winner === local) remote else local
     val customer = if (local.customerId != start.customerId) local.customerId else remote.customerId
     val names = (local.lines + remote.lines + start.lines).associateBy { it.code to it.rate }
@@ -317,7 +394,7 @@ private fun joinSale(id: String, base: Sale?, local: Sale, remote: Sale, newId: 
     val extra = mutableListOf<Pair<Key, Doc>>()
     val lines: List<Line>
     val leftOver: Map<LineKey, Int>
-    if (winner.isOpen || (winner.isUnpaid && !localChangedState && !remoteChangedState)) {
+    if (winner.isOpen || bothOwed) {
         val sum = quantities(winner.lines).toMutableMap()
         for ((line, qty) in change) sum[line] = (sum[line] ?: 0) + qty
         lines = sum.filterValues { it > 0 }.map { (line, qty) -> names.getValue(line).copy(qty = qty) }
@@ -326,9 +403,16 @@ private fun joinSale(id: String, base: Sale?, local: Sale, remote: Sale, newId: 
         lines = winner.lines
         leftOver = change.filterValues { it < 0 }
         val more = change.filterValues { it > 0 }.map { (line, qty) -> names.getValue(line).copy(qty = qty) }
-        if (more.isNotEmpty()) "S-${newId()}".let { extra += Key("sale", it) to other.copy(id = it, customerId = customer, lines = more).doc() }
+        if (more.isNotEmpty()) "S-${newId()}".let { extra += Key("sale", it) to separate(other, it, customer, more, isMoneyJoined).doc() }
     }
     // Both phones gave the same thing back, or one gave back something the other was paid for. The stock got it once too often.
     for ((line, qty) in leftOver) newId().let { extra += Key("move", it) to Move(it, line.first, qty, maxOf(local.openedAt, remote.openedAt)).doc() }
-    return Joined(winner.copy(id = id, customerId = customer, openedAt = remote.openedAt, owner = remote.owner, lines = lines).doc(), extra)
+    val joined = winner.copy(id = id, customerId = customer, openedAt = remote.openedAt, owner = remote.owner, lines = lines)
+    return Joined((if (isMoneyJoined) joinMoney(start, local, remote, joined) else joined).doc(), extra)
+}
+
+/** What is left over as a sale of its own. Money that already counts for the first one does not count here again. */
+private fun separate(from: Sale, id: String, customerId: String, lines: List<Line>, isPaidThere: Boolean): Sale {
+    val new = from.copy(id = id, customerId = customerId, lines = lines, installments = emptyList())
+    return if (from.isOpen || (!isPaidThere && from.installments.active.isEmpty())) new else new.copy(methodId = UNPAID, settledAt = null, cashier = "", payments = emptyList())
 }

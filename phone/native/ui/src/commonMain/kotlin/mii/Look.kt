@@ -20,8 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
@@ -112,12 +114,21 @@ fun Field(
     replace: Boolean = false, enabled: Boolean = true, most: Int? = null,
 ) = Column(modifier, Arrangement.spacedBy(4.dp)) {
     Note(label, Modifier.clearAndSetSemantics {})
+    Bare(label, value, Modifier.fillMaxWidth(), hint, keyboard, focus, last, replace, enabled, most)
+}
+
+/** A field whose [label] is only for a screen reader, because what it is for stands next to it. */
+@Composable
+internal fun Bare(
+    label: String, value: TextFieldState, modifier: Modifier, hint: String = "", keyboard: KeyboardType = KeyboardType.Text, focus: Boolean = false,
+    last: Boolean = false, replace: Boolean = false, enabled: Boolean = true, most: Int? = null,
+) {
     val here = remember { FocusRequester() }
     val touch = remember { MutableInteractionSource() }
     val focused by touch.collectIsFocusedAsState()
     if (replace) LaunchedEffect(focused) { if (focused) { withFrameNanos {}; value.edit { selectAll() } } }
     BasicTextField(
-        value, Modifier.fillMaxWidth().focusRequester(here).semantics { contentDescription = label },
+        value, modifier.focusRequester(here).semantics { contentDescription = label },
         enabled = enabled, inputTransformation = most?.let { InputTransformation.maxLength(it) }, interactionSource = touch, textStyle = TextStyle(if (enabled) Moss.ink else Moss.quiet, 16.sp), lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(Moss.strong),
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = if (last) ImeAction.Done else ImeAction.Next),
         decorator = { input ->
@@ -132,6 +143,37 @@ fun Field(
         },
     )
     if (focus) LaunchedEffect(Unit) { here.requestFocus() }
+}
+
+/** Something that most people do not need, behind its [label] until someone taps it. */
+@Composable
+internal fun Fold(label: String, open: Boolean, change: (Boolean) -> Unit, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button) { change(!open) }.semantics { stateDescription = if (open) "Open" else "Closed" }.heightIn(min = 44.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        Say(label, Modifier.weight(1f), color = Moss.strong, bold = true)
+        Say(if (open) "−" else "+", Modifier.clearAndSetSemantics {}, 20.sp, Moss.strong)
+    }
+    if (open) content()
+}
+
+@Composable
+internal fun Fold(label: String, first: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    var open by remember { mutableStateOf(first) }
+    Fold(label, open, { open = it }, content)
+}
+
+@Composable
+internal fun Tabs(names: List<String>, now: String, choose: (String) -> Unit) = Column {
+    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        for (name in names) Box(
+            Modifier.selectable(name == now, role = Role.Tab) { choose(name) }.heightIn(min = 44.dp)
+                .drawBehind { if (name == now) drawLine(Moss.strong, Offset(0f, size.height), Offset(size.width, size.height), 2.dp.toPx()) },
+            Alignment.Center,
+        ) { Say(name, size = 15.sp, color = if (name == now) Moss.ink else Moss.quiet, bold = name == now, lines = 1) }
+    }
+    Line()
 }
 
 @Composable

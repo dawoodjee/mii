@@ -18,9 +18,11 @@ WALK_IN = "walk-in"
 USED_BY_SALES = {
 	"item": lambda sale: {line["code"] for line in sale["lines"]},
 	"customer": lambda sale: {sale["customer"]},
-	"method": lambda sale: {sale["method"], *(p["method"] for p in sale.get("payments") or [])},
+	"method": lambda sale: {sale["method"], *(p["method"] for p in [*(sale.get("payments") or []), *(sale.get("installments") or [])])},
 }
-WORDS = {"sale": "sale", "item": "item", "customer": "customer", "method": "payment method", "opening": "stock count", "move": "stock movement", "tax": "tax", "shift": "shift", "purchase": "purchase", "expense": "petty cash expense"}
+# What goes when all the stock goes, apart from the counts and movements themselves.
+STOCK_PAPERS = ("purchase", "count", "loss", "return", "photo")
+WORDS = {"sale": "sale", "item": "item", "customer": "customer", "method": "payment method", "opening": "stock count", "move": "stock movement", "tax": "tax", "shift": "shift", "purchase": "purchase", "expense": "petty cash expense", "count": "count of several items", "loss": "stock loss", "return": "return to a supplier", "supplier": "supplier", "photo": "photo of a purchase"}
 
 
 def _allowed():
@@ -90,8 +92,8 @@ def _chosen(team, picks, upto, with_sales):
 	for kind in ("opening", "move"):
 		chosen += [r for r in docs[kind].values() if (picks.get("stock") and shown(r)) or r.doc["code"] in items]
 	if picks.get("stock"):
-		chosen += [r for r in docs["purchase"].values() if shown(r)]
-	for kind in ("shift", "tax", "expense"):
+		chosen += [r for kind in STOCK_PAPERS for r in docs[kind].values() if shown(r)]
+	for kind in ("shift", "tax", "expense", "supplier"):
 		ids = picks.get(kind) or []
 		chosen += [r for id, r in docs[kind].items() if shown(r) and (ids == "all" or id in ids)]
 	return chosen, kept
@@ -202,7 +204,7 @@ def check_one(r):
 	_allowed()
 	if r.gone:
 		frappe.throw(_("This is already deleted. The phones still have to hear about it."))
-	if r.kind in ("opening", "move", "purchase"):
+	if r.kind in ("opening", "move", *STOCK_PAPERS):
 		frappe.throw(_("Stock can only be deleted as a whole, or with its item, in Mii Settings."))
 	if r.record_id == WALK_IN:
 		frappe.throw(_("Every shop needs its walk-in customer."))

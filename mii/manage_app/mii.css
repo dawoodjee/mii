@@ -220,3 +220,10 @@ form .key { height: 52px; } form .keys { gap: 8px 12px; }
 /* On a computer, how safe the sales are. It always has the same height. */
 .safety { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 28px; padding: 0 16px; overflow: hidden; white-space: nowrap; background: var(--side); border-top: 1px solid var(--line); color: var(--quiet); font-size: 12px; } .safety span { overflow: hidden; text-overflow: ellipsis; }
 .safety .quiet { flex: none; height: 28px; padding: 0 4px; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; } .safety .warn { color: #8a4b12; } .typing .safety { display: none; }
+
+/* What most people do not need, behind its name. */
+.fold summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--strong); font-weight: 600; cursor: pointer; list-style: none; } .fold summary::-webkit-details-marker { display: none; }
+.fold summary::after { content: "›"; transition: transform .15s; } .fold[open] summary::after { transform: rotate(90deg); } .fold > .stack { padding-bottom: 8px; }
+.counting input { flex: none; width: 88px; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 0 12px; text-align: right; }
+.shot { padding: 0; } .shot img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; display: block; } .paperphoto { width: 100%; border-radius: 14px; }
+.panel .parts { margin-top: 4px; } .panel table small { color: var(--quiet); } .page > .remind + .pills, .page > .pills + h2 { margin-top: 12px; }

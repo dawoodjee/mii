@@ -83,8 +83,8 @@ internal fun StockPage(app: App) {
         item { Note("From ERPNext, less what was just sold. Count it there.") }
         val counted = shop.counted
         itemRows(app, shop.activeItems.filter { it.code in counted }, ::right, null)
-    } else Page("Opening stock", { if (app.isAdmin) Pill("Purchases") { app.purchases() } }) {
-        if (shop.activeItems.isEmpty()) empty("Add items first, then count them here.")
+    } else Page("Stock", { if (app.isAdmin) Pill("Purchases") { app.purchases() } }) {
+        if (shop.activeItems.isEmpty()) empty("Add items first, then count them here.") else item("news") { StockNews(app) }
         itemRows(app, shop.activeItems, ::right, app::countItem)
     }
 }
@@ -99,16 +99,30 @@ private fun orderPrice(text: String): Money = if (text.isBlank()) 0 else price(t
 internal fun count(text: String): Int = requireNotNull(text.trim().toIntOrNull()?.takeIf { it >= 0 }) { "Enter a whole number" }
 
 internal fun App.countItem(item: Item): Unit = show(item.name) { close ->
-    val last = remember { shop.lastOpening(item.code) }
+    val app = this@countItem
     val qty = rememberTextFieldState()
-    val order = rememberTextFieldState(last?.takeIf { it.orderPrice > 0 }?.let { priceText(it.orderPrice) } ?: "")
+    val order = rememberTextFieldState(remember { shop.lastCost(item.code) }?.let(::priceText) ?: "")
     val selling = rememberTextFieldState(priceText(item.price))
+    val low = rememberTextFieldState(item.low?.toString() ?: "")
+    val buy = rememberTextFieldState(item.orderQty.takeIf { it > 0 }?.toString() ?: "")
     Note("Count what you have now.")
     Field("Quantity (${item.uom})", qty, keyboard = KeyboardType.Number, focus = true)
     Field("Order price (optional)", order, keyboard = KeyboardType.Decimal)
     Field("Selling price", selling, keyboard = KeyboardType.Decimal, last = true)
-    Submit("Save", this@countItem) {
-        save(till.shop.setOpening(item.code, count(qty.value), orderPrice(order.value), price(selling.value, "selling price"), till.stamp()))
+    if (isAdmin) Fold("Low stock warning", item.low != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Field("Warn at", low, Modifier.weight(1f), "No warning", KeyboardType.Number)
+            Field("Buy this many", buy, Modifier.weight(1f), "Mii decides", KeyboardType.Number, last = true)
+        }
+    }
+    Link("History", Modifier.fillMaxWidth()) { itemHistory(item) }
+    Submit("Save", app) {
+        val warn = if (low.value.isBlank()) null else count(low.value)
+        val many = if (buy.value.isBlank()) 0 else count(buy.value)
+        // Someone who only sets the warning has counted nothing.
+        if ((warn == item.low && many == item.orderQty) || qty.value.isNotBlank() || item.price != price(selling.value, "selling price"))
+            save(till.shop.setOpening(item.code, count(qty.value), orderPrice(order.value), price(selling.value, "selling price"), till.stamp()))
+        if (warn != item.low || many != item.orderQty) till.saveLow(item.code, warn, many)
         close()
     }
 }

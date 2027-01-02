@@ -32,6 +32,7 @@ internal fun MorePage(app: App) = Column(Modifier.fillMaxSize()) {
     val shop = app.shop
     val rules = app.rules
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp, 8.dp)) {
+        Section("Customers") { Pills { Pill("See customers") { app.customers() } } }
         PettyCash(app)
         ReceiptSettings(app)
         Section("Payment methods") {

@@ -3,7 +3,7 @@ package mii
 /** Money is in hundredths: ngwee, cents. It is a whole number, so totals never pick up rounding errors. */
 typealias Money = Long
 
-const val APP_VERSION = "0.15.0"
+const val APP_VERSION = "0.19.0"
 
 const val WALK_IN = "walk-in"
 
@@ -11,7 +11,13 @@ const val WALK_IN = "walk-in"
 const val UNPAID = "unpaid"
 
 /** [phone] is their WhatsApp number as it was typed, see [whatsappNumber]. */
-data class Customer(val id: String, val name: String, val lastUsed: Long = 0, val phone: String = "", val email: String = "")
+data class Customer(
+    val id: String, val name: String, val lastUsed: Long = 0, val phone: String = "", val email: String = "",
+    /** What they may owe at most, or null for no limit. */
+    val limit: Money? = null,
+    /** How many days they have to pay a bill, or null for [USUAL_DAYS]. */
+    val days: Int? = null,
+)
 
 data class Item(
     val code: String,
@@ -25,6 +31,10 @@ data class Item(
     val tax: String = "",
     /** Several are separated by spaces: a maker may change the code while old packets are still on the shelf. */
     val barcode: String = "",
+    /** Warns when no more than this many are left. Null for no warning. */
+    val low: Int? = null,
+    /** How many are usually bought, or 0. */
+    val orderQty: Int = 0,
 ) {
     val barcodes: List<String> get() = barcode.split(" ").filter { it.isNotEmpty() }
 }
@@ -69,6 +79,8 @@ data class Sale(
      * versions of the app before 0.13 know.
      */
     val payments: List<Payment> = emptyList(),
+    /** What was paid since the sale was closed unpaid, in the order that it came in. */
+    val installments: List<Installment> = emptyList(),
 ) {
     val isOpen: Boolean get() = closedAt == null
     val isUnpaid: Boolean get() = !isOpen && methodId == UNPAID
@@ -83,11 +95,20 @@ data class Sale(
         payments.isNotEmpty() && payments.sumOf { it.amount } == total -> payments
         else -> listOf(Payment(methodId ?: "", total))
     }
+    /** What came in so far. */
+    val received: Money get() = installments.active.sumOf { it.amount }.let { if (isOpen || isUnpaid) it else maxOf(total, it) }
+    /** What is still owed. */
+    val due: Money get() = if (isUnpaid) maxOf(0, total - received) else 0
+    /** What was paid too much, when two phones took money for one bill. */
+    val over: Money get() = if (isOpen) 0 else maxOf(0, received - total)
     val isSplit: Boolean get() = parts.size > 1
     val takenBy: String get() = cashier.ifEmpty { owner }
 }
 
-/** A stock count: from [at] on, the item has [qty] on hand. */
+/**
+ * A stock count: from [at] on, the item has [qty] on hand. One that is a part of a [Count] has the id of it in [count], and no
+ * prices. [made] is when it was entered, which can be later than [at].
+ */
 data class Opening(
     val id: String,
     val code: String,
@@ -96,32 +117,42 @@ data class Opening(
     val sellingPrice: Money,
     val at: Long,
     val owner: String,
-)
+    val count: String = "",
+    val made: Long = at,
+) {
+    /** True for a part of a count that was cancelled. */
+    val isVoid: Boolean get() = at == 0L && count.isNotEmpty()
+}
 
 /** Stock leaving (negative) or coming back (positive) through a sale. */
 data class Move(val id: String, val code: String, val qty: Int, val at: Long)
 
 /** The balance goes below zero when more is sold than was counted or bought. */
-data class StockLine(val item: Item, val opening: Int, val sold: Int, val bought: Int = 0) {
-    val balance: Int get() = opening + bought - sold
+data class StockLine(val item: Item, val opening: Int, val sold: Int, val bought: Int = 0, /** Lost or returned. */ val gone: Int = 0) {
+    val balance: Int get() = opening + bought - sold - gone
 }
 
 /** Who did something, when, and an id for the record it creates. */
 data class Stamp(val id: String, val at: Long, val user: String)
 
 /**
- * What was sold, with the paid and the unpaid sales next to each other. Every sale counts once: on the day its money came
- * in, or while it is owed, on the day it was closed.
+ * What was sold, with what is paid and what is unpaid next to each other. Money counts once: on the day it came in, or while it
+ * is owed, on the day the sale was closed.
  */
-data class Sold(val paid: List<Sale>, val unpaid: List<Sale>) {
-    val all: List<Sale> get() = paid + unpaid
-    val paidTotal: Money get() = paid.sumOf { it.total }
-    val unpaidTotal: Money get() = unpaid.sumOf { it.total }
+data class Sold(val paid: List<Entry>, val unpaid: List<Entry>) {
+    val all: List<Entry> get() = paid + unpaid
+    val paidTotal: Money get() = paid.sumOf { it.amount }
+    val unpaidTotal: Money get() = unpaid.sumOf { it.amount }
     val total: Money get() = paidTotal + unpaidTotal
+    /** A sale that is paid for a part is one sale, and not a paid one. */
+    val count: Int get() = all.distinctBy { it.sale.id }.size
+    val paidCount: Int get() = count - unpaid.size
+    /** The sales whose items count here. */
+    val sales: List<Sale> get() = all.filter { it.isWhole }.map { it.sale }
 
     /** Each sales person's part, the largest first. */
-    fun byPerson(): List<Pair<String, Sold>> = all.map { it.owner }.distinct()
-        .map { who -> who.ifEmpty { "No name" } to Sold(paid.filter { it.owner == who }, unpaid.filter { it.owner == who }) }
+    fun byPerson(): List<Pair<String, Sold>> = all.map { it.sale.owner }.distinct()
+        .map { who -> who.ifEmpty { "No name" } to Sold(paid.filter { it.sale.owner == who }, unpaid.filter { it.sale.owner == who }) }
         .sortedWith(compareBy({ -it.second.total }, { it.first }))
 }
 
@@ -137,6 +168,11 @@ data class Shop(
     val shifts: Map<String, Shift> = emptyMap(),
     val purchases: Map<String, Purchase> = emptyMap(),
     val expenses: Map<String, Expense> = emptyMap(),
+    val counts: Map<String, Count> = emptyMap(),
+    val losses: Map<String, Loss> = emptyMap(),
+    val returns: Map<String, Return> = emptyMap(),
+    val suppliers: Map<String, Supplier> = emptyMap(),
+    val photos: Map<String, Photo> = emptyMap(),
 ) {
     val openSales: List<Sale> get() = sales.values.filter { it.isOpen }
 
@@ -171,11 +207,13 @@ data class Shop(
         return groups.associateWith { g -> byGroup.getValue(g).sortedByDescending { sold[it.code] ?: 0 }.take(each) }
     }
 
-    fun addCustomer(name: String, stamp: Stamp): Shop {
+    /** [phone] and [email] may be empty. */
+    fun addCustomer(name: String, stamp: Stamp, phone: String = "", email: String = ""): Shop {
         val clean = name.trim()
         require(clean.isNotEmpty()) { "Enter a name" }
         require(findCustomer(clean) == null) { "$clean is already a customer" }
-        return copy(customers = customers + (stamp.id to Customer(stamp.id, clean, stamp.at)))
+        val next = copy(customers = customers + (stamp.id to Customer(stamp.id, clean, stamp.at)))
+        return if (phone.isBlank() && email.isBlank()) next else next.saveContact(stamp.id, phone, email)
     }
 
     /** How a customer can be reached. Both may be empty. */
@@ -264,26 +302,14 @@ data class Shop(
         return sale.copy(methodId = parts.maxBy { it.amount }.methodId, payments = if (parts.size == 1) emptyList() else parts)
     }
 
-    /** Records the money for a sale that was closed unpaid. */
-    fun settle(saleId: String, methodId: String, at: Long, by: String = ""): Shop = settle(saleId, listOf(Payment(methodId, sales.getValue(saleId).total)), at, by)
-
-    fun settle(saleId: String, paid: List<Payment>, at: Long, by: String = ""): Shop {
-        val sale = sales.getValue(saleId)
-        require(sale.isUnpaid) { "This sale is already paid" }
-        return copy(sales = sales + (saleId to paidWith(sale, paid).copy(settledAt = at, cashier = by)))
-    }
-
-    /** Undoes [settle]. */
-    fun unsettle(saleId: String): Shop =
-        copy(sales = sales + (saleId to sales.getValue(saleId).copy(methodId = UNPAID, settledAt = null, cashier = "", payments = emptyList())))
-
     /** Corrects how a paid sale was paid. The time it was paid stays the same. */
     fun changeMethod(saleId: String, methodId: String): Shop = changeMethod(saleId, listOf(Payment(methodId, sales.getValue(saleId).total)))
 
     fun changeMethod(saleId: String, paid: List<Payment>): Shop {
         val sale = sales.getValue(saleId)
         require(!sale.isOpen && !sale.isUnpaid) { "This sale is not paid yet" }
-        return copy(sales = sales + (saleId to paidWith(sale, paid)))
+        val parts = paidWith(sale, paid)
+        return copy(sales = sales + (saleId to if (sale.installments.active.isEmpty()) parts else replaceInstallments(sale, parts.parts)))
     }
 
     /**
@@ -295,12 +321,14 @@ data class Shop(
         require(sale.isUnpaid) { "This bill is not open to changes" }
         val clean = lines.filter { it.qty > 0 }
         require(clean.isNotEmpty()) { "Leave at least one item on the bill" }
+        val now = sale.copy(lines = clean)
+        require(now.total >= sale.received) { "${formatMoney(sale.received)} of it is paid already, so it can't be less" }
         fun count(list: List<Line>) = list.groupBy { it.code }.mapValues { (_, same) -> same.sumOf { it.qty } }
         val before = count(sale.lines)
         val after = count(clean)
         val changed = (before.keys + after.keys).map { it to (before[it] ?: 0) - (after[it] ?: 0) }.filter { it.second != 0 }
         val back = changed.mapIndexed { i, (code, qty) -> Move("${stamp.id}-$i", code, qty, stamp.at) }
-        return copy(sales = sales + (saleId to sale.copy(lines = clean)), moves = moves + back.associateBy { it.id })
+        return copy(sales = sales + (saleId to if (sale.received > 0) now.balanced() else now), moves = moves + back.associateBy { it.id })
     }
 
     /** Every sale still owed, oldest first. */
@@ -320,23 +348,23 @@ data class Shop(
     private fun paidText(sale: Sale) = if (sale.isSplit) sale.parts.map { "${methodLabel(it.methodId)} ${it.amount}" }.sorted().joinToString() else methodLabel(sale)
 
     /**
-     * Sales that were paid in this shop with one method, and in [next] with another: two phones took money for the same
-     * sale, or one of them corrected it.
+     * Sales that were paid in this shop with one method, and in [next] with another or too much: two phones took money for the
+     * same sale, or one of them corrected it.
      */
     fun paidDifferentlyIn(next: Shop): List<Sale> = next.sales.values.filter { now ->
         val before = sales[now.id]
-        before?.closedAt != null && now.closedAt != null && paidText(before) != next.paidText(now)
+        before?.closedAt != null && now.closedAt != null && (now.over > before.over || (now.over == before.over && paidText(before) != next.paidText(now)))
     }
 
     /** What came in through each method, largest first. */
-    fun paidByMethod(paid: List<Sale>): List<Pair<String, Money>> =
+    fun paidByMethod(paid: List<Entry>): List<Pair<String, Money>> =
         paid.flatMap { it.parts }.groupBy { methodLabel(it.methodId) }.map { (label, list) -> label to list.sumOf { it.amount } }.sortedByDescending { it.second }
 
     /** Undoes [pay]. If the customer has started another sale since, the two are joined. */
     fun reopen(saleId: String): Shop {
         val sale = sales.getValue(saleId)
         val newer = openSale(sale.customerId)
-        val open = sale.copy(closedAt = null, methodId = null, settledAt = null, cashier = "", payments = emptyList())
+        val open = sale.copy(closedAt = null, methodId = null, settledAt = null, cashier = "", payments = emptyList(), installments = sale.installments.map { it.copy(cancelled = true) })
         if (newer == null || newer.id == saleId) return copy(sales = sales + (saleId to open))
         return copy(sales = sales - newer.id + (saleId to open.copy(lines = join(sale.lines, newer.lines))))
     }
@@ -398,49 +426,46 @@ data class Shop(
     }
 
     /** What one of it cost last, from a stock count or a purchase, or null if nobody said. */
-    fun lastCost(code: String): Money? = (
-        openings.values.filter { it.code == code && it.orderPrice > 0 }.map { it.at to it.orderPrice } +
-            purchases.values.filter { !it.cancelled }.flatMap { p -> p.lines.filter { it.code == code && it.cost > 0 }.map { p.at to it.cost } }
-        ).maxByOrNull { it.first }?.second
-
-    fun lastOpening(code: String): Opening? = openings.values.filter { it.code == code }.maxByOrNull { it.at }
+    fun lastCost(code: String): Money? = costAt(code, Long.MAX_VALUE)
 
     /** The items whose stock was ever counted. With ERPNext's stock, only what it keeps count of. */
-    val counted: Set<String> get() = openings.values.map { it.code }.toSet()
+    val counted: Set<String> get() = openings.values.filter { !it.isVoid }.map { it.code }.toSet()
 
     /**
      * Opening, bought, sold and balance per item. Bought and sold count from the last stock count. An item that was
-     * never counted starts at 0. Open sales count as sold: the food has already left the kitchen.
+     * never counted starts at 0. Open sales count as sold: the food has already left the kitchen. With [until] it is the
+     * stock just before that moment.
      */
-    fun stock(): List<StockLine> {
-        val latest = openings.values.groupBy { it.code }.mapValues { (_, all) -> all.maxBy { it.at } }
+    fun stock(until: Long = Long.MAX_VALUE): List<StockLine> {
+        val latest = openings.values.filter { it.at < until }.groupBy { it.code }.mapValues { (_, all) -> all.maxWith(LATEST) }
         val sold = mutableMapOf<String, Int>()
         val bought = mutableMapOf<String, Int>()
+        val gone = mutableMapOf<String, Int>()
         for (move in moves.values) {
             val from = latest[move.code]?.at ?: 0
-            if (move.at < from) continue
-            if (move.isPurchase) bought[move.code] = (bought[move.code] ?: 0) + move.qty
-            else sold[move.code] = (sold[move.code] ?: 0) - move.qty
+            if (move.at < from || move.at >= until) continue
+            when (move.cause) {
+                Cause.BOUGHT -> bought[move.code] = (bought[move.code] ?: 0) + move.qty
+                Cause.SOLD -> sold[move.code] = (sold[move.code] ?: 0) - move.qty
+                else -> gone[move.code] = (gone[move.code] ?: 0) - move.qty
+            }
         }
         return items.values
-            .filter { !it.disabled || (sold[it.code] ?: 0) != 0 || (bought[it.code] ?: 0) != 0 }
+            .filter { !it.disabled || (sold[it.code] ?: 0) != 0 || (bought[it.code] ?: 0) != 0 || (gone[it.code] ?: 0) != 0 }
             .sortedWith(compareBy({ it.group.lowercase() }, { it.name.lowercase() }))
-            .map { StockLine(it, latest[it.code]?.qty ?: 0, sold[it.code] ?: 0, bought[it.code] ?: 0) }
+            .map { StockLine(it, latest[it.code]?.qty ?: 0, sold[it.code] ?: 0, bought[it.code] ?: 0, gone[it.code] ?: 0) }
     }
 
-    /** Sales whose money came in since [from] and before [until]. */
-    fun paidSince(from: Long, until: Long = Long.MAX_VALUE): List<Sale> =
-        sales.values.filter { (it.paidAt ?: -1) in from..<until }.sortedByDescending { it.paidAt }
-
     /** What was sold since [from] and before [until]. */
-    fun sold(from: Long, until: Long = Long.MAX_VALUE) = Sold(paidSince(from, until), unpaidSales.filter { it.closedAt!! in from..<until })
+    fun sold(from: Long, until: Long = Long.MAX_VALUE): Sold =
+        sales.values.flatMap { it.entries() }.filter { it.at in from..<until }.partition { it.isPaid }.let { (paid, unpaid) -> Sold(paid.sortedByDescending { it.at }, unpaid.sortedBy { it.at }) }
 
     /** Sales closed since [from] and before [until], paid or not. */
     fun closedSince(from: Long, until: Long = Long.MAX_VALUE): List<Sale> = sales.values.filter { (it.closedAt ?: -1) in from..<until }
 
     /** True when a sale from before [today] was closed or settled after the last backup, and is not [safe] elsewhere. */
     fun needsBackup(lastBackup: Long, today: Long, safe: (saleId: String) -> Boolean = { false }): Boolean =
-        sales.values.any { sale -> listOfNotNull(sale.closedAt, sale.settledAt).any { it in lastBackup..<today } && !safe(sale.id) }
+        sales.values.any { sale -> (listOfNotNull(sale.closedAt, sale.settledAt) + sale.installments.map { it.at }).any { it in lastBackup..<today } && !safe(sale.id) }
 }
 
 fun formatMoney(m: Money): String {

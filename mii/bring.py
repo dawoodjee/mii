@@ -187,7 +187,7 @@ def _put_items(records, items):
 		if r and r.doc.get("deleted"):
 			continue
 		was = r.doc if r else {"image": "", "disabled": False}
-		doc = {
+		doc = {k: was[k] for k in ("low", "orderQty") if k in was} | {
 			"name": i["item_name"] or i["name"], "group": i["item_group"], "uom": i["stock_uom"], "price": round(i["price"] * 100),
 			"image": was["image"], "disabled": was["disabled"] and not r.stopped,
 			"tax": i.get("tax", was.get("tax", "")), "barcode": i["barcode"],

@@ -23,9 +23,10 @@ from frappe.utils import add_days, cint, convert_utc_to_system_timezone, now_dat
 
 from mii import android, erpnext, mail, plans, tax
 
-KINDS = {"customer", "item", "sale", "opening", "move", "method", "tax", "shift", "purchase", "expense"}
+KINDS = {"customer", "item", "sale", "opening", "move", "method", "tax", "shift", "purchase", "expense", "count", "loss", "return", "supplier", "photo"}
 MAX_CHANGES = 200
 PAGE = 100  # with a photo on every item this is 3 MB, which a slow connection can still take
+MAX_PAGE = 4_000_000  # characters; the photos of purchases are larger, so fewer of them go at once
 MAX_RECORD = 300_000  # characters; an item's photo is about 30,000
 MAX_TEAM = 200_000_000
 CODE_SECONDS = 600
@@ -280,6 +281,12 @@ def sync(cursor: int | str = 0, changes: list | str | None = None, use: dict | N
 
 	page = _records("team = %(team)s and rev > %(cursor)s order by rev limit %(limit)s", team=me.team, cursor=cursor, limit=PAGE)
 	more = len(page) == PAGE
+	sent = 0
+	for i, r in enumerate(list(page.values())):
+		sent += len(r.data)
+		if i and sent > MAX_PAGE:
+			page, more = dict(list(page.items())[:i]), True
+			break
 	plans.note_use(me, use)
 	news = {name: have[name] for name in refused if name in have} | page
 	frappe.db.sql("update `tabMii Phone` set last_seen = %s where name = %s", (now_datetime(), me.name))
@@ -472,8 +479,13 @@ def _with_what_is_new(kind, old, data):
 	"""A phone with an older version of the app leaves out what it does not know yet. That stays as it was."""
 	new = json.loads(data)
 	if kind in ("item", "customer"):
-		new = {k: old[k] for k in ("tax", "barcode", "phone", "email") if k in old and k not in new} | new
+		new = {k: old[k] for k in ("tax", "barcode", "low", "orderQty", "phone", "email", "limit", "days") if k in old and k not in new} | new
+	elif kind in ("purchase", "opening"):
+		new = {k: old[k] for k in ("installments", "count", "made") if k in old and k not in new} | new
 	elif kind == "sale":
+		# What was paid in parts stays. The phones work out what such a phone took on top of it.
+		if "installments" not in new and old.get("installments"):
+			new["installments"] = old["installments"]
 		# How a sale was paid in several ways is only still true if that phone did not record another payment.
 		if "payments" not in new and old.get("payments") and all(old.get(k) == new.get(k) for k in ("closedAt", "method", "settledAt")):
 			new["payments"] = old["payments"]
@@ -518,15 +530,23 @@ def about(kind, data):
 	doc = json.loads(data)
 	what, at = "", None
 	try:
-		if kind == "purchase":
+		if kind in ("purchase", "return"):
 			what = f"{sum(line['cost'] * line['qty'] for line in doc['lines']) / 100:,.2f}{', Cancelled' if doc['cancelled'] else ''}, {doc['owner']}: {doc['supplier']} " + ", ".join(f"{line['qty']} {line['name']}" for line in doc["lines"])
 			at = _when(doc["at"])
 		elif kind == "expense":
 			what = f"{doc['amount'] / 100:,.2f}{', Cancelled' if doc['cancelled'] else ''}, {doc['owner']}: {doc['category']} {doc['note']}".strip()
 			at = _when(doc["at"])
+		elif kind == "count":
+			what = f"{doc['state'].capitalize()}, {doc['owner']}: " + ", ".join(f"{line['qty']} {line['code']}" for line in doc["lines"])
+			at = _when(doc["at"] or doc["madeAt"])
+		elif kind == "loss":
+			what = f"{doc['qty']} {doc['name']}{', Cancelled' if doc['cancelled'] else ''}, {doc['owner']}: {doc['reason']} {doc['note']}".strip()
+			at = _when(doc["at"])
+		elif kind == "photo":
+			what, at = "Photo of a purchase", _when(doc["at"])
 		elif kind == "sale":
 			what = ", ".join(f"{line['qty']} {line['name']}" for line in doc["lines"])
-			status = "Open" if doc["closedAt"] is None else "Unpaid" if doc["method"] == erpnext.UNPAID and doc["settledAt"] is None else "Paid"
+			status = "Open" if doc["closedAt"] is None else "Paid" if doc["method"] != erpnext.UNPAID or doc["settledAt"] is not None else "Partly paid" if tax.received(doc) else "Unpaid"
 			what = f"{sum(line['rate'] * line['qty'] for line in doc['lines']) / 100:,.2f}, {status}, {doc['owner']}: {what}"
 			at = _when(doc["closedAt"] or doc["openedAt"])
 		else:
@@ -688,15 +708,17 @@ def _email_bill(team, shop, name, b):
 	to = who.get("email")
 	if not isinstance(to, str) or len(to) > 140 or not re.fullmatch(r"[^\s@,;<>\"]+@[^\s@,;<>\"]+\.[^\s@,;<>\".]{2,}", to):
 		raise Refused("email", "This customer has no e-mail address.")
-	total, paid = 0, True
+	total, owed, paid = 0, 0, True
 	for id in sales:
 		sale = _record_now(team, "sale", id) if isinstance(id, str) else None
 		if not sale or not sale.get("lines"):
 			raise Refused("email", "This bill is not shared with the server yet.")
 		if sale["customer"] != customer:
 			raise Refused("email", "This bill belongs to another customer.")
+		is_paid = sale["closedAt"] is not None and sale["method"] != erpnext.UNPAID
 		total += tax.total(sale)
-		paid = paid and sale["closedAt"] is not None and sale["method"] != erpnext.UNPAID
+		owed += 0 if is_paid else max(0, tax.total(sale) - tax.received(sale))
+		paid = paid and is_paid
 	try:
 		pdf = base64.b64decode(b.get("pdf") or "", validate=True)
 	except (binascii.Error, TypeError, ValueError):
@@ -708,7 +730,7 @@ def _email_bill(team, shop, name, b):
 	frappe.get_doc({"doctype": "Mii Delivery", "team": team, "customer": customer, "bills": len(sales)}).insert(ignore_permissions=True, set_name=name)
 	mail.send(to, paid, {
 		"customer": who.get("name") or "", "shop": shop, "message": text, "what": what,
-		"total": f"{frappe.db.get_value('Mii Team', team, 'currency')} {total / 100:,.2f}",
+		"total": f"{frappe.db.get_value('Mii Team', team, 'currency')} {(total if paid else owed) / 100:,.2f}",
 	}, pdf)  # fmt: skip
 
 

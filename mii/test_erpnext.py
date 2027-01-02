@@ -166,6 +166,27 @@ class TestSending(unittest.TestCase):
 		self.assertEqual(later(), [75.5])
 		self.assertEqual([(p.mode_of_payment, p.amount) for p in invoice().payments], [(f"Airtel {self.tag}", 75.5)])
 
+	def test_a_bill_paid_in_parts(self):
+		came = [{"id": "p1", "method": "c", "amount": 5000, "at": AT + DAY, "by": "Mary", "cancelled": False}]
+		self.sale("parts", customer="m", method="unpaid", installments=came)
+		self.connect()
+		later = lambda: sorted(frappe.get_all("Payment Entry", {"reference_no": ("like", f"Mii POS parts{self.tag} %"), "docstatus": 1}, pluck="paid_amount"))  # noqa: E731
+		for _ in range(2):
+			self.assertEqual(self.send()["failed"], [])
+			self.assertEqual(self.invoices("parts"), [(1, 75.5, 25.5, "Mary & Co")])
+			self.assertEqual(later(), [50])
+			frappe.db.set_value("Mii Posting", {"team": self.team}, "status", "Waiting")
+		# Two phones took the rest. The invoice is paid once, and what is too much stays the customer's.
+		came += [{"id": id, "method": "a", "amount": 2550, "at": AT + 2 * DAY, "by": "Mary", "cancelled": False} for id in ("p2", "p3")]
+		self.sale("parts", customer="m", settledAt=AT + 2 * DAY, installments=came)
+		self.assertEqual(self.send()["failed"], [])
+		self.assertEqual(self.invoices("parts"), [(1, 75.5, 0, "Mary & Co")])
+		self.assertEqual(later(), [25.5, 25.5, 50])
+		came[2]["cancelled"] = True
+		self.sale("parts", customer="m", settledAt=AT + 2 * DAY, installments=came)
+		self.assertEqual(self.send()["failed"], [])
+		self.assertEqual(later(), [25.5, 50])
+
 	def test_what_failed_is_told_and_goes_once_it_is_fixed(self):
 		self.set_bank(None)
 		self.sale("bank", method="a")

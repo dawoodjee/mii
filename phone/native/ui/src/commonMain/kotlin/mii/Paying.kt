@@ -16,18 +16,21 @@ import androidx.compose.ui.unit.sp
 
 /** Asks how it was paid. There is no default, so a sale is never recorded under the wrong method by accident. */
 private fun App.askMethod(
-    sale: Sale, unpaid: (() -> Unit)?, title: String = "How was ${formatMoney(sale.total)} paid?", then: (List<Payment>, change: Money) -> Unit,
+    sale: Sale, unpaid: (() -> Unit)?, title: String = "How was ${formatMoney(sale.owing)} paid?", part: Boolean = false, then: (List<Payment>, change: Money) -> Unit,
 ): Unit = show(title) { close ->
-    MethodChoice(this@askMethod, sale, unpaid?.let { { close(); it() } }, { editMethod(null) { askMethod(sale, unpaid, title, then) } }, { split(sale, then) }) { m, change ->
+    MethodChoice(this@askMethod, sale, unpaid?.let { { close(); it() } }, part, { editMethod(null) { askMethod(sale, unpaid, title, part, then) } }, { split(sale, then) }) { paid, change ->
         close()
-        then(listOf(Payment(m.id, sale.total)), change)
+        then(listOf(paid), change)
     }
 }
 
+/** What is asked for now: what is left of a bill that is owed, and otherwise all of it. */
+internal val Sale.owing: Money get() = if (isUnpaid) due else total
+
 /** Takes one amount after the other until the whole bill is paid. */
-private fun App.split(sale: Sale, then: (List<Payment>, change: Money) -> Unit): Unit = show("Split ${formatMoney(sale.total)}") { close ->
+private fun App.split(sale: Sale, then: (List<Payment>, change: Money) -> Unit): Unit = show("Split ${formatMoney(sale.owing)}") { close ->
     var parts by remember { mutableStateOf(emptyList<Payment>()) }
-    fun left() = sale.total - parts.sumOf { it.amount }
+    fun left() = sale.owing - parts.sumOf { it.amount }
     val amount = rememberTextFieldState(priceText(left()))
     fun change(new: List<Payment>) { parts = new; amount.setTextAndPlaceCursorAtEnd(priceText(left())) }
     Say("${formatMoney(left())} left to pay", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, 20.sp, bold = true)
@@ -60,8 +63,8 @@ private fun App.split(sale: Sale, then: (List<Payment>, change: Money) -> Unit):
 
 private fun App.changedElsewhere() = say("Another phone changed this sale. Check it.")
 
-internal fun App.askPayment(sale: Sale) = askMethod(sale, { closeUnpaid(sale) }) { parts, change ->
-    act {
+internal fun App.askPayment(sale: Sale) = askMethod(sale, { closeUnpaid(sale) }, part = true) { parts, change ->
+    if (parts.sumOf { it.amount } < sale.total) closeUnpaid(sale, parts, change) else act {
         // Another phone may have added to the sale, or closed it, while the payment was being chosen.
         val current = till.pay(sale, parts) ?: return@act changedElsewhere()
         if (parts.size > 1) till.note("split")
@@ -73,24 +76,36 @@ internal fun App.askPayment(sale: Sale) = askMethod(sale, { closeUnpaid(sale) })
 }
 
 /** Someone has to owe it, so a walk-in needs a name first. */
-private fun App.closeUnpaid(sale: Sale) {
-    fun finish(shown: Sale) = act {
-        val current = till.pay(shown, UNPAID) ?: return@act changedElsewhere()
+private fun App.closeUnpaid(sale: Sale, now: List<Payment> = emptyList(), change: Money = 0) {
+    val rest = sale.total - now.sumOf { it.amount }
+    fun close(shown: Sale) = act {
+        val current = (if (now.isEmpty()) till.pay(shown, UNPAID) else till.payPart(shown, now)) ?: return@act changedElsewhere()
         closed(current)
-        say("Unpaid: ${formatMoney(current.total)}, ${till.shop.customers.getValue(current.customerId).name}", "Undo") { sellAgain(current) }
+        say("Unpaid: ${formatMoney(rest)}, ${till.shop.customers.getValue(current.customerId).name}" + changeText(change), "Undo") { sellAgain(current) }
+    }
+    /** Over their limit, an admin decides. */
+    fun finish(shown: Sale) {
+        val why = till.shop.overLimit(shown.customerId, rest)
+        if (why == null) close(shown) else show("Over the limit") { done ->
+            Say(why)
+            if (isAdmin) Submit("Allow it this time", this@closeUnpaid) { done(); close(shown) }
+            else { Note("Ask an admin, or take a payment first."); Pill("OK", Modifier.fillMaxWidth(), strong = true) { done() } }
+        }
     }
     if (sale.customerId != WALK_IN) { finish(sale); return }
     pickName("Who owes this?") { id -> act { save(till.shop.assign(sale.id, id)); till.shop.openSale(id)?.let { finish(it) } } }
 }
 
 /** Records the money for a sale that was closed unpaid. */
-private fun App.settle(sale: Sale) = askMethod(sale, null) { parts, change ->
+private fun App.settle(sale: Sale) = askMethod(sale, null, part = true) { parts, change ->
     act {
-        if (!till.settle(sale, parts)) return@act changedElsewhere()
+        val id = till.stamp().id
+        if (!till.settle(sale, parts, id)) return@act changedElsewhere()
         if (parts.size > 1) till.note("split")
         val now = till.shop.sales.getValue(sale.id)
-        say("Paid ${formatMoney(now.total)}, ${till.shop.methodLabel(now)}" + changeText(change), "Undo") { sheet?.let(::close); act { save(till.shop.unsettle(sale.id)) } }
-        sendReceipt(now)
+        val how = parts.joinToString(" + ") { till.shop.methodLabel(it.methodId) }
+        say("Paid ${formatMoney(parts.sumOf { it.amount })}, $how" + (if (now.due > 0) ". ${formatMoney(now.due)} left" else "") + changeText(change), "Undo") { sheet?.let(::close); act { till.undoPayment(id) } }
+        if (!now.isUnpaid) sendReceipt(now)
     }
 }
 
@@ -104,7 +119,11 @@ internal fun App.saleDetails(sale: Sale): Unit = show(shop.customers[sale.custom
     }
     Sum(sale.total)
     for ((tax, sum) in sale.taxes) if (tax.included) Note("${tax.label} in the total: ${formatMoney(sum)}")
-    if (sale.isSplit) Column { for (p in sale.parts) Columns(shop.methodLabel(p.methodId), listOf(formatMoney(p.amount))) }
+    val later = sale.installments.active
+    if (later.isNotEmpty()) Column { for (p in later) Choice("Paid, ${shop.methodLabel(p.methodId)}", dots(whenText(p.at), p.by), formatMoney(p.amount)) { paymentDetails(sale, p) } }
+    if (later.isNotEmpty() && sale.due > 0) Sum(sale.due, "Still to pay")
+    if (sale.over > 0) Say("${formatMoney(sale.over)} was paid too much. Give it back, then take that payment off here.", bold = true)
+    if (sale.isSplit && later.isEmpty()) Column { for (p in sale.parts) Columns(shop.methodLabel(p.methodId), listOf(formatMoney(p.amount))) }
     if (sale.isUnpaid) {
         Pill("Take payment", Modifier.fillMaxWidth(), strong = true) { settle(sale) }
         Pill("Share bill", Modifier.fillMaxWidth()) { shareBill(sale) }
@@ -112,6 +131,7 @@ internal fun App.saleDetails(sale: Sale): Unit = show(shop.customers[sale.custom
         return@show
     }
     Pill("Send receipt", Modifier.fillMaxWidth(), strong = true) { shareBill(sale) }
+    if (later.size > 1) return@show
     Pill("Change payment method", Modifier.fillMaxWidth()) {
         askMethod(sale, null, "What should it be?") { parts, _ ->
             act { save(till.shop.changeMethod(sale.id, parts)); say("Changed to ${till.shop.methodLabel(till.shop.sales.getValue(sale.id))}") }
@@ -120,9 +140,20 @@ internal fun App.saleDetails(sale: Sale): Unit = show(shop.customers[sale.custom
     Link("Open the sale again", Modifier.fillMaxWidth()) { close(); sellAgain(sale) }
 }
 
+/** One payment of a bill that was owed. */
+private fun App.paymentDetails(sale: Sale, p: Installment): Unit = show("Payment") { close ->
+    fun done(said: String) { close(); till.shop.sales[sale.id]?.let { saleDetails(it) }; say(said) }
+    Big(formatMoney(p.amount))
+    Note(dots(whenText(p.at), shop.methodLabel(p.methodId), p.by))
+    Note("Paid another way?")
+    Column { for (m in shop.activeMethods) if (m.id != p.methodId) MethodRow(m) { act { save(till.shop.changeInstallment(sale.id, p.id, m.id)); done("Changed to ${m.label}") } } }
+    if (isAdmin) Link("Take this payment off", Modifier.fillMaxWidth()) { act { till.cancelInstallment(sale.id, p.id); done("${formatMoney(p.amount)} taken off") } }
+    else Note("Wrong? An admin can take it off.")
+}
+
 @Composable
-internal fun Sum(total: Money) = Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    Say("Total")
+internal fun Sum(total: Money, label: String = "Total") = Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    Say(label)
     Say(formatMoney(total), size = 22.sp, bold = true)
 }
 

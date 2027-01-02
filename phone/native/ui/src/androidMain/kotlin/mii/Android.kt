@@ -62,13 +62,7 @@ class Android(private val context: Context) : JavaPlatform() {
         // A photo of a new phone would take 200 MB in full, so it is read smaller, but never smaller than needed.
         val options = BitmapFactory.Options().apply { inSampleSize = (side / PHOTO_SIDE).coerceAtLeast(1).takeHighestOneBit() }
         val whole = BitmapFactory.decodeByteArray(photo, 0, photo.size, options) ?: return null
-        // The camera stores how it was held, and doesn't turn the picture itself.
-        val turned = when (runCatching { ExifInterface(photo.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            else -> 0f
-        }
+        val turned = turnOf(photo)
         val small = Bitmap.createBitmap(PHOTO_SIDE, PHOTO_SIDE, Bitmap.Config.ARGB_8888)
         val crop = minOf(whole.width, whole.height)
         val x = (whole.width - crop) / 2
@@ -79,6 +73,31 @@ class Android(private val context: Context) : JavaPlatform() {
             drawBitmap(whole, Rect(x, y, x + crop, y + crop), Rect(0, 0, PHOTO_SIDE, PHOTO_SIDE), Paint(Paint.FILTER_BITMAP_FLAG))
         }
         return ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 75, it) }.toByteArray()
+    }
+
+    override fun paper(photo: ByteArray, most: Int): ByteArray? {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(photo, 0, photo.size, size)
+        val long = maxOf(size.outWidth, size.outHeight)
+        if (long <= 0) return null
+        val whole = BitmapFactory.decodeByteArray(photo, 0, photo.size, BitmapFactory.Options().apply { inSampleSize = (long / PAPER_SIDE).coerceAtLeast(1).takeHighestOneBit() }) ?: return null
+        val turned = turnOf(photo)
+        var side = PAPER_SIDE
+        while (true) {
+            val scale = minOf(1f, side.toFloat() / maxOf(whole.width, whole.height))
+            val turn = Matrix().apply { postScale(scale, scale); postRotate(turned) }
+            val jpeg = ByteArrayOutputStream().also { Bitmap.createBitmap(whole, 0, 0, whole.width, whole.height, turn, true).compress(Bitmap.CompressFormat.JPEG, PAPER_QUALITY, it) }.toByteArray()
+            if (jpeg.size <= most) return jpeg
+            side = side * 4 / 5
+        }
+    }
+
+    /** The camera stores how it was held, and doesn't turn the picture itself. */
+    private fun turnOf(photo: ByteArray) = when (runCatching { ExifInterface(photo.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> 0f
     }
 
     /** The file as another app may read it. Each has a folder of its own, because bills go out one right after the other. */

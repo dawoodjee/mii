@@ -31,7 +31,7 @@ class BillsTest {
         assertEquals("a", sale.methodId, "Older versions of the app see the largest part")
         assertEquals(split, sale.parts)
         assertEquals("Cash + Airtel 0977", s.methodLabel(sale))
-        assertEquals(listOf("Airtel 0977" to 5050L, "Cash" to 1000L), s.paidByMethod(listOf(sale)))
+        assertEquals(listOf("Airtel 0977" to 5050L, "Cash" to 1000L), s.paidByMethod(sale.entries()))
         assertEquals(s, stored(s))
         for (wrong in listOf(emptyList(), listOf(Payment("c", 1000)), split + Payment("c", 1), listOf(Payment("c", 6050), Payment("a", 0)), listOf(Payment("x", 6050)), listOf(Payment("c", 7050), Payment("a", -1000)))) {
             assertFailsWith<IllegalArgumentException> { open.pay(id, wrong, 5) }
@@ -126,8 +126,8 @@ class BillsTest {
         assertEquals(listOf(4, 24, 3, 25), coke().run { listOf(opening, bought, sold, balance) })
         assertEquals(900, s.lastCost("COKE"))
         val id = s.purchases.keys.single()
-        assertEquals(listOf("Shoprite"), s.suppliers)
-        assertEquals("c", s.payPurchase(id, "c").purchases.getValue(id).methodId)
+        assertEquals(listOf("Shoprite"), s.supplierNames)
+        assertEquals("c", s.payPurchase(id, "c", at(5)).purchases.getValue(id).methodId)
         assertEquals(s, stored(s))
         // What an older version works out from the movements alone.
         assertEquals(25, 4 + s.moves.values.filter { it.code == "COKE" }.sumOf { it.qty })

@@ -1,11 +1,5 @@
 package mii
 
-/** Starts the id of every stock movement that belongs to a purchase. Older versions of the app only see a movement, which is right too. */
-private const val BOUGHT = "P-"
-
-/** True for stock that came in with a purchase, or left again when that was cancelled. */
-val Move.isPurchase: Boolean get() = id.startsWith(BOUGHT)
-
 data class PurchaseLine(val code: String, val name: String, val uom: String, val qty: Int, val cost: Money) {
     val amount: Money get() = cost * qty
 }
@@ -21,7 +15,11 @@ data class Purchase(
     val owner: String,
     val methodId: String,
     val cancelled: Boolean = false,
+    /** What the supplier was paid since, in the order that it went out. */
+    val installments: List<Installment> = emptyList(),
 ) {
+    /** What is still owed for it, before anything that was returned. */
+    val due: Money get() = if (cancelled || methodId != UNPAID) 0 else maxOf(0, total - installments.active.sumOf { it.amount })
     val total: Money get() = lines.sumOf { it.amount }
 }
 
@@ -45,11 +43,8 @@ val Shop.expenseCategories: List<String> get() {
     return (own + USUAL_EXPENSES).distinctBy { it.lowercase() }.take(10)
 }
 
-/** Suppliers from before, the last one first. */
-val Shop.suppliers: List<String> get() = purchases.values.sortedByDescending { it.at }.map { it.supplier }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
-
 /** The movements of a purchase. Their ids follow from its own, so that two phones which both cancel it do so only once. */
-private fun Purchase.moves(back: Boolean) = lines.mapIndexed { i, l -> Move("$BOUGHT$id-$i" + if (back) "-back" else "", l.code, if (back) -l.qty else l.qty, at) }
+private fun Purchase.moves(back: Boolean) = lines.mapIndexed { i, l -> Move("${Cause.BOUGHT.start}$id-$i" + if (back) "-back" else "", l.code, if (back) -l.qty else l.qty, at) }
 
 /** Records stock that came in. It adds to what there is, where a stock count would replace it. */
 fun Shop.buy(supplier: String, reference: String, lines: List<PurchaseLine>, methodId: String, stamp: Stamp): Shop {
@@ -60,7 +55,8 @@ fun Shop.buy(supplier: String, reference: String, lines: List<PurchaseLine>, met
         require(l.cost >= 0) { "Enter what one ${l.name} cost" }
     }
     require(methodId == UNPAID || methods[methodId]?.disabled == false) { "Choose how it was paid" }
-    val new = Purchase(stamp.id, supplier.trim(), reference.trim(), lines, stamp.at, stamp.user, methodId)
+    val name = supplierNames.firstOrNull { it.equals(supplier.trim(), ignoreCase = true) } ?: supplier.trim()
+    val new = Purchase(stamp.id, name, reference.trim(), lines, stamp.at, stamp.user, methodId)
     return copy(purchases = purchases + (new.id to new), moves = moves + new.moves(back = false).associateBy { it.id })
 }
 
@@ -68,15 +64,8 @@ fun Shop.buy(supplier: String, reference: String, lines: List<PurchaseLine>, met
 fun Shop.cancelPurchase(id: String): Shop {
     val old = purchases.getValue(id)
     require(!old.cancelled) { "This purchase is already cancelled" }
+    require(returns.values.none { it.purchase == id && !it.cancelled }) { "Some of it was returned. Cancel the return first." }
     return copy(purchases = purchases + (id to old.copy(cancelled = true)), moves = moves + old.moves(back = true).associateBy { it.id })
-}
-
-/** Records that the supplier was paid after all. */
-fun Shop.payPurchase(id: String, methodId: String): Shop {
-    val old = purchases.getValue(id)
-    require(!old.cancelled && old.methodId == UNPAID) { "This purchase is already paid" }
-    require(methods[methodId]?.disabled == false) { "Choose how it was paid" }
-    return copy(purchases = purchases + (id to old.copy(methodId = methodId)))
 }
 
 fun Shop.spend(category: String, note: String, amount: Money, methodId: String, stamp: Stamp): Shop {

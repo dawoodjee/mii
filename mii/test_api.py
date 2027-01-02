@@ -130,6 +130,44 @@ class TestApi(IntegrationTestCase):
 		what = frappe.get_all("Mii Record", {"team": team}, pluck="what", order_by="rev")
 		self.assertEqual(what, ["216.00, Mary: Shoprite 24 Coke", "50.00, Cancelled, Mary: Transport Taxi"])
 
+	def test_an_older_version_of_the_app_keeps_part_payments_and_limits(self):
+		part = [{"id": "p1", "method": "cash", "amount": 500, "at": 7, "by": "Mary", "cancelled": False}]
+		sale = {"customer": "john", "lines": [{"code": "Coke", "name": "Coke", "uom": "Nos", "rate": 1500, "qty": 1}], "openedAt": 4, "owner": "Mary", "closedAt": 5, "settledAt": None, "method": "unpaid", "tax": 0}
+		buy = {"supplier": "Shoprite", "reference": "", "at": 5000, "owner": "Mary", "method": "unpaid", "cancelled": False, "lines": []}
+		self.sync(
+			self.a, 0, change("S", kind="sale", **sale, payments=[], installments=part), change("P", kind="purchase", **buy, installments=part),
+			change("john", kind="customer", name="John", limit=5000, days=14), change("Coke", low=5, orderQty=24),
+		)  # fmt: skip
+		self.sync(
+			self.b, 0, change("S", rev=1, change="b", kind="sale", **sale | {"method": "airtel", "settledAt": 9}, payments=[]), change("P", rev=2, change="b", kind="purchase", **buy | {"cancelled": True}),
+			change("john", rev=3, change="b", kind="customer", name="John B"), change("Coke", rev=4, change="b", price=2),
+		)  # fmt: skip
+		docs = [r["doc"] for r in self.sync(self.a, 4)["records"]]
+		self.assertEqual([docs[0]["installments"], docs[1]["installments"]], [part, part])
+		self.assertEqual((docs[2]["limit"], docs[2]["days"], docs[3]["low"], docs[3]["orderQty"]), (5000, 14, 5, 24))
+		team = frappe.db.get_value("Mii Phone", {"token_hash": api._hash(self.a)}, "team")
+		self.sync(self.a, 8, change("S2", kind="sale", **sale, installments=part))
+		self.assertIn("Partly paid", frappe.db.get_value("Mii Record", {"team": team, "record_id": "S2"}, "what"))
+
+	def test_counts_losses_suppliers_and_photos_are_shared_in_pages_a_phone_can_take(self):
+		count = {"owner": "Mary", "madeAt": 5000, "at": None, "state": "WAITING", "note": "", "decidedBy": "", "decidedAt": None, "lines": [{"code": "Coke", "qty": 0, "at": 5000}]}
+		loss = {"code": "Coke", "name": "Coke", "qty": 2, "reason": "Expired", "note": "", "cost": 900, "at": 6000, "owner": "Mary", "cancelled": False}
+		back = {"purchase": "P", "supplier": "Metro", "at": 6000, "owner": "Mary", "method": "unpaid", "cancelled": False, "lines": [{"code": "Coke", "name": "Coke", "uom": "Nos", "qty": 1, "cost": 900}]}
+		self.sync(self.a, 0, change("C", kind="count", **count), change("L", kind="loss", **loss), change("R", kind="return", **back), change("Metro", kind="supplier", name="Metro", phone="", email="", note=""))
+		team = frappe.db.get_value("Mii Phone", {"token_hash": api._hash(self.a)}, "team")
+		what = frappe.get_all("Mii Record", {"team": team}, pluck="what", order_by="rev")
+		self.assertEqual(what, ["Waiting, Mary: 0 Coke", "2 Coke, Mary: Expired", "9.00, Mary: Metro 1 Coke", "Metro"])
+		for i in range(6):
+			self.sync(self.a, 4, change(f"F{i}", kind="photo", of="P", image="x" * 90_000, at=7000))
+		with patch.object(api, "MAX_PAGE", 200_000):
+			seen, cursor, more = [], 0, True
+			while more:
+				page = self.sync(self.b, cursor)
+				self.assertLessEqual(sum(len(r["doc"].get("image", "")) for r in page["records"]), 200_000)
+				seen += [r["id"] for r in page["records"]]
+				cursor, more = page["cursor"], page["more"]
+		self.assertEqual(seen, ["C", "L", "R", "Metro", *(f"F{i}" for i in range(6))])
+
 	def test_a_bad_request_changes_nothing(self):
 		good = change("Coke")
 		for bad in (change("x", kind="user"), change("x" * 200), change("x", name="y" * api.MAX_RECORD), {"kind": "item"}, "text"):
@@ -223,6 +261,13 @@ class TestEmail(IntegrationTestCase):
 		self.assertIn("To pay: ZMW 3,000.00", text)
 		self.assertIn("Paid: ZMW 1,500.00", self.sent[1]["message"])
 		self.assertEqual(self.sent[0]["attachments"], [{"fname": "bills.pdf", "fcontent": b"%PDF-1.4 test"}])
+
+	def test_a_bill_that_is_partly_paid_asks_for_the_rest(self):
+		line = {"code": "Coke", "name": "Coke", "uom": "Nos", "rate": 150000, "qty": 1}
+		part = [{"id": "p", "method": "cash", "amount": 50000, "at": 2, "by": "M", "cancelled": False}, {"id": "q", "method": "cash", "amount": 9, "at": 2, "by": "M", "cancelled": True}]
+		as_phone(self.token, api.sync, changes=[change("S6", kind="sale", customer="john", lines=[line], openedAt=1, closedAt=1, method="unpaid", settledAt=None, tax=0, installments=part)])
+		self.assertTrue(self.email(self.bill(sales=["S6"]))["results"][0]["sent"])
+		self.assertIn("1,000.00", self.sent[0]["message"])
 
 	def test_a_lost_answer_does_not_send_twice(self):
 		for _ in range(2):

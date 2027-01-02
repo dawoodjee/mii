@@ -3,11 +3,15 @@
 A till for shops and restaurants: an app on Android, an icon on the Home Screen of an iPhone, and a page in the browser of a computer. It keeps selling with no internet,
 and shares sales between phones through your own Frappe site. ERPNext is welcome, but not needed.
 
-- Tap items, take cash, mobile money or card, several of them for one bill, or let a customer pay later.
+- Tap items, take cash, mobile money or card, several of them for one bill, or let a customer pay later, all of it or the rest.
 - Share a bill while it is open: as a PDF on WhatsApp, by e-mail, on paper, or as a link to a printable page that follows what is added.
 - See who owes, correct their bills, and send each customer their own, by e-mail all at once or on WhatsApp one by one.
+- Look a customer up: what they owe, what they paid, a statement up to any day, how much they may owe and when it is overdue.
 - Print or send the receipt by itself after a payment. On from the start in a retail shop, off in a restaurant.
 - Record purchases, which add to the stock, and petty cash, which comes off the cash that should be in the drawer.
+- Count the stock, now or for a past day, and see what is missing and what that costs. What moved after a count is still taken into account.
+- Write off lost stock, look back at any day or at one item, and get a shopping list of what runs low.
+- Keep suppliers, pay them in parts, return goods, and keep a photo of the receipt.
 - Add your sales tax, in the price or on top, and leave out what is exempt.
 - Scan barcodes with the camera, or with a scanner that types.
 - Open and close a shift to see whether the cash is right.
@@ -95,7 +99,11 @@ are sent to the company's tax account.
 
 - One tax on each item; ERPNext's split of it, such as CGST and SGST, shows as one. If ERPNext still makes another total
   of a sale, that sale is held back and the phone says so.
-- A bill is paid in full, in one or several ways. Part of it can't stay owed.
+- **Update the server first, then the phones.** Counts, losses, returns, suppliers, photos and payments in parts are new in version 0.19. An older server does not take them.
+- A phone with a version before 0.19 shows a bill that was paid in part as owed in full. If it takes the whole amount, no payment is lost: the bill says how much was paid too much. Update all phones of a shop together.
+- Where ERPNext keeps the stock, it is counted, written off and returned there, not in Mii.
+- Counts, losses, suppliers, returns and photos stay in Mii and are not sent to ERPNext. Each payment of a bill is.
+- A photo of a receipt is kept small, about 65 kB, so that it can be shared over a slow connection.
 - No phone or browser lets an app print, or send on WhatsApp, without a tap from a person. An iPhone may leave out the message when
   a PDF goes to WhatsApp. The message on its own always works, and can have the link in it.
 - A link to a bill is kept up to date by the phone that made it, as long as the app is open there and online.

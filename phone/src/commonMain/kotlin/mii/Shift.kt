@@ -28,27 +28,35 @@ fun Shop.startShift(float: Money, stamp: Stamp): Shop {
 }
 
 /** What this person was paid during the shift, by any method. */
-fun Shop.salesOf(shift: Shift): List<Sale> = paidSince(shift.openedAt, shift.closedAt ?: Long.MAX_VALUE).filter { it.takenBy == shift.owner }
+fun Shop.salesOf(shift: Shift): List<Entry> = sold(shift.openedAt, shift.closedAt ?: Long.MAX_VALUE).paid.filter { it.by == shift.owner }
 
 private fun Shop.isCash(methodId: String) = methods[methodId]?.type == PayType.CASH
 
 /** The cash that came in, also as a part of a sale that was paid in several ways. */
 fun Shop.cashIn(shift: Shift): Money = salesOf(shift).flatMap { it.parts }.filter { isCash(it.methodId) }.sumOf { it.amount }
 
+private fun Shift.during(at: Long) = at >= openedAt && at < (closedAt ?: Long.MAX_VALUE)
+
 /** The cash that this person took out of the drawer for petty cash and purchases. */
 fun Shop.cashOut(shift: Shift): Money {
-    fun during(at: Long) = at >= shift.openedAt && at < (shift.closedAt ?: Long.MAX_VALUE)
+    fun during(at: Long) = shift.during(at)
     return expenses.values.filter { !it.cancelled && it.owner == shift.owner && during(it.at) && isCash(it.methodId) }.sumOf { it.amount } +
-        purchases.values.filter { !it.cancelled && it.owner == shift.owner && during(it.at) && isCash(it.methodId) }.sumOf { it.total }
+        purchases.values.flatMap { it.paidOut() }.filter { it.by == shift.owner && during(it.at) && isCash(it.methodId) }.sumOf { it.amount }
 }
 
+/** The cash that suppliers gave back for what was returned. */
+fun Shop.cashBack(shift: Shift): Money =
+    returns.values.filter { !it.cancelled && it.owner == shift.owner && shift.during(it.at) && isCash(it.methodId) }.sumOf { it.total }
+
 /** What should be in the drawer: the cash at the start and the cash that came in, less what was paid out of it. */
-fun Shop.expectedCash(shift: Shift): Money = shift.float + cashIn(shift) - cashOut(shift)
+fun Shop.expectedCash(shift: Shift): Money = shift.float + cashIn(shift) + cashBack(shift) - cashOut(shift)
 
 /** How [expectedCash] was worked out, in words. */
 fun Shop.expectedText(shift: Shift): String {
     val out = cashOut(shift)
+    val back = cashBack(shift)
     return "Started with ${formatMoney(shift.float)}, cash sales ${formatMoney(cashIn(shift))}" +
+        (if (back == 0L) "" else ", cash back from suppliers ${formatMoney(back)}") +
         (if (out == 0L) "" else ", cash paid out ${formatMoney(out)}") + ", so ${formatMoney(expectedCash(shift))}."
 }
 

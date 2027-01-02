@@ -52,7 +52,7 @@ internal fun App.shareBill(shown: Sale): Unit = show(if (shown.parts.isEmpty()) 
     val customer = shop.customers[shown.customerId]?.takeIf { it.id != WALK_IN }
     /** The sale as it is at the moment of the tap. */
     fun sale() = requireNotNull(till.shop.sales[shown.id]) { "This bill is no longer here" }
-    Note(listOf(customer?.name ?: "Walk-in", formatMoney(shown.total), "No. ${shown.number}").joinToString(" · "))
+    Note(listOf(customer?.name ?: "Walk-in", formatMoney(shown.owing), "No. ${shown.number}").joinToString(" · "))
     val text = messageField(till.billOf(shown).state)
     var live by remember { mutableStateOf(withBillLink) }
     Check("Add a live link", "Opens without Mii and follows this bill, also after you add to it. Anyone who has the link can see it.", live) { live = it }
@@ -95,7 +95,19 @@ internal fun App.shareBill(shown: Sale): Unit = show(if (shown.parts.isEmpty()) 
     if (there != null) Link("Stop the live link", Modifier.fillMaxWidth()) { go { till.stopLink(there); close(); say("The link no longer opens") } }
 }
 
-private fun App.editContact(customer: Customer, then: () -> Unit): Unit = show(customer.name) { close ->
+/** Sends a customer all that they bought on credit and paid. Without [how] it is a file to keep. */
+internal fun App.sendStatement(a: Account, on: String, how: Chat?) = go {
+    val name = team?.shop ?: ""
+    till.note(when (how) { null -> "pdf"; Chat.WHATSAPP -> "whatsapp"; Chat.EMAIL -> "email" })
+    val file = "statement-${a.customer.name.filter { it.isLetterOrDigit() }.ifEmpty { "customer" }}.pdf"
+    val pdf = a.asPdf(name, on, phone::dateTime)
+    if (how == null) phone.share(file, "application/pdf", pdf)
+    else phone.send(Parcel(file, pdf, a.message(name), listOf("Statement", name).filter { it.isNotEmpty() }.joinToString(", "), a.customer.email), how)
+}
+
+private const val REMINDER = "A friendly reminder: this is still to be paid. Thank you."
+
+internal fun App.editContact(customer: Customer, then: () -> Unit): Unit = show(customer.name) { close ->
     val number = rememberTextFieldState(customer.phone)
     val email = rememberTextFieldState(customer.email)
     Field("WhatsApp number (optional)", number, hint = "+260 977 123456", keyboard = KeyboardType.Phone, focus = true)
@@ -155,16 +167,19 @@ internal fun App.unpaidBills(ticked: Set<String>? = null): Unit = show("Unpaid b
     val all = shop.statements()
     if (all.isEmpty()) return@show Note("Nobody owes anything.")
     var off by remember { mutableStateOf(if (ticked == null) emptySet() else all.map { it.customer.id }.toSet() - ticked) }
+    val late = phone.now().let { now -> all.filter { shop.overdue(it, now) > 0 } }.map { it.customer.id }.toSet()
+    if (late.isNotEmpty() && late.size < all.size) Pill("Only who is overdue") { written[BillState.UNPAID] = REMINDER; unpaidBills(late) }
     fun chosen() = all.filter { it.customer.id !in off }
     for (s in all) Column(Modifier.fillMaxWidth().border(1.dp, Moss.line, RoundedCornerShape(14.dp)).padding(14.dp, 8.dp), Arrangement.spacedBy(4.dp)) {
         val c = s.customer
         val reach = listOfNotNull(whatsappNumber(c.phone)?.let { "+$it" }, c.email.ifEmpty { null }).joinToString(" · ").ifEmpty { "No number or e-mail address" }
-        Check("${c.name} · ${formatMoney(s.total)}", reach, c.id !in off) { off = if (it) off - c.id else off + c.id }
+        Check("${c.name} · ${formatMoney(s.total)}", if (c.id in late) "Overdue · $reach" else reach, c.id !in off) { off = if (it) off - c.id else off + c.id }
         Pills {
             for (sale in s.sales) Pill(
-                "${shortDate(phone.dateTime(sale.closedAt!!).first, phone.dateTime(today).first)} · ${formatMoney(sale.total)}", label = "Open the bill of ${formatMoney(sale.total)} of ${c.name}",
+                "${shortDate(phone.dateTime(sale.closedAt!!).first, phone.dateTime(today).first)} · ${formatMoney(sale.due)}", label = "Open the bill of ${formatMoney(sale.due)} of ${c.name}",
             ) { saleDetails(sale) }
             Link("Contact", label = "Contact of ${c.name}") { val now = chosen().map { it.customer.id }.toSet(); editContact(c) { unpaidBills(now) } }
+            Link("Account", label = "Account of ${c.name}") { customer(c.id) }
         }
     }
     val text = messageField(BillState.UNPAID)

@@ -21,6 +21,7 @@ internal fun Element.billView(bill: Bill, customer: String = "") = el("article",
         el("tr", "sum") { el("td", text = "Total"); el("td", text = formatMoney(bill.total)) }
         for (tax in inside) amounts("${tax.label} in the total", tax.amount)
     }
+    if (bill.paid > 0) el("table") { amounts("Paid so far", bill.paid); amounts("Still to pay", bill.due).className = "sum" }
     el("p", "state", bill.status)
     if (bill.paidBy.size > 1) el("table") { for ((label, sum) in bill.paidBy) amounts(label, sum) }
     el("p", "note", "This is not a tax invoice.")

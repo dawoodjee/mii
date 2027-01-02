@@ -82,7 +82,8 @@ private fun followKeyboard() {
     // was typed behind the last one.
     document.addEventListener("focusin", { e ->
         val field = e.target
-        if (field is HTMLInputElement && field.closest(".panel") != null) field.asDynamic().scrollIntoView(js("({ block: 'start' })"))
+        // A box has nothing to type, and a mouse would miss it if it moved.
+        if (field is HTMLInputElement && field.type != "checkbox" && field.closest(".panel") != null) field.asDynamic().scrollIntoView(js("({ block: 'start' })"))
         window.setTimeout({ fit() }, 400) // the bar above the keyboard can come after the last message about its size
     }, true)
     view.addEventListener("resize") { fit() }
@@ -705,6 +706,7 @@ private fun later(sale: Sale) {
 internal fun pickName(title: String, then: (String) -> Unit) = sheet(title) { close ->
     val name = field("Name")
     val found = el("div", "pills wrap")
+    val (phone, email) = contactFields()
     fun suggest() {
         found.textContent = ""
         shop.customerPills().filter { it.id != WALK_IN && it.name.contains(name.value.trim(), ignoreCase = true) }.take(8)
@@ -715,7 +717,8 @@ internal fun pickName(title: String, then: (String) -> Unit) = sheet(title) { cl
     submit("Continue") {
         val known = shop.findCustomer(name.value)
         val s = stamp()
-        if (known == null) save(shop.addCustomer(name.value, s))
+        if (known == null) save(shop.addCustomer(name.value, s, phone.value, email.value))
+        else if (phone.value.isNotBlank() || email.value.isNotBlank()) save(shop.saveContact(known.id, phone.value.ifBlank { known.phone }, email.value.ifBlank { known.email }))
         close()
         then(known?.id ?: s.id)
     }
@@ -834,8 +837,9 @@ private fun left(balance: Int) = if (balance < 0) "$balance in stock" else "$bal
 
 private fun stock() {
     if (rules.stock) return erpStock()
-    header("Opening stock") { if (till.isAdmin) button("Purchases") { purchases() } }
+    header("Stock") { if (till.isAdmin) button("Purchases") { purchases() } }
     page("stock") {
+        if (shop.activeItems.isNotEmpty()) stockNews()
         if (shop.activeItems.isEmpty()) el("p", "empty", "Add items first, then count them here.")
         val lines = shop.stock().associateBy { it.item.code }
         itemRows(shop.activeItems, { left(lines.getValue(it.code).balance) }, ::countItem)
@@ -843,13 +847,17 @@ private fun stock() {
 }
 
 private fun countItem(item: Item) = sheet(item.name) { close ->
-    val last = shop.lastOpening(item.code)
     el("p", "note", "Count what you have now.")
     val qty = field("Quantity (${item.uom})", mode = "numeric")
-    val order = field("Order price (optional)", last?.takeIf { it.orderPrice > 0 }?.let { priceText(it.orderPrice) } ?: "", "decimal")
+    val order = field("Order price (optional)", shop.lastCost(item.code)?.let(::priceText) ?: "", "decimal")
     val selling = field("Selling price", priceText(item.price), "decimal")
+    val low = if (till.isAdmin) lowStockFields(item) else null
+    button("History", "link wide") { itemHistory(item) }
     submit("Save") {
-        save(shop.setOpening(item.code, count(qty.value), orderPrice(order), price(selling, "selling price"), stamp()))
+        // Someone who only sets the warning has counted nothing.
+        if (low == null || qty.value.isNotBlank() || shop.items.getValue(item.code).price != price(selling, "selling price"))
+            save(shop.setOpening(item.code, count(qty.value), orderPrice(order), price(selling, "selling price"), stamp()))
+        low?.invoke()
         close()
         render()
     }
@@ -957,7 +965,7 @@ private fun report() {
                 shiftList(span, isToday, mine)
             }
             "Items" -> if (report.items.isEmpty()) el("p", "note", "Nothing sold.") else itemsSold(report, all = true)
-            "Sales" -> saleList(sold, if (isNow) shop.unpaidSales - sold.unpaid.toSet() else emptyList(), oneDay)
+            "Sales" -> saleList(sold, if (isNow) shop.owedBefore(sold) else emptyList(), oneDay)
             else -> stockList()
         }
     }
@@ -973,19 +981,19 @@ private fun Element.saleList(sold: Sold, earlier: List<Sale>, oneDay: Boolean) {
             el("tr") { for (h in listOf("", "Paid", "Unpaid")) el("th", text = h) }
             for ((who, part) in people) {
                 if (people.size > 1) el("tr", "who") { el("th", text = who).setAttribute("colspan", "3") }
-                val list = part.all.sortedByDescending { it.paidAt ?: it.closedAt }
-                for (s in if (oneDay || allSales) list else list.take(FIRST_SALES)) soldRow(s, time(s.paidAt ?: s.closedAt!!))
+                val list = part.all.sortedByDescending { it.at }
+                for (s in if (oneDay || allSales) list else list.take(FIRST_SALES)) soldRow(s.sale, time(s.at), s)
                 amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal).className = "sum"
             }
         }
-        if (!oneDay && people.any { it.second.all.size > FIRST_SALES }) button(if (allSales) "Show fewer" else "Show all ${sales(sold.all.size)}", "link more") { allSales = !allSales; render() }
+        if (!oneDay && people.any { it.second.all.size > FIRST_SALES }) button(if (allSales) "Show fewer" else "Show all ${sales(sold.count)}", "link more") { allSales = !allSales; render() }
         el("p", "note", "Tap a sale to correct it, send it or mark it paid.")
     }
     if (earlier.isNotEmpty()) {
         el("h2", text = "Owed from earlier days")
         el("table", "sales") {
             for (s in earlier) soldRow(s, date(s.closedAt!!))
-            amounts("Total", 0, earlier.sumOf { it.total }).className = "sum"
+            amounts("Total", 0, earlier.sumOf { it.due }).className = "sum"
         }
     }
 }
@@ -995,10 +1003,11 @@ private fun Element.stockList() {
         val counted = shop.counted
         val lines = shop.stock()
         val bought = lines.any { it.bought != 0 }
-        el("tr") { for (h in if (rules.stock) listOf("Item", "Left") else if (bought) listOf("Item", "Opening", "Bought", "Sold", "Balance") else listOf("Item", "Opening", "Sold", "Balance")) el("th", text = h) }
+        val gone = lines.any { it.gone != 0 }
+        el("tr") { for (h in if (rules.stock) listOf("Item", "Left") else listOfNotNull("Item", "Opening", "Bought".takeIf { bought }, "Sold", "Lost".takeIf { gone }, "Balance")) el("th", text = h) }
         for (line in lines) if (!rules.stock || line.item.code in counted) el("tr") {
             el("td", text = line.item.name)
-            for (n in if (rules.stock) listOf(line.balance) else listOfNotNull(line.opening, line.bought.takeIf { bought }, line.sold, line.balance)) el("td", text = "$n")
+            for (n in if (rules.stock) listOf(line.balance) else listOfNotNull(line.opening, line.bought.takeIf { bought }, line.sold, line.gone.takeIf { gone }, line.balance)) el("td", text = "$n")
         }
     }
     el("p", "note", if (rules.stock) "From ERPNext, less what was just sold." else "Sold since the last count, open sales included.")
@@ -1073,6 +1082,7 @@ private fun shiftDetails(s: Shift) = sheet(s.owner.ifEmpty { "Shift" }) { close 
     el("table") {
         amounts("Started with", s.float)
         for ((label, sum) in shop.paidByMethod(sold)) amounts(label, sum)
+        shop.cashBack(s).let { if (it > 0) amounts("Cash back from suppliers", it) }
         shop.cashOut(s).let { if (it > 0) amounts("Cash paid out", -it) }
         if (!s.isOpen) {
             amounts("Cash there should be", s.expected).className = "sum"
@@ -1087,14 +1097,15 @@ private fun shiftDetails(s: Shift) = sheet(s.owner.ifEmpty { "Shift" }) { close 
 }
 
 /** A sale with its amount under Paid or under Unpaid. */
-private fun Element.soldRow(s: Sale, time: String) = el("tr") {
+private fun Element.soldRow(s: Sale, time: String, e: Entry? = null) = el("tr") {
     el("td") {
         button("", "sale") { saleDetails(s) }.apply {
             el("b", text = shop.customers[s.customerId]?.name ?: "")
-            el("small", text = listOf(time, if (s.isUnpaid) "" else shop.methodLabel(s), s.lines.joinToString { "${it.qty} ${it.name}" }).filter { it.isNotEmpty() }.joinToString(" · "))
+            el("small", text = listOf(time, if (e?.isPaid == true) shop.methodLabel(e) else "", if ((e?.amount ?: s.due) == s.total) "" else "Part of ${formatMoney(s.total)}", s.lines.joinToString { "${it.qty} ${it.name}" }).filter { it.isNotEmpty() }.joinToString(" · "))
         }
     }
-    for (here in listOf(!s.isUnpaid, s.isUnpaid)) el("td", text = if (here) formatMoney(s.total) else "")
+    val amount = formatMoney(e?.amount ?: s.due)
+    for (here in listOf(e?.isPaid == true, e?.isPaid != true)) el("td", text = if (here) amount else "")
 }
 
 private fun more() {
@@ -1108,6 +1119,8 @@ private fun more() {
             el("span", text = if (place == Place.ANDROID) "Mii for Android is an app now. Your sales can go along." else "Mii belongs on your Home Screen. Your sales can go along.")
             button("Move", "pill") { move() }
         }
+        el("h2", text = "Customers")
+        el("div", "pills wrap") { button("See customers") { customers() } }
         pettyCash()
         receiptSettings()
         el("h2", text = "Payment methods")

@@ -6,15 +6,17 @@ import org.w3c.dom.*
 private fun askMethod(
     sale: Sale,
     unpaid: (() -> Unit)?,
-    title: String = "How was ${formatMoney(sale.total)} paid?",
+    title: String = "How was ${formatMoney(sale.owing)} paid?",
+    part: Boolean = false,
     then: (List<Payment>, change: Money) -> Unit,
 ): Unit = sheet(title) { close ->
+    var target = sale.owing
     val cash = shop.activeMethods.any { it.type == PayType.CASH }
     val received = if (cash) field("Cash received (optional)", mode = "decimal", hint = "To work out the change") else null
     if (received != null) {
         val change = el("p", "change") { setAttribute("role", "status"); hidden = true }
         received.oninput = {
-            val back = parseMoney(received.value)?.minus(sale.total)
+            val back = parseMoney(received.value)?.minus(target)
             change.hidden = back == null
             if (back != null) change.textContent = if (back < 0) "${formatMoney(-back)} short" else "Change ${formatMoney(back)}"
             null
@@ -24,11 +26,25 @@ private fun askMethod(
     fun changeFor(m: PayMethod): Money? {
         if (m.type != PayType.CASH || received == null || received.value.isBlank()) return 0
         val given = parseMoney(received.value)
-        if (given == null) toast("Enter the cash received, like 25.50") else if (given < sale.total) toast("${formatMoney(sale.total - given)} short")
-        return given?.minus(sale.total)?.takeIf { it >= 0 }
+        if (given == null) toast("Enter the cash received, like 25.50") else if (given < target) toast("${formatMoney(target - given)} short")
+        return given?.minus(target)?.takeIf { it >= 0 }
+    }
+    var wrong = false
+    if (part) fold("Only a part now") {
+        val amount = field("Amount now", mode = "decimal")
+        el("p", "note", "The rest stays owed.")
+        amount.oninput = {
+            val sum = parseMoney(amount.value)
+            wrong = amount.value.isNotBlank() && (sum == null || sum !in 1..sale.owing)
+            target = sum?.takeIf { !wrong } ?: sale.owing
+            received?.let { it.oninput?.invoke(js("null")) }
+            null
+        }
     }
     el("div", "list") {
-        for (m in shop.activeMethods) methodRow(m) { changeFor(m)?.let { close(); then(listOf(Payment(m.id, sale.total)), it) } }
+        for (m in shop.activeMethods) methodRow(m) {
+            if (wrong) toast("Enter a part of ${formatMoney(sale.owing)}") else changeFor(m)?.let { close(); then(listOf(Payment(m.id, target)), it) }
+        }
         if (shop.activeMethods.size > 1) button("", "item") { split(sale, then) }.apply {
             el("span", "name") { el("b", text = "Split"); el("small", text = "Pay with more than one method") }
             el("span", "go", "›")
@@ -38,16 +54,19 @@ private fun askMethod(
             el("small", text = "Still owed")
         }
     }
-    button("Add payment method", "link wide") { editMethod(null) { askMethod(sale, unpaid, title, then) } }
+    button("Add payment method", "link wide") { editMethod(null) { askMethod(sale, unpaid, title, part, then) } }
 }
 
+/** What is asked for now: what is left of a bill that is owed, and otherwise all of it. */
+private val Sale.owing: Money get() = if (isUnpaid) due else total
+
 /** Takes one amount after the other until the whole bill is paid. */
-private fun split(sale: Sale, then: (List<Payment>, change: Money) -> Unit): Unit = sheet("Split ${formatMoney(sale.total)}") { close ->
+private fun split(sale: Sale, then: (List<Payment>, change: Money) -> Unit): Unit = sheet("Split ${formatMoney(sale.owing)}") { close ->
     val parts = mutableListOf<Payment>()
     val said = el("p", "change") { setAttribute("role", "status") }
     val done = el("div", "list")
     val amount = field("Amount", mode = "decimal")
-    fun left() = sale.total - parts.sumOf { it.amount }
+    fun left() = sale.owing - parts.sumOf { it.amount }
     fun show() {
         said.textContent = "${formatMoney(left())} left to pay"
         amount.value = priceText(left())
@@ -76,8 +95,8 @@ private fun split(sale: Sale, then: (List<Payment>, change: Money) -> Unit): Uni
     }
 }
 
-internal fun pay(sale: Sale) = askMethod(sale, { closeUnpaid(sale) }) { parts, change ->
-    act {
+internal fun pay(sale: Sale) = askMethod(sale, { closeUnpaid(sale) }, part = true) { parts, change ->
+    if (parts.sumOf { it.amount } < sale.total) closeUnpaid(sale, parts, change) else act {
         val current = till.pay(sale, parts)
         // Another phone may have added to the sale, or closed it, while the payment was being chosen.
         if (current == null) changedElsewhere() else {
@@ -105,23 +124,34 @@ private fun closed(sale: Sale) {
 private fun reopen(sale: Sale) = act { save(shop.reopen(sale.id)); customerId = sale.customerId; tab = Tab.Sell; render() }
 
 /** Someone has to owe it, so a walk-in needs a name first. */
-private fun closeUnpaid(sale: Sale) {
-    fun finish(shown: Sale) = act {
-        val current = till.pay(shown, UNPAID) ?: return@act changedElsewhere()
+private fun closeUnpaid(sale: Sale, now: List<Payment> = emptyList(), change: Money = 0) {
+    val rest = sale.total - now.sumOf { it.amount }
+    fun close(shown: Sale) = act {
+        val current = (if (now.isEmpty()) till.pay(shown, UNPAID) else till.payPart(shown, now)) ?: return@act changedElsewhere()
         closed(current)
-        toast("Unpaid: ${formatMoney(current.total)}, ${shop.customers.getValue(current.customerId).name}", "Undo") { reopen(current) }
+        toast("Unpaid: ${formatMoney(rest)}, ${shop.customers.getValue(current.customerId).name}" + changeText(change), "Undo") { reopen(current) }
+    }
+    /** Over their limit, an admin decides. */
+    fun finish(shown: Sale) {
+        val why = shop.overLimit(shown.customerId, rest) ?: return close(shown)
+        sheet("Over the limit") { done ->
+            el("p", text = why)
+            if (till.isAdmin) submit("Allow it this time") { done(); close(shown) } else { el("p", "note", "Ask an admin, or take a payment first."); submit("OK") { done() } }
+        }
     }
     if (sale.customerId != WALK_IN) return finish(sale)
     pickName("Who owes this?") { id -> act { save(shop.assign(sale.id, id)); shop.openSale(id)?.let(::finish) } }
 }
 
-private fun settle(sale: Sale) = askMethod(sale, null) { parts, change ->
+private fun settle(sale: Sale) = askMethod(sale, null, part = true) { parts, change ->
     act {
-        if (!till.settle(sale, parts)) return@act changedElsewhere()
+        val id = stamp().id
+        if (!till.settle(sale, parts, id)) return@act changedElsewhere()
         val now = shop.sales.getValue(sale.id)
         render()
-        toast("Paid ${formatMoney(now.total)}, ${shop.methodLabel(now)}" + changeText(change), "Undo") { act { save(shop.unsettle(sale.id)); render() } }
-        sendReceipt(now)
+        val sum = parts.sumOf { it.amount }
+        toast("Paid ${formatMoney(sum)}, ${parts.joinToString(" + ") { shop.methodLabel(it.methodId) }}" + (if (now.due > 0) ". ${formatMoney(now.due)} left" else "") + changeText(change), "Undo") { act { till.undoPayment(id); render() } }
+        if (!now.isUnpaid) sendReceipt(now)
     }
 }
 
@@ -138,7 +168,16 @@ internal fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerI
     for ((tax, sum) in sale.taxes) if (!tax.included) el("div", "row") { el("span", text = tax.label); el("span", "amount", formatMoney(sum)) }
     el("div", "row total") { el("span", text = "Total"); el("strong", text = formatMoney(sale.total)) }
     for ((tax, sum) in sale.taxes) if (tax.included) el("p", "note", "${tax.label} in the total: ${formatMoney(sum)}")
-    if (sale.isSplit) for (p in sale.parts) el("div", "row") { el("span", text = shop.methodLabel(p.methodId)); el("span", "amount", formatMoney(p.amount)) }
+    val later = sale.installments.active
+    if (later.isNotEmpty()) el("div", "list") {
+        for (p in later) button("", "item") { paymentDetails(sale, p) }.apply {
+            el("span", "name") { el("span", text = "Paid, ${shop.methodLabel(p.methodId)}"); el("small", text = listOf(whenText(p.at), p.by).filter { it.isNotEmpty() }.joinToString(" · ")) }
+            el("span", "amount", formatMoney(p.amount))
+        }
+    }
+    if (later.isNotEmpty() && sale.due > 0) el("div", "row total") { el("span", text = "Still to pay"); el("strong", text = formatMoney(sale.due)) }
+    if (sale.over > 0) el("p", "wrong", "${formatMoney(sale.over)} was paid too much. Give it back, then take that payment off here.")
+    if (sale.isSplit && later.isEmpty()) for (p in sale.parts) el("div", "row") { el("span", text = shop.methodLabel(p.methodId)); el("span", "amount", formatMoney(p.amount)) }
     if (sale.isUnpaid) {
         button("Take payment", "pill strong wide") { settle(sale) }
         button("Share bill", "pill wide") { shareBill(sale) }
@@ -146,12 +185,24 @@ internal fun saleDetails(sale: Sale): Unit = sheet(shop.customers[sale.customerI
         return@sheet
     }
     button("Send receipt", "pill strong wide") { shareBill(sale) }
+    if (later.size > 1) return@sheet
     button("Change payment method", "pill wide") {
         askMethod(sale, null, "What should it be?") { parts, _ ->
             act { save(shop.changeMethod(sale.id, parts)); render(); toast("Changed to ${shop.methodLabel(shop.sales.getValue(sale.id))}") }
         }
     }
     button("Open the sale again", "link wide") { close(); reopen(sale) }
+}
+
+/** One payment of a bill that was owed. */
+private fun paymentDetails(sale: Sale, p: Installment): Unit = sheet("Payment") { close ->
+    el("p", "change", formatMoney(p.amount))
+    el("p", "note", listOf(whenText(p.at), shop.methodLabel(p.methodId), p.by).filter { it.isNotEmpty() }.joinToString(" · "))
+    fun done(said: String) { close(); render(); shop.sales[sale.id]?.let(::saleDetails); toast(said) }
+    el("p", "note", "Paid another way?")
+    el("div", "list") { for (m in shop.activeMethods) if (m.id != p.methodId) methodRow(m) { act { save(shop.changeInstallment(sale.id, p.id, m.id)); done("Changed to ${m.label}") } } }
+    if (till.isAdmin) button("Take this payment off", "link wide") { act { till.cancelInstallment(sale.id, p.id); done("${formatMoney(p.amount)} taken off") } }
+    else el("p", "note", "Wrong? An admin can take it off.")
 }
 
 /** Changes what is on a bill that is still owed. It stays owed, and on its own day. */

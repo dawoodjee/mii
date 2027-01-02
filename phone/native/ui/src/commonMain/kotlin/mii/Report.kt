@@ -98,7 +98,7 @@ private fun Periods(app: App) = Row(Modifier.fillMaxWidth().clip(RoundedCornerSh
 }
 
 @Composable
-private fun Arrow(sign: String, label: String, enabled: Boolean = true, action: () -> Unit) = Box(
+internal fun Arrow(sign: String, label: String, enabled: Boolean = true, action: () -> Unit) = Box(
     Modifier.alpha(if (enabled) 1f else .35f).clip(CircleShape).clickable(enabled, role = Role.Button, onClick = action).semantics { contentDescription = label }.size(44.dp),
     Alignment.Center,
 ) { Say(sign, size = 22.sp) }
@@ -127,16 +127,8 @@ private fun Totals(r: Summary) = Column(Modifier.fillMaxWidth().padding(top = 20
 }
 
 @Composable
-private fun PartTabs(parts: List<ReportPart>, part: ReportPart, choose: (ReportPart) -> Unit) = Column(Modifier.padding(top = 12.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        for (p in parts) Box(
-            Modifier.selectable(p == part, role = Role.Tab) { choose(p) }.heightIn(min = 44.dp)
-                .drawBehind { if (p == part) drawLine(Moss.strong, Offset(0f, size.height), Offset(size.width, size.height), 2.dp.toPx()) },
-            Alignment.Center,
-        ) { Say(p.name, size = 15.sp, color = if (p == part) Moss.ink else Moss.quiet, bold = p == part, lines = 1) }
-    }
-    Line()
-}
+private fun PartTabs(parts: List<ReportPart>, part: ReportPart, choose: (ReportPart) -> Unit) =
+    Box(Modifier.padding(top = 12.dp)) { Tabs(parts.map { it.name }, part.name) { choose(ReportPart.valueOf(it)) } }
 
 private val DOWNLOAD = PathParser().parsePathString("M10 2h2v10.2l3.8-3.8 1.4 1.4-6.2 6.2-6.2-6.2 1.4-1.4 3.8 3.8zM3 14h2v4h12v-4h2v6H3z").toPath()
 
@@ -205,8 +197,9 @@ internal fun ReportPage(app: App) {
         item("totals") { Totals(report) }
         if (app.isAdmin && isNow) {
             val owed = shop.statements()
+            val late = app.phone.now().let { now -> owed.sumOf { shop.overdue(it, now) } }
             if (owed.isNotEmpty()) item("owing") {
-                Reminder("${countOf(owed.size, "customer")} ${if (owed.size == 1) "owes" else "owe"} ${formatMoney(owed.sumOf { it.total })}.", "Unpaid bills", Modifier.padding(top = 12.dp)) { app.unpaidBills() }
+                Reminder("${countOf(owed.size, "customer")} ${if (owed.size == 1) "owes" else "owe"} ${formatMoney(owed.sumOf { it.total })}" + (if (late > 0) ", ${formatMoney(late)} overdue." else "."), "Unpaid bills", Modifier.padding(top = 12.dp)) { app.unpaidBills() }
             }
         }
         item("tabs") { PartTabs(parts, part) { app.reportPart = it } }
@@ -217,7 +210,7 @@ internal fun ReportPage(app: App) {
                 if (report.all.count == 0 && !isToday && shop.shiftsClosed(span.from, span.until).isEmpty()) nothing("No sales.")
             }
             ReportPart.Items -> if (report.items.isEmpty()) nothing("Nothing sold.") else itemsSold(report)
-            ReportPart.Sales -> sales(app, sold, if (isNow) shop.unpaidSales - sold.unpaid.toSet() else emptyList(), oneDay)
+            ReportPart.Sales -> sales(app, sold, if (isNow) shop.owedBefore(sold) else emptyList(), oneDay)
             ReportPart.Stock -> stock(app)
         }
     }
@@ -273,22 +266,22 @@ private fun LazyListScope.sales(app: App, sold: Sold, earlier: List<Sale>, oneDa
     val phone = app.phone
     fun date(at: Long) = shortDate(phone.dateTime(at).first, phone.dateTime(app.today).first)
     // Short amounts leave more room for what was sold.
-    val owed = earlier.sumOf { it.total }
+    val owed = earlier.sumOf { it.due }
     val first = if (listOf(sold.paidTotal, sold.unpaidTotal, owed).any { formatMoney(it).length > 7 }) 1.2f else 2f
     val people = sold.byPerson()
     if (people.isEmpty()) nothing("No sales.") else {
         item("sales head") { Box(Modifier.padding(top = 12.dp)) { Columns(" ", listOf("Paid", "Unpaid"), quiet = true, first = first) } }
         people.forEachIndexed { n, (who, part) ->
             if (people.size > 1) item("sales of $n") { Say(who, Modifier.padding(top = 16.dp, bottom = 6.dp), 15.sp, bold = true) }
-            val list = part.all.sortedByDescending { it.paidAt ?: it.closedAt }
-            items(if (oneDay || app.allSales) list else list.take(FIRST_SALES), { it.id }) {
-                val at = it.paidAt ?: it.closedAt!!
-                SoldRow(app, it, (if (oneDay) "" else "${date(at)} ") + app.time(at), first)
+            val list = part.all.sortedByDescending { it.at }
+            // A bill that was paid in parts is there once for each of them.
+            itemsIndexed(if (oneDay || app.allSales) list else list.take(FIRST_SALES), { at, _ -> "sale $n $at" }) { _, e ->
+                SoldRow(app, e.sale, (if (oneDay) "" else "${date(e.at)} ") + app.time(e.at), first, e)
             }
             item("sum of $n") { Amounts(if (people.size > 1) "Sub-total" else "Total", part.paidTotal, part.unpaidTotal, bold = true, line = false, first = first) }
         }
         if (!oneDay && people.any { it.second.all.size > FIRST_SALES }) item("all sales") {
-            Link(if (app.allSales) "Show fewer" else "Show all ${countOf(sold.all.size, "sale")}") { app.allSales = !app.allSales }
+            Link(if (app.allSales) "Show fewer" else "Show all ${countOf(sold.count, "sale")}") { app.allSales = !app.allSales }
         }
         item("hint") { Note("Tap a sale to correct it, send it or mark it paid.", Modifier.padding(top = 8.dp)) }
     }
@@ -303,11 +296,12 @@ private fun LazyListScope.stock(app: App) {
     val theirs = app.rules.stock
     val stock = app.shop.stock()
     val bought = stock.any { it.bought != 0 }
-    val first = if (bought) 1.5f else 1.8f
-    item("stock head") { Box(Modifier.padding(top = 12.dp)) { Columns("Item", if (theirs) listOf("Left") else listOfNotNull("Opening", "Bought".takeIf { bought }, "Sold", "Balance"), quiet = true, first = first) } }
+    val gone = stock.any { it.gone != 0 }
+    val first = if (bought || gone) 1.5f else 1.8f
+    item("stock head") { Box(Modifier.padding(top = 12.dp)) { Columns("Item", if (theirs) listOf("Left") else listOfNotNull("Opening", "Bought".takeIf { bought }, "Sold", "Lost".takeIf { gone }, "Balance"), quiet = true, first = first) } }
     val counted = app.shop.counted
     items(stock.filter { !theirs || it.item.code in counted }, { "stock ${it.item.code}" }) { line ->
-        Columns(line.item.name, (if (theirs) listOf(line.balance) else listOfNotNull(line.opening, line.bought.takeIf { bought }, line.sold, line.balance)).map { "$it" }, first = first)
+        Columns(line.item.name, (if (theirs) listOf(line.balance) else listOfNotNull(line.opening, line.bought.takeIf { bought }, line.sold, line.gone.takeIf { gone }, line.balance)).map { "$it" }, first = first)
     }
     item("stock hint") { Note(if (theirs) "From ERPNext, less what was just sold." else "Sold since the last count, open sales included.", Modifier.padding(top = 8.dp)) }
 }
@@ -357,14 +351,15 @@ internal fun App.shareReport(span: Span): Unit = show("Share report") { close ->
 
 /** A sale with its amount under Paid or under Unpaid. [first] is how wide its name is, next to an amount. */
 @Composable
-private fun SoldRow(app: App, s: Sale, time: String, first: Float) = Column(Modifier.clickable(role = Role.Button) { app.saleDetails(s) }) {
+private fun SoldRow(app: App, s: Sale, time: String, first: Float, e: Entry? = null) = Column(Modifier.clickable(role = Role.Button) { app.saleDetails(s) }) {
     val shop = app.shop
     Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(first)) {
             Say(shop.customers[s.customerId]?.name ?: "", size = 15.sp, bold = true)
-            Note(listOf(time, if (s.isUnpaid) "" else shop.methodLabel(s), s.lines.joinToString { "${it.qty} ${it.name}" }).filter { it.isNotEmpty() }.joinToString(" · "))
+            Note(listOf(time, if (e?.isPaid == true) shop.methodLabel(e) else "", if ((e?.amount ?: s.due) == s.total) "" else "Part of ${formatMoney(s.total)}", s.lines.joinToString { "${it.qty} ${it.name}" }).filter { it.isNotEmpty() }.joinToString(" · "))
         }
-        for (cell in if (s.isUnpaid) listOf("", formatMoney(s.total)) else listOf(formatMoney(s.total), "")) Number(cell, Modifier.weight(1f))
+        val amount = formatMoney(e?.amount ?: s.due)
+        for (cell in if (e?.isPaid == true) listOf(amount, "") else listOf("", amount)) Number(cell, Modifier.weight(1f))
     }
     Line(Moss.faint)
 }
@@ -421,6 +416,7 @@ internal fun App.shiftDetails(s: Shift): Unit = show(s.owner.ifEmpty { "Shift" }
     Column {
         Amounts("Started with", s.float)
         for ((label, sum) in shop.paidByMethod(shop.salesOf(s))) Amounts(label, sum)
+        shop.cashBack(s).let { if (it > 0) Amounts("Cash back from suppliers", it) }
         shop.cashOut(s).let { if (it > 0) Amounts("Cash paid out", -it) }
         if (!s.isOpen) {
             Amounts("Cash there should be", s.expected, bold = true)

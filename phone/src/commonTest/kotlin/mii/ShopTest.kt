@@ -93,7 +93,7 @@ class ShopTest {
         var s = shop.change("m", "COKE", 1, at(1))
         s = s.pay(s.openSale("m")!!.id, "c", 50).change("m", "COKE", 2, at(100))
         s = s.pay(s.openSale("m")!!.id, "c", 101).change("m", "NSH", 1, at(102))
-        assertEquals(3000, s.paidSince(100).sumOf { it.total })
+        assertEquals(3000, s.paid(100).sumOf { it.total })
     }
 
     @Test fun customersAreUniqueByNameAndOpenSalesComeFirst() {
@@ -139,7 +139,7 @@ class ShopTest {
     @Test fun savingWritesOnlyWhatChanged() {
         val s = shop.change("m", "COKE", 1, at(1))
         val sql = changes(shop, s)
-        assertEquals(setOf("customer", "sale", "sale_item", "sale_payment", "stock_move"), sql.map { it.table }.toSet())
+        assertEquals(setOf("customer", "sale", "sale_item", "sale_payment", "sale_installment", "stock_move"), sql.map { it.table }.toSet())
         assertTrue(changes(s, s).isEmpty())
     }
 
@@ -161,8 +161,8 @@ class ShopTest {
             .change("m", "COKE", 1, at(1)).change(WALK_IN, "NSH", 1, at(2))
         assertFailsWith<IllegalArgumentException> { s.pay(s.openSale("m")!!.id, "none", 3) }
         s = s.pay(s.openSale("m")!!.id, "c", 3).pay(s.openSale(WALK_IN)!!.id, "a", 4)
-        assertEquals(listOf("Airtel 0977" to 4550L, "Cash" to 1500L), s.paidByMethod(s.paidSince(0)))
-        assertNull(s.reopen(s.paidSince(0).first().id).openSales.single().methodId)
+        assertEquals(listOf("Airtel 0977" to 4550L, "Cash" to 1500L), s.paidByMethod(s.sold(0).paid))
+        assertNull(s.reopen(s.paid(0).first().id).openSales.single().methodId)
         assertFailsWith<IllegalArgumentException> { s.saveMethod(PayMethod("x", PayType.MOBILE, "airtel", "", "0977")) }
         assertFailsWith<IllegalArgumentException> { s.saveMethod(PayMethod("x", PayType.MOBILE, "Airtel", "", "")) }
     }
@@ -201,7 +201,7 @@ class ShopTest {
             sold.byPerson().map { (who, part) -> who to listOf(part.paidTotal, part.unpaidTotal) },
         )
         // Each sale is in exactly one day.
-        assertEquals(s.sales.keys, (s.sold(0, 100).all + sold.all).map { it.id }.toSet())
+        assertEquals(s.sales.keys, (s.sold(0, 100).all + sold.all).map { it.sale.id }.toSet())
         assertEquals(5, s.sold(0, 100).all.size + sold.all.size)
         val pdf = salesReport(s, "Day", 100, at(300), 200) { "2026-12-25" to "10:00:00" }.decodeToString()
         for (part in listOf("(4 sales)", "(K110)", "(Sold by Mary)", "(Unpaid K20)", "(Owed from other days \\(1\\))")) assertContains(pdf, part)
@@ -310,13 +310,13 @@ class ShopTest {
         val id = s.openSale("m")!!.id
         s = s.pay(id, UNPAID, 3)
         assertNull(s.openSale("m"))
-        assertEquals(emptyList(), s.paidSince(0))
+        assertEquals(emptyList(), s.paid(0))
         assertEquals(3000, s.unpaidSales.single().total)
         assertEquals(2, s.stock().first { it.item.code == "COKE" }.sold)
         val invoice = erpnextDocs(s) { "2026-12-25" to "10:00:00" }.getValue("Sales Invoice").first { it["customer"] == "Mary" }
         assertEquals(listOf<Any?>(1, 0, emptyList<Any>()), listOf(invoice["docstatus"], invoice["is_pos"], invoice["payments"]))
         s = s.settle(id, "c", 100)
-        assertEquals(listOf(id), s.paidSince(50).map { it.id }, "the money counts on the day it came in")
+        assertEquals(listOf(id), s.paid(50).map { it.id }, "the money counts on the day it came in")
         assertEquals(emptyList(), s.closedSince(50))
         assertFailsWith<IllegalArgumentException> { s.settle(id, "c", 101) }
         assertEquals(id, s.unsettle(id).unpaidSales.single().id)
@@ -345,16 +345,16 @@ class ShopTest {
         var s = shop.change("m", "COKE", 1, at(1))
         s = s.pay(s.openSale("m")!!.id, "c", 100).change("m", "NSH", 1, at(150))
         s = s.pay(s.openSale("m")!!.id, "c", 200)
-        assertEquals(listOf(100L), s.paidSince(100, 200).map { it.paidAt }, "a day ends where the next begins")
+        assertEquals(listOf(100L), s.paid(100, 200).map { it.paidAt }, "a day ends where the next begins")
         assertEquals(listOf(true, true, false, false), listOf(s.needsBackup(0, 200), s.needsBackup(100, 200), s.needsBackup(101, 200), s.needsBackup(0, 100)))
-        val sale = Key("sale", s.paidSince(100, 200).single().id)
+        val sale = Key("sale", s.paid(100, 200).single().id)
         val state = SyncState(pending = mapOf(sale to Pending(sale, null)), revs = mapOf(sale to "1"))
         assertTrue(s.needsBackup(0, 200, state::hasSale), "a change the server does not have yet is only on this phone")
         assertFalse(s.needsBackup(0, 200, state.copy(pending = emptyMap())::hasSale), "what the server has needs no backup")
         val text = salesReport(s, "Day", 100, at(300), 200) { "2026-12-25" to "10:00:00" }.decodeToString()
         assertContains(text, "(1 x Coke)")
         assertFalse("(1 x Nshima)" in text)
-        assertContains(receipt(s, s.paidSince(200).single()) { "2026-12-25" to "10:00:00" }.decodeToString(), "(Paid by Cash)")
+        assertContains(receipt(s, s.paid(200).single()) { "2026-12-25" to "10:00:00" }.decodeToString(), "(Paid by Cash)")
     }
 
     private val vat = Tax("vat", "VAT", 1600)
@@ -441,3 +441,5 @@ class ShopTest {
         assertFalse("tax)" in text(shop.change("m", "COKE", 1, at(1))))
     }
 }
+
+private fun Shop.paid(from: Long, until: Long = Long.MAX_VALUE) = sold(from, until).paid.map { it.sale }

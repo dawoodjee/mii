@@ -106,7 +106,7 @@ class SyncTest {
         b.sell("NSH", 1)
         both(a, b)
         check(a, b)
-        assertEquals(listOf(3000L), a.shop.paidSince(0).map { it.total })
+        assertEquals(listOf(3000L), a.shop.sold(0).paid.map { it.sale }.map { it.total })
         assertEquals(listOf("NSH"), a.shop.openSale("m")!!.lines.map { it.code })
     }
 
@@ -118,7 +118,7 @@ class SyncTest {
         b.pay("a")
         both(a, b)
         check(a, b)
-        assertEquals("Cash", a.shop.paidSince(0).single().let { b.shop.methodLabel(it) }, "the first to reach the server stands")
+        assertEquals("Cash", a.shop.sold(0).paid.map { it.sale }.single().let { b.shop.methodLabel(it) }, "the first to reach the server stands")
     }
 
     @Test fun removingTheSameItemTwiceReturnsItToStockOnce() {
@@ -229,7 +229,7 @@ class SyncTest {
         assertEquals("COKE" to "NSH", a.shop.openSales.single().lines.single().code to b.shop.openSales.single().lines.single().code)
         a.act { it.pay(it.openSale(WALK_IN)!!.id, "c", clock++) }
         both(a, b)
-        assertEquals(1500L, b.shop.paidSince(0).single().total)
+        assertEquals(1500L, b.shop.sold(0).paid.map { it.sale }.single().total)
         assertEquals("NSH", b.shop.openSale(WALK_IN)!!.lines.single().code)
     }
 
@@ -343,5 +343,96 @@ class SyncTest {
         server.latest[key] = old.copy(rev = "${++server.seq}", doc = old.doc - "tax" - "barcode" + ("price" to 1700L))
         both(a, b)
         assertEquals("123" to 1700L, b.shop.items.getValue("COKE").let { it.barcode to it.price })
+    }
+
+    /** A bill of 30.00 that Mary owes and both phones know. */
+    private fun owed(a: Phone, b: Phone): String {
+        a.act { it.change("m", "COKE", 2, a.stamp) }
+        val id = a.shop.openSale("m")!!.id
+        a.act { it.pay(id, UNPAID, clock++) }
+        both(a, b)
+        return id
+    }
+
+    private fun Phone.take(id: String, amount: Money, method: String = "c") = act { it.settle(id, listOf(Payment(method, amount)), clock++, name, "$name-pay-${clock++}") }
+
+    @Test fun partsThatTwoPhonesTookAddUpAndNeverCountTwice() {
+        val (_, a, b) = phones()
+        val id = owed(a, b)
+        a.take(id, 1000)
+        b.take(id, 500, "a")
+        b.sync(lost = true)
+        b.sync()
+        b.repeatLate()
+        both(a, b)
+        check(a, b)
+        assertEquals(listOf(1500L, 1500L, 2L), a.shop.sales.getValue(id).let { listOf(it.received, it.due, it.installments.size.toLong()) })
+        a.take(id, 1500)
+        both(a, b)
+        assertFalse(b.shop.sales.getValue(id).isUnpaid)
+        assertEquals(3000, b.shop.sold(0).paidTotal)
+        // A mistake that is taken back here stays so, also when the other phone took more meanwhile.
+        val first = a.shop.sales.getValue(id).installments.first().id
+        a.act { s -> s.cancelInstallments(id) { it.id == first } }
+        both(a, b)
+        assertEquals(1000, b.shop.sales.getValue(id).due)
+    }
+
+    @Test fun whenTwoPhonesTakeTheWholeBillItShowsAsTooMuch() {
+        val (_, a, b) = phones()
+        val id = owed(a, b)
+        a.take(id, 3000)
+        b.take(id, 3000, "a")
+        both(a, b)
+        check(a, b)
+        assertEquals(listOf(3000L, 6000L, 0L), a.shop.sales.getValue(id).let { listOf(it.over, it.received, it.due) })
+        assertEquals(6000, a.shop.sold(0).paidTotal, "Both drawers have the money")
+    }
+
+    @Test fun moneyThatAnOlderVersionTookCountsNextToAPart() {
+        val (_, a, b) = phones()
+        val id = owed(a, b)
+        a.take(id, 1000)
+        // Before 0.19, a bill was paid as a whole, without installments.
+        b.act { s -> s.copy(sales = s.sales + (id to s.sales.getValue(id).copy(methodId = "a", settledAt = clock++, cashier = "b"))) }
+        both(a, b)
+        check(a, b)
+        assertEquals(listOf(4000L, 1000L), a.shop.sales.getValue(id).let { listOf(it.received, it.over) })
+    }
+
+    @Test fun anItemAddedToABillWhileAPartIsPaidStaysOnIt() {
+        val (_, a, b) = phones()
+        val id = owed(a, b)
+        a.take(id, 1000)
+        b.act { s -> s.editBill(id, s.sales.getValue(id).lines + Line("NSH", "NSH", "Nos", 4500, 1), b.stamp) }
+        both(a, b)
+        check(a, b)
+        assertEquals(listOf(7500L, 6500L), a.shop.sales.getValue(id).let { listOf(it.total, it.due) })
+        assertEquals(1, a.shop.sales.size)
+    }
+
+    @Test fun countsAndSupplierPaymentsAreJoined() {
+        val (_, a, b) = phones()
+        val now = clock++
+        a.act { it.buy("Metro", "", listOf(PurchaseLine("COKE", "COKE", "Nos", 10, 900)), UNPAID, a.stamp).saveCount(Count("C", "a", now), now) }
+        both(a, b)
+        val bought = a.shop.purchases.keys.single()
+        a.act { it.payPurchase(bought, "c", a.stamp, 2000).let { s -> s.saveCount(s.counts.getValue("C").copy(lines = listOf(Counted("COKE", 8, clock))), clock) } }
+        b.act { it.payPurchase(bought, "a", b.stamp, 3000).let { s -> s.saveCount(s.counts.getValue("C").copy(lines = listOf(Counted("NSH", 2, clock))), clock) } }
+        both(a, b)
+        assertEquals(a.shop, b.shop)
+        assertEquals(4000, a.shop.leftOf(a.shop.purchases.getValue(bought)))
+        assertEquals(setOf("COKE", "NSH"), b.shop.counts.getValue("C").lines.map { it.code }.toSet())
+        // Both approve it without a connection: it is one count.
+        a.act { it.approveCount("C", "a", clock++) }
+        b.act { it.approveCount("C", "b", clock++) }
+        both(a, b)
+        assertEquals(a.shop, b.shop)
+        assertEquals(2, a.shop.openings.size)
+        // A sale that was made before the count, and only arrives now, does not change what was counted.
+        val before = b.shop.stock()
+        a.act { it.copy(moves = it.moves + ("late" to Move("late", "COKE", -1, now))) }
+        both(a, b)
+        assertEquals(before, b.shop.stock())
     }
 }

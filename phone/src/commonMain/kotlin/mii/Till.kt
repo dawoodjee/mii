@@ -232,25 +232,40 @@ class Till(private val device: Device, private val screen: Screen) {
      * Closes the sale as it was [shown] when the payment was chosen. Null when another phone has added to it or closed it
      * in the meantime, and then nothing is recorded.
      */
-    suspend fun pay(shown: Sale, methodId: String): Sale? = close(shown) { pay(it, methodId, device.now(), user?.name ?: "") }
+    suspend fun pay(shown: Sale, methodId: String): Sale? = close(shown, if (methodId == UNPAID) shown.total else 0) { pay(it, methodId, device.now(), user?.name ?: "") }
 
     /** The same for a sale that was paid in one or several ways. */
     suspend fun pay(shown: Sale, paid: List<Payment>): Sale? = close(shown) { pay(it, paid, device.now(), user?.name ?: "") }
 
-    private suspend fun close(shown: Sale, how: Shop.(String) -> Shop): Sale? {
+    private suspend fun close(shown: Sale, owed: Money = 0, how: Shop.(String) -> Shop): Sale? {
         val current = shop.sales[shown.id]
         if (current == null || !current.isOpen || current.lines != shown.lines) return null
+        // Over a customer's limit, an admin decides.
+        if (!isAdmin) shop.overLimit(current.customerId, owed)?.let { throw IllegalArgumentException(it) }
         save(shop.how(current.id))
         return current
     }
 
-    /** Records the money for a bill that was [shown] as owed. False when another phone changed or settled it in the meantime. */
-    suspend fun settle(shown: Sale, paid: List<Payment>): Boolean {
+    /** Closes a sale of which only a part is paid now. */
+    suspend fun payPart(shown: Sale, paid: List<Payment>): Sale? = close(shown, shown.total - paid.sumOf { it.amount }) { payPart(it, paid, device.now(), user?.name ?: "", device.newId()) }
+
+    /** Records money for a bill that was [shown] as owed, all of it or a part. False when another phone changed or settled it in the meantime. */
+    suspend fun settle(shown: Sale, paid: List<Payment>, id: String = device.newId()): Boolean {
         val current = shop.sales[shown.id]
-        if (current == null || !current.isUnpaid || current.lines != shown.lines) return false
-        save(shop.settle(shown.id, paid, device.now(), user?.name ?: ""))
+        if (current == null || !current.isUnpaid || current.lines != shown.lines || current.installments != shown.installments) return false
+        save(shop.settle(shown.id, paid, device.now(), user?.name ?: "", id))
         return true
     }
+
+    /** Takes one amount for all that a customer owes. Returns what undoes it. */
+    suspend fun payBills(customerId: String, amount: Money, methodId: String): String = stamp().let { save(shop.payBills(customerId, amount, methodId, it)); it.id }
+
+    suspend fun undoPayment(id: String) = save(shop.undoPayment(id))
+
+    /** Takes back a payment that was recorded by mistake. */
+    suspend fun cancelInstallment(saleId: String, id: String) { adminOnly(); save(shop.cancelInstallments(saleId) { it.id == id }) }
+
+    suspend fun saveCredit(customerId: String, limit: Money?, days: Int?) { adminOnly(); save(shop.saveCredit(customerId, limit, days)) }
 
     /** Changes a bill that is still owed. False when another phone changed or settled it in the meantime. */
     suspend fun editBill(shown: Sale, lines: List<Line>): Boolean {
@@ -271,7 +286,55 @@ class Till(private val device: Device, private val screen: Screen) {
 
     suspend fun cancelPurchase(id: String) { adminOnly(); save(shop.cancelPurchase(id)) }
 
-    suspend fun payPurchase(id: String, methodId: String) { adminOnly(); save(shop.payPurchase(id, methodId)) }
+    suspend fun payPurchase(id: String, methodId: String, amount: Money = shop.leftOf(shop.purchases.getValue(id))) { adminOnly(); save(shop.payPurchase(id, methodId, stamp(), amount)) }
+
+    suspend fun paySupplier(name: String, amount: Money, methodId: String) { adminOnly(); save(shop.paySupplier(name, amount, methodId, stamp())) }
+
+    suspend fun cancelSupplierPayment(id: String) { adminOnly(); save(shop.cancelSupplierPayment(id)) }
+
+    suspend fun saveSupplier(old: String, name: String, phone: String, email: String, note: String) {
+        adminOnly()
+        save(shop.saveSupplier(old, Supplier(shop.supplier(old)?.id ?: device.newId(), name, phone, email, note)))
+    }
+
+    suspend fun returnGoods(purchaseId: String, lines: List<PurchaseLine>, methodId: String) { adminOnly(); stockIsHere(); save(shop.returnGoods(purchaseId, lines, methodId, stamp())) }
+
+    suspend fun cancelReturn(id: String) { adminOnly(); stockIsHere(); save(shop.cancelReturn(id)) }
+
+    suspend fun attach(purchaseId: String, image: String) { adminOnly(); save(shop.attach(purchaseId, image, stamp())) }
+
+    suspend fun detach(photoId: String) { adminOnly(); save(shop.detach(photoId)) }
+
+    // Counting
+
+    private fun stockIsHere() = require(!rules.stock) { "ERPNext keeps the stock. Change it there." }
+
+    /** Starts a count, or keeps what was entered so far. Anyone may count. */
+    suspend fun saveCount(count: Count) { stockIsHere(); save(shop.saveCount(count, device.now())) }
+
+    /** An admin approves their own count at once. Everyone else's waits for one. */
+    suspend fun finishCount(count: Count) {
+        stockIsHere()
+        val kept = shop.saveCount(count, device.now())
+        save(if (isAdmin) kept.approveCount(count.id, user?.name ?: "", device.now()) else kept.sendCount(count.id))
+    }
+
+    suspend fun approveCount(id: String) { adminOnly(); stockIsHere(); save(shop.approveCount(id, user?.name ?: "", device.now())) }
+
+    suspend fun returnCount(id: String) { adminOnly(); save(shop.returnCount(id)) }
+
+    /** Anyone may drop a count of their own that nobody approved yet. */
+    suspend fun cancelCount(id: String) {
+        val count = shop.counts.getValue(id)
+        if (count.isOver || count.owner != user?.name) adminOnly()
+        save(shop.cancelCount(id, user?.name ?: "", device.now()))
+    }
+
+    suspend fun lose(code: String, qty: Int, reason: String, note: String) { stockIsHere(); save(shop.lose(code, qty, reason, note, stamp())) }
+
+    suspend fun cancelLoss(id: String) { adminOnly(); stockIsHere(); save(shop.cancelLoss(id)) }
+
+    suspend fun saveLow(code: String, low: Int?, orderQty: Int) { adminOnly(); save(shop.saveLow(code, low, orderQty)) }
 
     /** Anyone at the till may take petty cash out, because they answer for the drawer. Only an admin can take it back. */
     suspend fun spend(category: String, note: String, amount: Money, methodId: String) = save(shop.spend(category, note, amount, methodId, stamp()))
@@ -443,7 +506,8 @@ class Till(private val device: Device, private val screen: Screen) {
             if (rules != before || changedRecords(old, next).isNotEmpty()) screen.changed()
             old.paidDifferentlyIn(next).firstOrNull()?.let { s ->
                 val name = next.customers[s.customerId]?.name
-                screen.paidTwice("Another phone recorded ${formatMoney(s.total)} for $name as ${next.methodLabel(s)}. Paid twice?")
+                if (s.over > 0) screen.paidTwice("${formatMoney(s.received)} was taken from $name for a bill of ${formatMoney(s.total)}. Two phones took money?")
+                else screen.paidTwice("Another phone recorded ${formatMoney(s.total)} for $name as ${next.methodLabel(s)}. Paid twice?")
             }
             if (answer.forgetUsers != null && answer.forgetUsers != forgot) forgetUsers(answer.forgetUsers)
         }
